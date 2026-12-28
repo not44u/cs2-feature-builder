@@ -28,6 +28,9 @@ Run these from the repository root with Python 3.10 or later. Command-line help 
 
 | Task | Command |
 | --- | --- |
+| Open the visual feature editor | `python -m cs2kit builder` |
+| Export four synthetic tables | `python -m cs2kit features --example --out sample-output` |
+| Extract with the Nuke template | `python -m cs2kit features ./matches --template examples/nuke.json --format xlsx` |
 | Open the local simulator | `python -m cs2kit economy` |
 | Choose a port and skip automatic browser launch | `python -m cs2kit economy --port 18914 --no-browser` |
 | Preview synthetic events | `python -m cs2kit demo --example` |
@@ -38,3 +41,16 @@ Run these from the repository root with Python 3.10 or later. Command-line help 
 | Run the offline tests | `python -m unittest discover -s tests -v` |
 
 For file formats, privacy considerations and sample Python code, see the [demo guide](README.md#export-and-summarize-local-demos) and [Python examples](README.md#python-examples).
+
+## Build the Windows package
+
+In a fresh Windows x64 Python 3.10 environment with `PYTHONPATH` unset, run the following from the repository root.
+
+```powershell
+py -3.10 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements-windows.txt
+.\.venv\Scripts\python -m unittest discover -s tests -v
+.\.venv\Scripts\python tools/build_windows.py
+```
+
+The script rebuilds `dist/CS2-Toolkit`, writes the portable ZIP and creates `dist/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` from the repository root.

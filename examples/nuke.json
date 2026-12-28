@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "map": "de_nuke",
+  "cutoff": 20,
+  "fields": [
+    {"id": "ct_ramp", "kind": "snapshot", "at": 20, "side": "CT", "life": "alive", "place": "Ramp", "agg": "count"},
+    {"id": "t_ramp", "kind": "snapshot", "at": 20, "side": "T", "life": "alive", "place": "Ramp", "agg": "count"},
+    {"id": "ct_outside", "kind": "snapshot", "at": 20, "side": "CT", "place": "Outside"},
+    {"id": "setup", "kind": "formula", "expr": "ct_ramp >= 2 and ct_outside == 1"},
+    {"id": "ct_gear", "kind": "snapshot", "at": 0, "side": "CT", "agg": "sum", "metric": "current_equip_value"},
+    {"id": "t_gear", "kind": "snapshot", "at": 0, "side": "T", "agg": "sum", "metric": "current_equip_value"},
+    {"id": "gear_diff", "kind": "formula", "expr": "ct_gear - t_gear"},
+    {"id": "trade_5s", "kind": "trade", "window": 5}
+  ]
+}

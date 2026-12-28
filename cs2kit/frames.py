@@ -1,0 +1,225 @@
+"""Selective reads of local 64 Hz, competitive 5v5 CS2 demos."""
+
+import gzip
+import hashlib
+import json
+import math
+import os
+import re
+import tempfile
+import threading
+import zlib
+from pathlib import Path
+
+from .demos import missing, sha256
+from .recipe import check
+
+RATE = 64
+VERSION = "frames-1-demoparser2-0.42.2-64hz"
+SUFFIX = ".cs2cache.gz"
+CACHE = Path(os.environ.get("CS2KIT_CACHE") or Path.home() / ".cs2kit" / "cache")
+LOCK = threading.Lock()
+NEED_SOURCE = "Missing or outdated cache. Select the original .dem / 缓存缺失、过期或不完整，请重新选择原始 .dem"
+BASE = [
+    "team_num",
+    "is_alive",
+    "last_place_name",
+    "X",
+    "Y",
+    "Z",
+    "current_equip_value",
+    "health",
+    "armor_value",
+    "balance",
+    "has_helmet",
+    "has_defuser",
+    "total_rounds_played",
+]
+
+
+class NeedsDemo(ValueError):
+    pass
+
+
+def rounds(events):
+    """Only retain the last attempt at each live round, rolling back restarts."""
+    attempts = {}
+    for row in sorted(events.get("round_freeze_end", []), key=lambda r: r["tick"]):
+        played = row.get("total_rounds_played")
+        if row.get("is_warmup_period") is not False or missing(played) or played < 0:
+            continue
+        n = int(played) + 1
+        attempts = {k: v for k, v in attempts.items() if k < n}
+        attempts[n] = int(row["tick"])
+    ends = sorted(events.get("round_end", []), key=lambda r: r["tick"])
+    starts = sorted(int(r["tick"]) for r in events.get("round_start", []))
+    result = []
+    pairs = list(attempts.items())
+    for i, (n, start) in enumerate(pairs):
+        limit = pairs[i + 1][1] if i + 1 < len(pairs) else math.inf
+        limit = min(limit, next((s for s in starts if s > start), math.inf))
+        end = next(
+            (
+                r
+                for r in ends
+                if start < r["tick"] < limit
+                and r.get("is_warmup_period") is False
+                and r.get("total_rounds_played") == n
+            ),
+            None,
+        )
+        result.append(
+            {
+                "round": n,
+                "start": start,
+                "end": int(end["tick"]) if end else None,
+                "winner": end["winner"]
+                if end and end.get("winner") in ("CT", "T")
+                else None,
+            }
+        )
+    check(result, "No live rounds / 未找到正式回合")
+    return result
+
+
+def anonymize_deaths(rows):
+    ids = {}
+
+    def alias(value):
+        if missing(value) or str(value) in ("0", "0.0", ""):
+            return None
+        return ids.setdefault(str(value), len(ids) + 1)
+
+    events = []
+    for row in sorted(rows, key=lambda r: r["tick"]):
+        if row.get("is_warmup_period"):
+            continue
+        a, b = row.get("attacker_team_num"), row.get("user_team_num")
+        if a == b and a in (2, 3):
+            continue
+        if row.get("weapon") in ("world", "worldspawn", "fall", "planted_c4"):
+            continue
+        attacker = alias(row.get("attacker_steamid"))
+        victim = alias(row.get("user_steamid"))
+        if a not in (2, 3) or b not in (2, 3) or not attacker or not victim:
+            events.append([int(row["tick"]), None, None, None])
+        else:
+            events.append([int(row["tick"]), attacker, victim, int(a)])
+    return events
+
+
+def parser_for(path):
+    try:
+        from demoparser2 import DemoParser
+    except ImportError as exc:
+        raise RuntimeError("Install / 请安装 requirements-demo.txt") from exc
+    return DemoParser(str(path.resolve()))
+
+
+def timeline(parser):
+    name = parser.parse_header().get("map_name", "").lower()
+    check(re.fullmatch(r"[a-z0-9_]{1,64}", name), "Unsupported map / 不支持的地图名称")
+    events = parser.parse_events(
+        ["round_start", "round_freeze_end", "round_end"],
+        other=["total_rounds_played", "is_warmup_period"],
+    )
+    return {
+        "map": name,
+        "rounds": rounds({k: df.to_dict("records") for k, df in events}),
+        "frames": {},
+    }
+
+
+def target(r, f):
+    return r["start"] + round(f["at"] * RATE)
+
+
+def needed(data, doc):
+    ticks = set()
+    for f in doc["fields"]:
+        if f["kind"] == "snapshot":
+            ticks.update(
+                target(r, f)
+                for r in data["rounds"]
+                if r["end"] and target(r, f) < r["end"]
+            )
+    deaths = "deaths" not in data and any(f["kind"] == "trade" for f in doc["fields"])
+    return sorted(t for t in ticks if str(t) not in data["frames"]), deaths
+
+
+def extend(data, parser, ticks, deaths):
+    if ticks:  # demoparser2 treats an empty list as ALL ticks.
+        rows = parser.parse_ticks(BASE + ["inventory"], ticks=ticks).to_dict("records")
+        frames = {str(t): [] for t in ticks}
+        for row in rows:
+            key = str(row["tick"])
+            if key not in frames or row.get("team_num") not in (2, 3):
+                continue
+            p = {k: None if missing(row.get(k)) else row[k] for k in BASE}
+            items = row.get("inventory")
+            p["inventory"] = None if missing(items) else list(items)
+            frames[key].append(p)
+        data["frames"].update(frames)
+    if deaths:
+        df = parser.parse_event(
+            "player_death", player=["team_num"], other=["is_warmup_period"]
+        )
+        data["deaths"] = anonymize_deaths(df.to_dict("records"))
+
+
+def save(path, data):
+    raw = json.dumps(data, allow_nan=False, separators=(",", ":")).encode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        stage = Path(tmp.name)
+    try:
+        with gzip.open(stage, "wb") as stream:
+            stream.write(hashlib.sha256(raw).hexdigest().encode() + b"\n" + raw)
+        os.replace(stage, path)
+    finally:
+        stage.unlink(missing_ok=True)
+
+
+def read(path, digest):
+    try:
+        with gzip.open(path, "rb") as stream:
+            checksum, raw = stream.readline(66), stream.read()
+        if checksum == hashlib.sha256(raw).hexdigest().encode() + b"\n":
+            data = json.loads(raw)
+            if data["version"] == VERSION and data["demo"] == digest:
+                return data
+    except (OSError, ValueError, EOFError, KeyError, TypeError, zlib.error):
+        pass
+    return None
+
+
+def source(doc, path=None, digest=None, cache=CACHE, factory=parser_for):
+    if path is not None:
+        path = Path(path)
+        if path.name.endswith(SUFFIX):
+            digest, cache, path = path.name.removesuffix(SUFFIX), path.parent, None
+        else:
+            check(path.suffix.lower() == ".dem" and path.is_file(), NEED_SOURCE)
+            digest = sha256(path)
+    check(isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest), NEED_SOURCE)
+    file = cache / (digest + SUFFIX)
+    with LOCK:
+        data = read(file, digest)
+        parser = None
+        if data is None:
+            if path is None:
+                raise NeedsDemo(NEED_SOURCE)
+            parser = factory(path)
+            data = dict(timeline(parser), demo=digest, version=VERSION)
+        check(
+            doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"]
+        )
+        ticks, deaths = needed(data, doc)
+        if ticks or deaths:
+            if path is None:
+                raise NeedsDemo(NEED_SOURCE)
+            extend(data, parser or factory(path), ticks, deaths)
+        if parser or ticks or deaths:
+            check(sha256(path) == digest, "Demo changed / 文件在解析期间已更改")
+            save(file, data)
+        return data, {"ticks": len(ticks), "deaths": deaths}

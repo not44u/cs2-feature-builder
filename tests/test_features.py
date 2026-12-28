@@ -1,0 +1,265 @@
+import csv
+import io
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import Mock
+
+from cs2kit import frames
+from cs2kit.exports import encode
+from cs2kit.features import compute, example_template, synthetic, trade
+from cs2kit.recipe import validate
+
+
+class FeatureTests(unittest.TestCase):
+    def setUp(self):
+        self.doc = example_template()
+        self.data = synthetic(self.doc)
+
+    def row(self, index=0):
+        return compute(self.doc, self.data)["features"][index]
+
+    def test_setup_zero_ended_and_gear(self):
+        self.assertEqual(self.row()["setup"], 1)
+        self.assertEqual(self.row()["gear_diff"], -1600)
+        self.assertEqual(self.row(1)["ct_ramp"], 0)
+        self.assertEqual(self.row(1)["setup"], 0)
+        self.assertIsNone(self.row(2)["ct_ramp"])
+        self.assertIsNone(self.row(2)["setup"])
+        self.assertIsNotNone(self.row(2)["gear_diff"])
+        self.assertNotIn("winner", self.row())
+        self.assertEqual(compute(self.doc, self.data)["outcomes"][0]["winner"], "CT")
+
+    def test_exact_end_and_incomplete(self):
+        r = self.data["rounds"][0]
+        r["end"] = r["start"] + 20 * 64
+        self.assertIsNone(self.row()["ct_ramp"])
+        self.assertEqual(compute(self.doc, self.data)["timing"][0]["status"], "ended")
+        r["end"] = None
+        self.assertIsNone(self.row()["ct_gear"])
+        self.assertIsNone(self.row()["trade_5s"])
+
+    def test_side_from_snapshot_not_original_roster(self):
+        for p in self.data["frames"]["11280"]:
+            p["team_num"] = 5 - p["team_num"]
+        self.assertEqual(self.row()["ct_ramp"], 0)
+        self.assertEqual(self.row()["t_ramp"], 2)
+
+    def test_partial_frame_wrong_round_and_unknown_property(self):
+        players = self.data["frames"]["11280"]
+        players[0]["last_place_name"] = None
+        self.assertIsNone(self.row()["ct_ramp"])
+        self.assertIsNone(self.row()["ct_outside"])
+        players[0]["is_alive"] = False
+        self.assertEqual(self.row()["ct_ramp"], 1)
+        players[0]["total_rounds_played"] = 1
+        self.assertIsNone(self.row()["ct_ramp"])
+        players.pop(0)
+        self.assertIsNone(self.row()["ct_ramp"])
+        self.assertEqual(self.row()["t_ramp"], 0)
+
+    def test_box_is_inclusive_and_distinct_from_tag(self):
+        f = self.doc["fields"][0]
+        f.pop("place")
+        f["box"] = [552, 604, -515, -500, -401, -400]
+        self.assertEqual(self.row()["ct_ramp"], 2)
+        f["box"][-2:] = [-600, -500]
+        self.assertEqual(self.row()["ct_ramp"], 0)
+
+    def test_inventory_gear_and_aggregates(self):
+        f = self.doc["fields"][0]
+        f.update(weapon="awp", gear="helmet", metric="health", agg="mean")
+        self.assertEqual(self.row()["ct_ramp"], 100)
+        f["min_value"] = 9000
+        self.assertIsNone(self.row()["ct_ramp"])
+        f["agg"] = "sum"
+        self.assertEqual(self.row()["ct_ramp"], 0)
+        f.update(min_value=0, weapon="", gear="defuser", agg="max", metric="balance")
+        self.assertEqual(self.row()["ct_ramp"], 100)
+        f.update(gear="any", agg="min")
+        self.assertEqual(self.row()["ct_ramp"], 50)
+
+    def test_temporal_separation_including_formulas(self):
+        self.doc["fields"].append(
+            {"kind": "formula", "id": "both", "expr": "trade_5s and setup"}
+        )
+        out = compute(self.doc, self.data)
+        self.assertEqual(out["features"][0]["trade_5s"], 1)
+        self.assertIsNone(out["features"][1]["trade_5s"])
+        self.assertIsNone(out["features"][1]["both"])
+        self.assertEqual(out["later"][1]["trade_5s"], 0)
+        self.assertEqual(out["later"][1]["both"], 0)
+        self.assertEqual(out["timing"][17]["available_s"], 23)
+        self.assertEqual(out["timing"][17]["status"], "later")
+        self.assertIsNone(out["features"][-1]["trade_5s"])
+        self.doc["cutoff"] = 19
+        self.assertIsNone(self.row()["setup"])
+        self.assertIsNotNone(self.row()["gear_diff"])
+
+    def test_trade_window_victim_side_and_round_boundary(self):
+        r = {"start": 100, "end": 700}
+        events = [[90, 8, 1, 3], [101, 1, 2, 3], [180, 7, 3, 2], [421, 4, 1, 2]]
+
+        def value():
+            return trade({"deaths": events}, r, {"window": 5})
+
+        self.assertEqual(value(), (1, 421, "ok"))
+        events[-1][-1] = 3
+        self.assertEqual(value(), (0, 421, "ok"))
+        events[-1] = [422, 4, 1, 2]
+        self.assertEqual(value(), (0, 421, "ok"))
+        r["end"] = 200
+        self.assertEqual(value(), (0, 200, "ok"))
+        events[1] = [101, None, None, None]
+        self.assertIsNone(value()[0])
+
+    def test_no_identifier_in_cached_deaths(self):
+        row = {
+            "tick": 25,
+            "attacker_team_num": 2,
+            "user_team_num": 3,
+            "attacker_steamid": "123456789",
+            "user_steamid": "987654321",
+        }
+        events = frames.anonymize_deaths([row, dict(row, attacker_team_num=3)])
+        self.assertEqual(events, [[25, 1, 2, 2]])
+
+    def test_formula_errors_and_operators(self):
+        f = self.doc["fields"][3]
+        f["expr"] = "ct_ramp / t_ramp"
+        self.assertIsNone(self.row()["setup"])
+        f["expr"] = "not (1 > ct_ramp) and 0 <= t_ramp < 2"
+        self.assertEqual(self.row()["setup"], 1)
+        for text in (
+            "x",
+            "1",
+            "winner",
+            "gear_diff",
+            "ct_ramp ** 4",
+            "ct_ramp[0]",
+            "ct_ramp.real",
+            "sum(ct_ramp)",
+            "ct_ramp + '1'",
+            "[ct_ramp]",
+            "ct_ramp * 1e999",
+            "ct_ramp or True",
+            "a" * 257,
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                f["expr"] = text
+                validate(self.doc)
+
+    def test_invalid_schema(self):
+        for change in (
+            {"id": "winner"},
+            {"id": "t_ramp"},
+            {"life": "unknown"},
+            {"at": True},
+            {"at": -1},
+            {"at": float("nan")},
+            {"side": 2},
+            {"box": [0, 1, 0, 1, 0, 1]},
+            {"place": "", "box": [1, 0, 1, 2, 1, 2]},
+            {"metric": "steamid"},
+            {"code": 0},
+            {"agg": "eval"},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                doc = example_template()
+                doc["fields"][0].update(change)
+                validate(doc)
+        self.doc["fields"][-1]["window"] = 0
+        with self.assertRaises(ValueError):
+            validate(self.doc)
+
+    def test_csv(self):
+        rows = compute(self.doc, self.data)["features"]
+        csv_rows = list(
+            csv.DictReader(io.StringIO(encode(rows, "csv").decode("utf-8-sig")))
+        )
+        self.assertEqual(csv_rows[1]["ct_ramp"], "0")
+        self.assertEqual(csv_rows[2]["ct_ramp"], "")
+
+    def test_optional_exports(self):
+        try:
+            import pyarrow.parquet as pq
+            import xlsxwriter  # noqa: F401
+        except ImportError:
+            self.skipTest("Install requirements-demo.txt for binary exports")
+        rows = compute(self.doc, self.data)["features"]
+        self.assertEqual(
+            pq.read_table(io.BytesIO(encode(rows, "parquet"))).to_pylist(), rows
+        )
+        with zipfile.ZipFile(io.BytesIO(encode(rows, "xlsx"))) as file:
+            self.assertIn(b"autoFilter", file.read("xl/worksheets/sheet1.xml"))
+
+
+class FrameTests(unittest.TestCase):
+    @staticmethod
+    def event(tick, played, warmup=False):
+        return {"tick": tick, "total_rounds_played": played, "is_warmup_period": warmup}
+
+    def test_warmup_restart_rollback_and_incomplete(self):
+        events = {
+            "round_freeze_end": [
+                self.event(2, 0, True),
+                self.event(5, 0),
+                self.event(15, 1),
+                self.event(20, 0),
+                self.event(40, 1),
+            ],
+            "round_end": [self.event(10, 1), self.event(30, 1), self.event(42, 3)],
+        }
+        rows = frames.rounds(events)
+        self.assertEqual([(r["start"], r["end"]) for r in rows], [(20, 30), (40, None)])
+
+    def test_incremental_reads_cache_invalidation_and_missing_source(self):
+        doc = example_template()
+        doc["fields"] = doc["fields"][:2]
+        parser = Mock()
+        parser.parse_header.return_value = {"map_name": "de_nuke"}
+
+        def df(rows):
+            return Mock(to_dict=Mock(return_value=rows))
+
+        parser.parse_events.return_value = [
+            ("round_freeze_end", df([self.event(100, 0)])),
+            ("round_end", df([self.event(2400, 1)])),
+        ]
+        parser.parse_ticks.return_value = df([])
+        parser.parse_event.return_value = df([])
+        factory = Mock(return_value=parser)
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            path = home / "sample.dem"
+            path.write_bytes(b"synthetic")
+
+            def load(p=path):
+                return frames.source(doc, p, cache=home, factory=factory)
+
+            data, stats = load()
+            self.assertEqual(stats, {"ticks": 1, "deaths": False})
+            archive = next(home.glob("*" + frames.SUFFIX))
+            self.assertEqual(load(archive)[0], data)
+            doc["fields"][0]["agg"] = "sum"
+            self.assertEqual(load()[1]["ticks"], 0)
+            self.assertEqual(factory.call_count, 1)
+            doc["fields"][0]["at"] = 15
+            with self.assertRaises(frames.NeedsDemo):
+                load(archive)
+            self.assertEqual(load()[1]["ticks"], 1)
+            self.assertEqual(parser.parse_ticks.call_args.kwargs["ticks"], [1060])
+            doc["fields"].append({"id": "trade", "kind": "trade", "window": 4})
+            self.assertEqual(load()[1], {"ticks": 0, "deaths": True})
+            self.assertEqual(parser.parse_events.call_count, 1)
+            frames.save(archive, dict(data, version="obsolete"))
+            with self.assertRaises(frames.NeedsDemo):
+                load(archive)
+            self.assertEqual(load()[1]["ticks"], 2)
+            archive.write_bytes(b"partial")
+            self.assertEqual(load()[1]["ticks"], 2)
+            path.write_bytes(b"new content")
+            self.assertNotEqual(load()[0]["demo"], data["demo"])
+            self.assertNotIn(path.name.encode(), json.dumps(data).encode())

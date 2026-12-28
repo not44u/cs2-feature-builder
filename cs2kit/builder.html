@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CS2 Toolkit</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/builder.css">
+</head>
+<body>
+<header><div class="wrap row">
+  <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 13V3h10m6 0h10v10M3 19v10h10m6 0h10V19M9 16h14m-7-7v14"/></svg>CS2 <span>/</span> TOOLKIT <small>v1.0</small></div>
+  <a class="push" href="/" data-t="economy"></a>
+  <div class="segment"><button id="en">EN</button><button id="zh">中文</button></div>
+</div></header>
+<main class="wrap">
+  <div class="row hero">
+    <div><h1 data-t="builder"></h1><div class="muted" data-t="intro"></div></div>
+    <div class="row push">
+      <button id="example" data-t="sample"></button>
+      <label class="button primary" tabindex="0" id="pick"><span data-t="choose"></span>
+        <input type="file" accept=".dem" multiple hidden id="files">
+      </label>
+    </div>
+  </div>
+  <div class="row source">
+    <span id="source"></span>
+    <label class="row"><span data-t="map"></span><input id="map" list="maps" autocomplete="off"></label>
+    <datalist id="maps"></datalist>
+    <label class="row"><span data-t="cutoff"></span><input id="cutoff" type="number" min="0" max="300" step="any"> s</label>
+    <div class="push row">
+      <select id="saved"></select>
+      <button id="save" data-t="save"></button>
+      <button id="import" data-t="import"></button><input id="json" type="file" accept=".json" hidden>
+      <button id="share" data-t="share"></button>
+    </div>
+  </div>
+  <div class="workspace">
+    <section class="panel fields">
+      <div class="row heading"><h2 data-t="fields"></h2><span id="count"></span><button id="add" class="push" data-t="add"></button></div>
+      <div id="list"></div>
+    </section>
+    <section class="panel editor">
+      <div class="row heading">
+        <h2 data-t="edit"></h2>
+        <div class="push row">
+          <button id="clone" data-t="copy"></button><button id="remove" data-t="del"></button>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="grid">
+          <label class="wide"><span data-t="name"></span><input id="name" maxlength="40" spellcheck="false"></label>
+          <label class="wide"><span data-t="type"></span><select id="kind"></select></label>
+        </div>
+        <div id="snapshot">
+          <div class="grid">
+            <label><span data-t="at"></span><input id="at" type="number" min="0" max="300" step="any"></label>
+            <label><span data-t="side"></span><select id="side"></select></label>
+            <label><span data-t="life"></span><select id="life"></select></label>
+            <label><span data-t="agg"></span><select id="agg"></select></label>
+            <label class="wide"><span data-t="area"></span><select id="area"></select></label>
+            <label id="placeLabel" class="wide"><span data-t="place"></span><input id="place" list="places" autocomplete="off"></label>
+            <label id="metricLabel" class="wide"><span data-t="metric"></span><select id="metric"></select></label>
+          </div>
+          <datalist id="places"></datalist>
+          <div id="bounds"></div>
+          <p id="areaHint"></p>
+          <details id="more"><summary data-t="equipment"></summary>
+            <div class="grid">
+              <label class="wide"><span data-t="weapon"></span><input id="weapon" placeholder="AWP" list="weapons"></label>
+              <datalist id="weapons"></datalist>
+              <label><span data-t="gear"></span><select id="gear"></select></label>
+              <label><span data-t="value"></span><input id="min_value" type="number" min="0" max="100000"></label>
+            </div>
+          </details>
+        </div>
+        <div id="formula" hidden>
+          <label><span data-t="expr"></span><textarea id="expr" maxlength="256" spellcheck="false"></textarea></label>
+          <p data-t="syntax"></p><div id="refs" class="row"></div>
+        </div>
+        <div id="trade" hidden>
+          <label><span data-t="window"></span><input id="window" type="number" min="0.1" max="60" step="any"></label>
+          <p data-t="tradeHelp"></p>
+        </div>
+      </div>
+    </section>
+    <section class="panel plot">
+      <div class="row heading"><h2 data-t="positions"></h2><span class="push" id="seconds"></span></div>
+      <div class="canvas"><canvas id="canvas" width="640" height="460"></canvas></div>
+      <div class="row legend"><span class="ct">● CT</span><span class="t">● T</span><span id="cursor" class="push"></span></div>
+      <p id="plotHint"></p>
+    </section>
+  </div>
+  <div class="row run">
+    <div><div id="status" role="status"></div><div class="muted" id="note"></div></div>
+    <button class="primary push" id="run" data-t="run"></button>
+  </div>
+  <div id="errors" role="alert"></div>
+  <section class="panel result">
+    <div class="row heading">
+      <div class="row" id="tabs"></div>
+      <div class="push row">
+        <select id="format" aria-label="Format"><option value="csv">CSV</option><option value="parquet">Parquet</option><option value="xlsx">Excel</option></select>
+        <button id="download" data-t="download"></button>
+      </div>
+    </div>
+    <div id="preview"></div>
+    <p id="help"></p>
+  </section>
+  <footer class="row"><span data-t="privacy"></span><span class="push">demoparser2 0.42.2 · MIT</span></footer>
+</main>
+<script type="module" src="/builder.js"></script>
+</body>
+</html>

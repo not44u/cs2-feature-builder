@@ -16,6 +16,9 @@ __pycache__/
 *.parquet
 *.csv
 *.json
+!examples/nuke.json
+*.xlsx
+*.spec
 *.jsonl
 *.gz
 exports/

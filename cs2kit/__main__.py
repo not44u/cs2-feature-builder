@@ -6,12 +6,16 @@ import sys
 import zlib
 from pathlib import Path
 
-from . import demos
+from . import demos, exports
 
 
 def main():
     parser = argparse.ArgumentParser(description="CS2 Toolkit · 离线工具")
     commands = parser.add_subparsers(dest="action", required=True)
+    exports.register(commands)
+    builder = commands.add_parser("builder", help="Demo 特征构建器 / feature builder")
+    builder.add_argument("--port", type=int, default=18913)
+    builder.add_argument("--no-browser", action="store_true")
     ui = commands.add_parser("economy", help="启动本地经济模拟器")
     ui.add_argument("--port", type=int, default=18913)
     ui.add_argument("--no-browser", action="store_true")
@@ -23,10 +27,15 @@ def main():
     summary.add_argument("path", nargs="?", type=Path)
     summary.add_argument("--example", action="store_true", help="汇总合成示例")
     args = parser.parse_args()
-    if args.action == "economy":
+    if args.action == "features":
+        try:
+            return exports.run(args)
+        except (ValueError, ImportError, OSError, RecursionError) as exc:
+            parser.error(str(exc))
+    if args.action in ("economy", "builder"):
         from .web import serve
 
-        return serve(args.port, not args.no_browser)
+        return serve(args.port, not args.no_browser, args.action == "builder")
     if args.example:
         if args.path:
             parser.error("--example 不能与录像路径混用")

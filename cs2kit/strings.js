@@ -3,6 +3,7 @@ export const labels = {
   navigation: ['Toolkit sections', '工具导航'],
   language: ['Language', '界面语言'],
   economy: ['Round economy', '回合经济'],
+  builder: ['Feature builder', '特征构建器'],
   demo: ['Demo export', 'Demo 导出'],
   round: ['Round {n}', '第 {n} 回合'],
   done: ['Map complete', '本图结束'],

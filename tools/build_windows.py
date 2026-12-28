@@ -1,0 +1,147 @@
+"""Build an allowlisted, portable Windows directory and hash its ZIP."""
+
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from importlib.metadata import distribution
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / "dist"
+NAME = "CS2-Toolkit-v1.0-Windows-x64"
+APP = DIST / "CS2-Toolkit"
+
+
+def freeze():
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "PyInstaller",
+            "--noconfirm",
+            "--clean",
+            "--onedir",
+            "--name=CS2-Toolkit",
+            "--noupx",
+            "--paths=.",
+            "--hidden-import=pandas",
+            "--hidden-import=polars",
+            "--hidden-import=_polars_runtime_32",
+            "--hidden-import=tqdm",
+            "--hidden-import=pyarrow.parquet",
+            "--add-data=cs2kit/*.html:cs2kit",
+            "--add-data=cs2kit/*.css:cs2kit",
+            "--add-data=cs2kit/*.js:cs2kit",
+            "--add-data=examples/nuke.json:examples",
+            "tools/portable.py",
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+
+
+def notices():
+    dest = APP / "licenses"
+    dest.mkdir(exist_ok=True)
+    shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", dest / "Python.txt")
+    lines = []
+    for pkg in (
+        "demoparser2",
+        "pyinstaller",
+        "pandas",
+        "numpy",
+        "pyarrow",
+        "polars",
+        "polars-runtime-32",
+        "tzdata",
+        "tqdm",
+        "colorama",
+        "pytz",
+        "python-dateutil",
+        "six",
+        "xlsxwriter",
+        "packaging",
+        "setuptools",
+    ):
+        dist = distribution(pkg)
+        lines.append(f"{pkg} {dist.version}")
+        if pkg == "demoparser2":
+            continue
+        docs = [
+            f
+            for f in dist.files
+            if f.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE"))
+            and ".dist-info/" in str(f)
+        ]
+        if not docs:
+            raise RuntimeError(f"Missing notices for {pkg}")
+        for i, f in enumerate(docs):
+            shutil.copyfile(dist.locate_file(f), dest / f"{pkg}-{i}-{f.name}.txt")
+    (dest / "versions.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def package():
+    for filename in (
+        "LICENSE",
+        "THIRD_PARTY.md",
+        "licenses/demoparser2.txt",
+        "licenses/demoparser2-components.txt",
+        "examples/nuke.json",
+        "README.md",
+        "README.zh-CN.md",
+        "README.en.md",
+        "preview.png",
+        "preview.zh-CN.png",
+        "builder.png",
+        "builder.zh-CN.png",
+    ):
+        target = APP / filename
+        target.parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / filename, target)
+    notices()
+    (APP / "Start.cmd").write_text(
+        '@echo off\ncd /d "%~dp0"\nCS2-Toolkit.exe\nif errorlevel 1 pause\n',
+        encoding="ascii",
+    )
+    archive = DIST / (NAME + ".zip")
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for file in sorted(APP.rglob("*")):
+            if not file.is_file():
+                continue
+            relative = file.relative_to(APP)
+            if relative.parts[:2] == ("_internal", "pyarrow") and file.suffix not in (
+                ".pyd",
+                ".dll",
+            ):
+                continue  # Omit SDK headers, build sources and upstream test datasets.
+            if file.suffix.lower() in {
+                ".dem",
+                ".parquet",
+                ".gz",
+                ".csv",
+                ".pkl",
+                ".xlsx",
+                ".log",
+                ".db",
+            }:
+                raise RuntimeError(f"Unexpected data file {relative}")
+            bundle.write(file, file.relative_to(DIST))
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    (DIST / "SHA256SUMS.txt").write_text(
+        f"{digest}  {archive.name}\n", encoding="ascii"
+    )
+    print(archive.name, digest)
+
+
+if __name__ == "__main__":
+    if os.name != "nt" or sys.prefix == sys.base_prefix or os.getenv("PYTHONPATH"):
+        raise SystemExit(
+            "Use a clean Windows virtual environment with PYTHONPATH unset."
+        )
+    if "--zip-only" not in sys.argv:
+        freeze()
+    if "--freeze-only" not in sys.argv:
+        package()
