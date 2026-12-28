@@ -17,6 +17,21 @@ Run these commands from the project root. The portable build accepts the same ar
 
 Replace `<sha256>.cs2cache.gz` with the actual path of a trusted cache. The default Nuke example uses snapshots at freeze end and 20 seconds later, plus opening-kill trades. If a time or event is missing, supply the original demo. Event datasets use `--dataset grenades`, `kills` or `damage`. Filter using `--map`, `--side`, `--player-id`, `--weapon`, `--place`, `--from-s` and `--to-s`. Use `--columns` to pick a comma-separated list. Each round-mode run writes the four [round tables](README.md#rules-and-timing) and replaces matching filenames.
 
+## Local preview commands
+
+All detail tables support `--round` with a positive round number. Use the following commands with `--example` or replace that switch with a demo path. The [preview guide](PREVIEW.md) explains observation limits.
+
+```sh
+python -m cs2_feature_builder features --example --dataset movement --step-s 0.25 --round 1 --to-s 20
+python -m cs2_feature_builder features --example --template examples/visits.json
+python -m cs2_feature_builder features --example --dataset visits --box 450 700 -600 -300 -500 -300 --side CT --out box
+python -m cs2_feature_builder features --example --dataset bomb --action pickup --from-s -20
+python -m cs2_feature_builder features --example --dataset loadouts --at-s 0
+python -m cs2_feature_builder features --example --dataset purchases --item Flashbang --payment-status matched
+```
+
+Bomb actions are `pickup`, `drop`, `plant_start`, `plant_abort`, `plant`, `defuse_start`, `defuse_abort`, `defuse` and `explode`. Payment status can be `matched`, `no_debit`, `shared_tick`, `other` or `unknown`.
+
 ## Build the Windows package
 
 In a fresh Windows x64 Python 3.10 environment with `PYTHONPATH` unset, run the following from the repository root.
@@ -28,4 +43,4 @@ py -3.10 -m venv .venv
 .\.venv\Scripts\python tools/build_windows.py
 ```
 
-The script rebuilds `dist/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` from the repository root.
+The script rebuilds `dist/v1.2-preview/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` from the repository root.

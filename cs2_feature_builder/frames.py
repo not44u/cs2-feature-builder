@@ -237,14 +237,21 @@ def source(doc, path=None, digest=None, cache=CACHE, factory=parser_for):
         )
         kind = doc.get("dataset")
         if kind:
+            from . import tracking
             from .events import extract
 
             tables = data.setdefault("datasets", {})
-            fresh = kind not in tables
+            key = tracking.key(doc)
+            fresh = key not in tables
             if fresh:
                 if path is None:
                     raise NeedsDemo(NEED_SOURCE)
-                tables[kind] = extract(parser or factory(path), data, kind)
+                reader = parser or factory(path)
+                tables[key] = (
+                    tracking.extract(reader, data, doc)
+                    if kind in tracking.FIELDS
+                    else extract(reader, data, kind)
+                )
                 check(sha256(path) == digest, "Demo changed / 文件在解析期间已更改")
                 save(file, data)
             return data, {"ticks": 0, "fresh": fresh}

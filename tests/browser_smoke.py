@@ -101,6 +101,57 @@ def event_checks(page, directory):
     expect(page.locator("#list button")).to_have_count(10)
 
 
+def tracking_checks(page, directory):
+    page.click("#dataset-movement")
+    expect(page.locator("#filter-step_s")).to_have_value("1")
+    page.select_option("#filter-step_s", "0.25")
+    page.fill("#filter-player_id", "P01")
+    page.fill("#filter-to_s", "1")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(30)
+    page.fill("#filter-round", "2")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(5)
+    page.click("#dataset-visits")
+    page.fill("#filter-place", "Ramp")
+    page.select_option("#filter-side", "CT")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(9)
+    page.select_option("#filter-reuse", "0")
+    expect(page.locator("#filter-axis4")).to_have_value("-500")
+    page.click("#run")
+    page.wait_for_selector("tbody tr")
+    page.click("#dataset-bomb")
+    page.select_option("#filter-action", "pickup")
+    page.fill("#filter-to_s", "-1")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(6)
+    page.click("#dataset-loadouts")
+    expect(page.locator("#filter-from_s")).to_have_count(0)
+    page.fill("#filter-at_s", "20")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(50)
+    page.click("#dataset-purchases")
+    page.select_option("#filter-payment_status", "matched")
+    page.fill("#filter-item", "Flashbang")
+    page.click("#zh")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(6)
+    expect(page.locator("tbody tr:first-child td:last-child")).to_have_text("200")
+    with page.expect_download() as download:
+        page.click("#share")
+    dest = directory / "purchase-template.json"
+    download.value.save_as(dest)
+    assert json.loads(dest.read_text(encoding="utf-8"))["filters"] == {
+        "payment_status": "matched",
+        "item": "Flashbang",
+    }
+    page.click("#en")
+    page.click("#dataset-rounds")
+    page.wait_for_selector("tbody tr")
+    expect(page.locator("#errors")).to_be_empty()
+
+
 if __name__ == "__main__":
     with (
         ThreadingHTTPServer(("127.0.0.1", 0), Request) as server,
@@ -118,6 +169,7 @@ if __name__ == "__main__":
             with tempfile.TemporaryDirectory() as tmp:
                 exercise(page, Path(tmp))
                 event_checks(page, Path(tmp))
+                tracking_checks(page, Path(tmp))
             assert not errors, errors
         finally:
             browser.close()

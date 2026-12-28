@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import events
+from . import events, tracking
 from .features import TABLES, compute, example_template, synthetic
 from .frames import CACHE, SUFFIX, source
 from .recipe import check
@@ -34,7 +34,11 @@ def sample(doc):
         return synthetic(doc)
     kind = doc["dataset"]
     data = synthetic({"fields": []})
-    data["datasets"] = {kind: events.synthetic(data, kind)}
+    data["datasets"] = {
+        tracking.key(doc): tracking.synthetic(data, doc)
+        if kind in tracking.FIELDS
+        else events.synthetic(data, kind)
+    }
     return data
 
 
@@ -117,8 +121,20 @@ def register(commands):
     p.add_argument(
         "--columns", help="Comma-separated output columns / 英文逗号分隔列名"
     )
-    for field in ("side", "player_id", "weapon", "place"):
+    for field in (
+        "side",
+        "player_id",
+        "weapon",
+        "place",
+        "item",
+        "action",
+        "payment_status",
+    ):
         p.add_argument("--" + field.replace("_", "-"))
+    p.add_argument("--round", type=int)
+    p.add_argument("--step-s", type=float)
+    p.add_argument("--at-s", type=float)
+    p.add_argument("--box", type=float, nargs=6)
     p.add_argument("--from-s", type=float)
     p.add_argument("--to-s", type=float)
     p.add_argument("--map")
@@ -136,7 +152,21 @@ def run(args):
         doc["map"] = args.map
     filters = {
         k: getattr(args, k)
-        for k in ("side", "player_id", "weapon", "place", "from_s", "to_s")
+        for k in (
+            "round",
+            "side",
+            "player_id",
+            "weapon",
+            "place",
+            "from_s",
+            "to_s",
+            "step_s",
+            "at_s",
+            "box",
+            "item",
+            "action",
+            "payment_status",
+        )
         if getattr(args, k) is not None
     }
     if filters or args.columns is not None:

@@ -1,6 +1,6 @@
 # CS2 Feature Builder
 
-[简体中文](README.zh-CN.md) · [Windows x64 ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) · [v1.1 and checksums](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.1) · [Example template](examples/nuke.json)
+[简体中文](README.zh-CN.md) · [Stable v1.1 Windows x64 ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) · [v1.1 and checksums](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.1) · [Example template](examples/nuke.json)
 
 **Define your own features. Extract them from CS2 demos. Build your own dataset.**
 
@@ -9,6 +9,12 @@
 Choose one row per round, throw, kill or damage event. Choose a time, filter players by side, life, location or equipment, then build new columns with formulas and opening-kill trades. Preview and export CSV, Parquet or Excel. The interface runs locally in English or Simplified Chinese.
 
 ![Synthetic Nuke rounds in the English feature builder](builder.png)
+
+## Local v1.2 preview
+
+This build also includes **Movement**, **Region visits**, **Bomb**, **Loadouts** and **Item records**. Select a round on any detail tab to review a specific play. [Try the walkthrough](PREVIEW.md) with the [Ramp visits](examples/visits.json) and [equipment](examples/loadouts.json) templates. The public v1.1 download above covers rounds, grenades, kills and damage.
+
+![CT arrivals at Ramp in the first 20 seconds of synthetic rounds](visits.png)
 
 ## Find every fire grenade
 
@@ -23,7 +29,7 @@ python -m cs2_feature_builder features ./matches --dataset kills --weapon ak47 -
 python -m cs2_feature_builder features ./matches --dataset damage --place Ramp --format xlsx
 ```
 
-Event templates write one table named after the dataset. Select `demo` and `event_id` to join batch results. Event IDs are assigned before filtering and unique within one demo and dataset. Pseudonymous player IDs are shared between datasets in a single demo. Time filters include both endpoints in seconds after freeze. Only events from freeze end through a verified round end are included. The cache stores the selected event family on first use. You can change columns and filters without parsing again.
+Event templates write one table named after the dataset. Select `demo` and `event_id` to join batch results. Event IDs are assigned before filtering and unique within one demo and dataset. Pseudonymous player IDs are shared between datasets in a single demo. Time filters include both endpoints in seconds after freeze. Grenades, kills and damage cover freeze end through a verified round end. The cache stores the selected event family on first use. You can change columns and filters without parsing again.
 
 - **Grenades** use `grenade_thrown`. Position and place describe the thrower. Optional effect coordinates describe ignition or detonation. Association requires one unambiguous same-round, same-player and same-family match within 3 seconds (10 for smoke and decoy). Missing or ambiguous effects stay blank. Durations require a matching expiry with the same entity ID. Effect fields are future observations relative to the throw.
 - **Kills** use `player_death`, including deaths without a known attacker. **Damage** uses `player_hurt`. Damage values are raw and may exceed remaining health. Distance is measured between actor and target in game units at event time. Unknown values stay blank.
@@ -73,7 +79,7 @@ Warmup freezes are skipped. A reset of the round counter replaces earlier attemp
 
 ## Local files and cache
 
-The builder sends selected files only to the loopback server. Allow temporary disk space for one demo at a time (8 GiB browser limit per file). It removes its temporary copy after parsing. Only use trusted demos. A versioned cache in `~/.cs2-feature-builder/cache` retains selected player properties, round boundaries and, on demand, pseudonymous death events. Treat it as private match data. No names, source paths or Steam IDs are needed in the feature tables. A content digest can still identify a match.
+The builder sends selected files only to the loopback server. Allow temporary disk space for one demo at a time (8 GiB browser limit per file). It removes its temporary copy after parsing. Only use trusted demos. A versioned cache in `~/.cs2-feature-builder/cache` retains selected player properties, round boundaries and, on demand, pseudonymous player traces, loadouts and event records. Treat it as private match data. No names, source paths or Steam IDs are needed in the feature tables. A content digest can still identify a match.
 
 Reusing a time point allows new filters, aggregates or formulas without re-parsing. New times trigger selective tick reads. You can pass a trusted `<sha256>.cs2cache.gz` directly to `features` without a demo if it covers every required input. Missing, corrupt or outdated data needs the original demo. Existing v1 snapshot caches are reused in their original location. Set `--cache` for the CLI or `CS2FB_CACHE` for the cache directory. Removing that cache only discards intermediate results.
 

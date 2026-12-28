@@ -5,6 +5,7 @@ import math
 import re
 from collections import defaultdict
 
+from . import tracking
 from .frames import RATE, missing
 from .recipe import check, number
 
@@ -122,6 +123,9 @@ TYPES = {
     ),
     **dict.fromkeys(["headshot", "through_smoke", "noscope"], "bool"),
 }
+FIELDS.update(tracking.FIELDS)
+DEFAULTS.update(tracking.DEFAULTS)
+TYPES.update(tracking.TYPES)
 PROPS = ["X", "Y", "Z", "team_num", "last_place_name"]
 START = {
     "inferno_startburn": "fire",
@@ -174,10 +178,13 @@ def validate(doc):
         and len(set(columns)) == len(columns),
         "Select unique columns / 至少选择一个列名且不能重复",
     )
+    allowed = {"round", "side", "player_id", "place"} | tracking.EXTRA.get(kind, set())
+    if "weapon" in FIELDS[kind]:
+        allowed.add("weapon")
+    if kind != "loadouts":
+        allowed.update(("from_s", "to_s"))
     check(
-        isinstance(filters, dict)
-        and filters.keys()
-        <= {"side", "player_id", "weapon", "place", "from_s", "to_s"},
+        isinstance(filters, dict) and filters.keys() <= allowed,
         "Invalid filters / 筛选条件无效",
     )
     check(filters.get("side", "any") in ("CT", "T", "any"), "Invalid side / 阵营无效")
@@ -186,7 +193,8 @@ def validate(doc):
             filters.get("weapon", "") in ("", *FIRE, *START.values()),
             "Invalid grenade type / 道具类型无效",
         )
-    for key in ("player_id", "weapon", "place"):
+    tracking.validate(kind, filters)
+    for key in ("player_id", "weapon", "place", "item"):
         val = filters.get(key, "")
         check(
             isinstance(val, str)
@@ -195,9 +203,14 @@ def validate(doc):
             and (not val or val.isprintable()),
             "Invalid / 无效 " + key,
         )
-    low, high = filters.get("from_s", 0), filters.get("to_s", 3600)
+    n = filters.get("round", 1)
     check(
-        number(low, 0, 3600) and number(high, low, 3600),
+        type(n) is int and n >= 1, "Round must be a positive integer / 回合必须是正整数"
+    )
+    minimum = -3600 if kind in ("purchases", "bomb") else 0
+    low, high = filters.get("from_s", minimum), filters.get("to_s", 3600)
+    check(
+        number(low, minimum, 3600) and number(high, low, 3600),
         "Check time range / 检查起止秒数",
     )
 
@@ -207,12 +220,17 @@ def project(doc, data):
     check(doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"])
     kind, f = doc["dataset"], doc["filters"]
     rows = []
-    for row in data["datasets"][kind]:
-        if not f.get("from_s", 0) <= row["time_s"] <= f.get("to_s", math.inf):
+    for row in tracking.rows(doc, data):
+        if "round" in f and f["round"] != row["round"]:
+            continue
+        if not f.get("from_s", -math.inf) <= row["time_s"] <= f.get("to_s", math.inf):
             continue
         if f.get("side", "any") not in ("any", row["side"]):
             continue
-        if any(f.get(key) and f[key] != row[key] for key in ("player_id", "place")):
+        if any(
+            f.get(key) and f[key] != row.get(key)
+            for key in ("player_id", "place", "action", "item", "payment_status")
+        ):
             continue
         w = f.get("weapon", "").lower()
         if (
@@ -229,7 +247,7 @@ def project(doc, data):
 def text(value):
     # Only game labels and weapon names, never arbitrary user strings.
     if isinstance(value, str) and re.fullmatch(
-        r"[A-Za-z0-9][A-Za-z0-9 _./'-]{0,63}", value
+        r"[A-Za-z0-9][A-Za-z0-9 &_.()/'-]{0,63}", value
     ):
         return value
     return None

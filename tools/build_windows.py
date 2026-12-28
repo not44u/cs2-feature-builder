@@ -10,8 +10,8 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist"
-NAME = "CS2-Feature-Builder-v1.1-Windows-x64"
+DIST = ROOT / "dist" / "v1.2-preview"
+NAME = "CS2-Feature-Builder-v1.2-preview-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 
@@ -24,6 +24,7 @@ def freeze():
             "--noconfirm",
             "--clean",
             "--onedir",
+            f"--distpath={DIST}",
             "--name=CS2-Feature-Builder",
             "--noupx",
             "--paths=.",
@@ -94,6 +95,11 @@ def package():
         "licenses/demoparser2-components.txt",
         "examples/nuke.json",
         "examples/fire.json",
+        "examples/loadouts.json",
+        "examples/visits.json",
+        "PREVIEW.md",
+        "visits.png",
+        "visits.zh-CN.png",
         "README.md",
         "README.zh-CN.md",
         "README.en.md",

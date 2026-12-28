@@ -7,7 +7,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import events
+from . import events, tracking
 from .exports import FORMATS, encode, results, sample, tables, validate
 from .features import EXAMPLE, positions
 from .frames import NeedsDemo, source
@@ -134,8 +134,10 @@ class Request(BaseHTTPRequestHandler):
                 kind = doc["dataset"]
                 rows = output[kind]
                 options = {
-                    k: sorted({r[k] for r in data["datasets"][kind] if r.get(k)})
-                    for k in ("weapon", "player_id", "place")
+                    k: sorted(
+                        {r[k] for r in data["datasets"][tracking.key(doc)] if r.get(k)}
+                    )
+                    for k in ("weapon", "player_id", "place", "item")
                 }
                 return self.send_body(
                     200,

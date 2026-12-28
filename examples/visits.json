@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "map": "de_nuke",
+  "dataset": "visits",
+  "filters": {
+    "side": "CT",
+    "place": "Ramp",
+    "to_s": 20
+  },
+  "columns": [
+    "demo",
+    "map",
+    "round",
+    "player_id",
+    "side",
+    "place",
+    "visit_no",
+    "time_s",
+    "exit_s",
+    "duration_s",
+    "exit_reason",
+    "x",
+    "y",
+    "z"
+  ]
+}

@@ -16,7 +16,7 @@ def main(argv=None):
     parser.add_argument(
         "--version", action="version", version=f"CS2 Feature Builder {__version__}"
     )
-    commands = parser.add_subparsers(dest="action", required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
     builder = commands.add_parser("builder", help="特征构建器 / feature builder")
     builder.add_argument("--port", type=int, default=18913)
     builder.add_argument("--no-browser", action="store_true")
@@ -24,7 +24,7 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
     args = parser.parse_args(argv or ["builder"])
-    if args.action == "features":
+    if args.command == "features":
         try:
             return exports.run(args)
         except (ValueError, ImportError, OSError, RecursionError) as exc:

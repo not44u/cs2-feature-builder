@@ -18,6 +18,8 @@ __pycache__/
 *.json
 !examples/nuke.json
 !examples/fire.json
+!examples/visits.json
+!examples/loadouts.json
 *.xlsx
 *.spec
 *.jsonl

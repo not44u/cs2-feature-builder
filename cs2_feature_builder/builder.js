@@ -131,7 +131,10 @@ function render() {
   $('source').textContent = !files.length ? t('synthetic') : files.length === 1 ? files[0].name : files.length+' '+t('files');
   $('source').title = files.map(x=>x.name).join('\n');
   $('map').value = template.map;
-  if(dataset) return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions);
+  if(dataset) {
+    const boxes=(drafts.get('rounds')?.fields || []).filter(f=>f.box?.every(Number.isFinite));
+    return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes);
+  }
   $('cutoff').value = template.cutoff;
   editor();
 }
@@ -321,7 +324,11 @@ function preview() {
       const raw = row[key];
       const value = key === 'demo' ? raw.slice(0,8) : typeof raw === 'number' ? +raw.toFixed(4) : raw;
       const td = node('td',value ?? '—',raw === null?'null':key===active?'active':'');
-      if(raw !== null) td.title = String(raw);
+      if(raw !== null) {
+        const status = ['action','payment_status','exit_reason'].includes(key);
+        td.title = status ? t(String(raw)) : String(raw);
+        if(status && lang!=='en') {td.textContent=td.title; td.title=String(raw);}
+      }
       tr.append(td);
     }
   }

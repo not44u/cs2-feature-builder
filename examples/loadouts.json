@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "map": "*",
+  "dataset": "loadouts",
+  "filters": {
+    "at_s": 0
+  },
+  "columns": [
+    "demo",
+    "map",
+    "round",
+    "player_id",
+    "side",
+    "time_s",
+    "balance",
+    "equip_value",
+    "team_equip",
+    "equip_diff",
+    "armor",
+    "helmet",
+    "has_kit",
+    "weapon",
+    "smokes",
+    "flashes",
+    "he",
+    "fire",
+    "carries_bomb"
+  ]
+}

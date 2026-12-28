@@ -1,14 +1,20 @@
 # CS2 Feature Builder
 
-[English](README.md) · [Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) · [v1.1 版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.1) · [示例模板](examples/nuke.json)
+[English](README.md) · [v1.1 正式版 Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) · [v1.1 版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.1) · [示例模板](examples/nuke.json)
 
 **自由定义特征，从 CS2 录像中提取数据，构建自己的数据集。**
 
 **还想分析哪些数据？** 欢迎[在 GitHub Issues 留言](https://github.com/not44u/cs2-feature-builder/issues/new?title=%E5%88%86%E6%9E%90%E5%BB%BA%E8%AE%AE%20-%20)。一句话说说你想通过录像弄清的问题就行，也可以列出想导出的字段。请勿上传私人录像或真实选手 ID。
 
-可按回合、投掷、击杀或伤害事件逐条导出。 选择时间、区域、阵营和装备，组合条件、计算装备差或关联首杀与补枪。可预览并导出 CSV、Parquet 和 Excel。全程在本机运行，支持中英文切换。
+可按回合、投掷、击杀或伤害事件逐条导出。选择时间、区域、阵营和装备，组合条件、计算装备差或关联首杀与补枪。可预览并导出 CSV、Parquet 和 Excel。全程在本机运行，支持中英文切换。
 
 ![用合成的 Nuke 回合演示特征构建器](builder.zh-CN.png)
+
+## v1.2 本地预览
+
+新增移动轨迹、区域进出、雷包事件、装备快照和购买明细。所有明细表都可以指定回合。按[试用指南](PREVIEW.md)导入[铁板进出](examples/visits.json)或[装备快照](examples/loadouts.json)模板即可预览。上方 v1.1 公开下载仅含逐回合特征、道具投掷、击杀、伤害。
+
+![合成回合中前 20 秒到达铁板的 CT](visits.zh-CN.png)
 
 ## 只看燃烧类道具
 
@@ -23,7 +29,7 @@ python -m cs2_feature_builder features ./matches --dataset kills --weapon ak47 -
 python -m cs2_feature_builder features ./matches --dataset damage --place Ramp --format xlsx
 ```
 
-每种事件单独导出一张同名表。批量分析建议勾选 `demo` 和 `event_id`。事件 ID 在筛选前生成，同一录像内每种事件的编号唯一。同一份录像的匿名选手 ID 可跨表关联。时间范围为冻结结束后的秒数，包含起止时点。只统计冻结结束到已确认回合结束之间的事件。首次解析所选类别后，可直接利用缓存改筛选和勾选字段。
+每种事件单独导出一张同名表。批量分析建议勾选 `demo` 和 `event_id`。事件 ID 在筛选前生成，同一录像内每种事件的编号唯一。同一份录像的匿名选手 ID 可跨表关联。时间范围为冻结结束后的秒数，包含起止时点。道具投掷、击杀和伤害统计从冻结结束到已确认回合结束之间的事件。首次解析所选类别后，可直接利用缓存改筛选和勾选字段。
 
 - 道具来自 `grenade_thrown`。投掷位置和标签属于投掷者，生效坐标来自起火或引爆事件。只在同回合、同选手、同类道具且 3 秒内（烟和诱饵弹为 10 秒）唯一对应时关联。无法确定则留空。持续时间还须有相同实体 ID 的结束事件。若以投掷时刻为预测截止点，请排除后续生效字段。
 - 击杀表对应 `player_death`，包含攻击者不明的死亡。伤害表对应 `player_hurt`，保留游戏记录的原始伤害，可能超过剩余血量。距离为事件发生时双方的三维距离，单位为游戏世界坐标。缺失值留空。
@@ -73,7 +79,7 @@ python -m cs2_feature_builder features ./matches --template examples/nuke.json -
 
 ## 本地缓存与隐私
 
-页面只将所选文件传给本机环回服务。浏览器单文件上限 8 GiB，按文件顺序处理，需留出一份录像的临时磁盘空间。解析后会移除临时副本。请只打开可信来源的录像。默认缓存目录为 `~/.cs2-feature-builder/cache`，保留回合边界、所选时点的选手属性及按需提取的匿名击杀关联。缓存属于本地比赛数据，应妥善保管。逐回合表中不写入姓名、路径或 Steam ID，但内容摘要仍可能关联到具体比赛。
+页面只将所选文件传给本机环回服务。浏览器单文件上限 8 GiB，按文件顺序处理，需留出一份录像的临时磁盘空间。解析后会移除临时副本。请只打开可信来源的录像。默认缓存目录为 `~/.cs2-feature-builder/cache`，保留回合边界、所选时点的选手属性及按需提取的匿名事件、轨迹与装备快照。缓存属于本地比赛数据，应妥善保管。逐回合表中不写入姓名、路径或 Steam ID，但内容摘要仍可能关联到具体比赛。
 
 修改筛选、聚合和公式可以复用同一时点的快照。增加时间点时只补读缺少的 tick。若输入齐全，命令行 `features` 可直接读取可信的 `<sha256>.cs2cache.gz`。缓存不全、损坏或过期时，请重新选择原始录像。已有的 v1 快照缓存会在原位置复用。可用命令行 `--cache` 或环境变量 `CS2FB_CACHE` 指定缓存目录。删除缓存只会丢弃中间结果。
 

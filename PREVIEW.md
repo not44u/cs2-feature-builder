@@ -1,0 +1,36 @@
+# CS2 Feature Builder v1.2 · 本地试用 / Local preview
+
+## 先试这三个问题
+
+双击同目录下的 `CS2-Feature-Builder.exe`，保留控制台。浏览器打开本机页面后，先用内置的 6 个合成回合。要结束运行，在控制台按 Ctrl+C。此版只供本地试用，公开的 v1.1 下载不含以下新增表。
+
+1. **开局 20 秒内谁先到铁板，待了多久？** 点「区域进出」，选 CT，位置标签输入 `Ramp`，截止秒数填 20。点「运行预览」应得到 9 段停留。再填回合 1，能看到 P01 在 7.5 秒到达，P02 在 8 秒到达。也可导入 [visits.json](examples/visits.json) 后运行。若想只看某一层，在「逐回合特征」中复制快照字段，框选 XY 并设置 Z，切回「区域进出」选用这个框。
+2. **雷包什么时候换手？** 点「雷包事件」，回合填 1，运行预览。可以看见 P06 在 8 秒掉包，P07 在 9 秒捡包。切到「移动轨迹」选择 P07，查看相应时点的坐标和携包状态。
+3. **开局装备差多少，有哪些购买能核实？** 导入 [loadouts.json](examples/loadouts.json) 后运行，查看双方装备差和背包里的道具。再切到「购买明细」，选择「未扣款」，示例中有 6 条记录。真实录像里，物品记录也可能来自拾取，不能直接把标价相加。
+
+每个页面独立保留筛选草稿。换用真实录像前，请按地图设置 `de_nuke` 或通配符 `*`，再选择一份或多份已解压的 `.dem`。勾选 `demo`、`round`、`player_id`、`tick` 方便跨表核对。匿名选手 ID 只在同一录像内通用。预览最多 200 行，导出包含所有成功解析的行。
+
+## 怎么读数据
+
+| 表 | 口径 |
+| --- | --- |
+| 移动轨迹 | 存活选手每 0.25 秒采样一次，导出步长可选 0.25、0.5、1、2、5 秒。水平速度取两次坐标的直线距离除以时间，单位为游戏坐标每秒。观测中断后不跨断点计算。 |
+| 区域进出 | 连续观测到的停留分段统计。时间筛选按首次观测，离开可能晚于截止时间。标签可能滞后，三维框包含上下界。缺失观测或死亡导致中断时，离开和时长留空。最后一个采样间隔内回合结束则截到局末。短于采样间隔的进出可能被漏掉。 |
+| 雷包事件 | 只展示 Demo 实际记录的动作，包点编号为原值，A/B 来自相关选手的包点标签。XYZ 是选手位置。与购买明细一样从正式局开始算到回合结束，负秒数表示冻结期。 |
+| 装备快照 | 按冻结结束后的指定时点读取。已结束的回合跳过。装备差按本方减对方计算，任一方不足五名有效选手则留空。队伍合计在每名选手行重复，不能再次求和。 |
+| 购买明细 | `cash_drop` 为上一 tick 现金减当前现金。仅单件扣款与标价相符且未标记售出的记录有 `verified_cost`。同刻多件不拆分金额，未知值留空。核实额不能当成全局净消费。 |
+
+明细表用于复盘，不受逐回合特征的时间截止保护。请勿把后续离开时间、售出标记、投掷效果等信息用于预测过去。首读轨迹可能较慢，区域进出和不同步长会复用同一份缓存。更改装备快照时点可能需要原始录像。合成样例用于演示操作，不能替代真实比赛。
+
+## Try it in English
+
+Run `CS2-Feature-Builder.exe` with the entire extracted folder intact. Keep the console open. Click **EN** to use English. Stop the server with Ctrl+C. This is a local preview. The public v1.1 package does not include these five tables.
+
+- **Region visits** · Import [visits.json](examples/visits.json) and run the preview. Nine observed CT stays start at Ramp by 20 seconds across the six synthetic rounds. Filter to round 1 to see P01 at 7.5 s and P02 at 8 s. Use a game label or reuse a box drawn in Round features. The time filter applies to entry. Gaps and deaths interrupt observation, leaving exit and duration blank. The final sampling interval is capped at round end.
+- **Bomb** and **Movement** · In round 1, P06 drops the bomb at 8 s and P07 picks it up at 9 s. Filter movement by P07. Live positions are sampled every 0.25 s and reused for both movement and visits. Short crossings may be missed. XY speed measures straight-line displacement per second. Bomb positions refer to players. A/B is inferred from site labels. Only recorded actions through round end appear.
+- **Loadouts** · Import [loadouts.json](examples/loadouts.json). Check the inventory and team equipment gap at freeze end. Team totals repeat per player. The gap requires five players on each side and is calculated as own minus opposing team. Snapshots at or beyond round end are omitted.
+- **Item records** · Filter by **No debit** to see six synthetic rows. Negative times on bomb and item records indicate freeze time. Item records may include pickups. Cash decrease equals previous minus current balance. Verified cost requires a single item that tick for that player, an exact debit and an explicit unsold flag. Treat the result as partial evidence of spending.
+
+Use `demo`, `round`, `player_id` and `tick` to compare tables within a demo. Each tab retains its own draft. The preview shows up to 200 rows. Export includes all successful rows. Detail tables can include future observations, including sale flags, exits and effects. Apply your own time controls before using these as predictors.
+
+[简体中文说明](README.zh-CN.md) · [English guide](README.md) · [分享分析建议 / Suggest an analysis](https://github.com/not44u/cs2-feature-builder/issues/new)
