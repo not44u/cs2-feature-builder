@@ -39,6 +39,13 @@ button:disabled{opacity:.45;cursor:default}:focus-visible{outline:2px solid var(
 .steps button{color:var(--mint);font-size:13px;padding:5px 10px;margin-top:auto;align-self:flex-start}
 .rule{margin-top:13px;padding:9px 11px;background:#10191e;font-size:13px;overflow-wrap:anywhere;border-radius:6px}
 #ruleWarning:not(:empty){color:var(--orange);margin-top:7px;font-size:13px}
+#placeBrowser{margin:0 0 10px}
+#placeCount{color:var(--mint)}
+#placeGroups h3{font-size:13px;font-weight:500;color:var(--muted);margin:12px 0 6px}
+#placeGroups .tagGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:5px;margin-bottom:8px}
+#placeGroups button{font-weight:400;padding:6px 8px;text-align:left;font-size:13px;overflow-wrap:anywhere}
+#placeGroups button[aria-pressed=true]{color:var(--mint);background:#203a37;border-color:#397564}
+#gearExample{color:var(--mint);font-size:13px;margin-top:8px}
 #name[aria-invalid=true]{border-color:var(--orange)}
 @media(max-width:820px){.steps{grid-template-columns:1fr;gap:14px}#fieldGuide .muted{display:block;margin-top:5px}}
 .workspace{display:grid;grid-template-columns:minmax(228px,.84fr) minmax(426px,1.65fr) minmax(276px,1.1fr);gap:14px;align-items:stretch}

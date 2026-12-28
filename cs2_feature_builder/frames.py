@@ -172,6 +172,21 @@ def silent(stage, count=None):
     """CLI callers don't need live progress."""
 
 
+def demo_places(parser):
+    """Keep distinct game labels only. A location can occur between requested snapshots."""
+    column = parser.parse_ticks(["last_place_name"])["last_place_name"]
+    return sorted(
+        {
+            s
+            for s in column.dropna().unique()
+            if isinstance(s, str)
+            and 0 < len(s) <= 64
+            and s == s.strip()
+            and s.isprintable()
+        }
+    )
+
+
 def extend(data, parser, ticks, deaths, progress=silent):
     if ticks:  # demoparser2 treats an empty list as ALL ticks.
         progress("snapshots", len(ticks))
@@ -230,6 +245,7 @@ def source(
     factory=parser_for,
     progress=silent,
     rosters=None,
+    index_places=False,
 ):
     if path is not None:
         path = Path(path)
@@ -302,10 +318,15 @@ def source(
                         names = read_roster(parser or factory(path), digest)
         else:
             ticks, deaths = needed(data, doc)
-            if ticks or deaths:
+            need_places = index_places and "place_names" not in data
+            if ticks or deaths or need_places:
                 if path is None:
                     raise NeedsDemo(NEED_SOURCE)
-                extend(data, parser or factory(path), ticks, deaths, progress)
+                parser = parser or factory(path)
+                extend(data, parser, ticks, deaths, progress)
+                if need_places:
+                    progress("indexPlaces")
+                    data["place_names"] = demo_places(parser)
             changed = bool(parser or ticks or deaths)
             stats = {"ticks": len(ticks), "deaths": deaths}
         if changed:

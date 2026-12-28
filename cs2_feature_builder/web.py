@@ -117,16 +117,22 @@ class Request(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.close_connection = True
                 self.streaming = True
-            return doc, source(doc, path, progress=self.progress, rosters=self.rosters)
+            return doc, source(
+                doc,
+                path,
+                progress=self.progress,
+                rosters=self.rosters,
+                index_places=True,
+            )
 
     @property
     def rosters(self):
         return self.server.__dict__.setdefault("rosters", {})
 
-    def cached(self, doc, key):
+    def cached(self, doc, key, index_places=False):
         if key == "sample":
             return sample(doc), {"ticks": 0, "deaths": False}
-        return source(doc, digest=key, rosters=self.rosters)
+        return source(doc, digest=key, rosters=self.rosters, index_places=index_places)
 
     def do_POST(self):
         if self.path not in (
@@ -194,7 +200,7 @@ class Request(BaseHTTPRequestHandler):
                     return self.send_body(
                         200, encode(rows, fmt, doc.get("columns")), FORMATS[fmt]
                     )
-                data, stats = self.cached(doc, payload["id"])
+                data, stats = self.cached(doc, payload["id"], index_places=True)
             self.progress("building")
             output = results(doc, data)
             if "dataset" in doc:
@@ -226,6 +232,7 @@ class Request(BaseHTTPRequestHandler):
                 "id": data["demo"],
                 "reads": stats,
                 "dots": positions(data, doc),
+                "place_names": data.get("place_names", []),
                 "inventory": sorted(
                     {
                         item

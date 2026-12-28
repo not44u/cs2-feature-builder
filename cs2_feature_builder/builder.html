@@ -100,6 +100,11 @@
             <label id="metricLabel" class="wide"><span data-t="metric"></span><select id="metric"></select></label>
           </div>
           <div id="bounds"></div>
+          <details id="placeBrowser" hidden>
+            <summary id="placeCount"></summary>
+            <div id="placeGroups"></div>
+            <p id="placeOrigin" data-t="tagOrigin"></p>
+          </details>
           <p id="areaHint"></p>
           <details id="more"><summary data-t="equipment"></summary>
             <div class="grid">
@@ -118,6 +123,7 @@
           <p data-t="tradeHelp"></p>
         </div>
         <div class="rule"><b data-t="ruleSummary"></b><span id="ruleSummary"></span></div>
+        <p id="gearExample" hidden></p>
         <div id="ruleWarning" role="status"></div>
       </div>
     </section>

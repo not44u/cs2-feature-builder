@@ -3,7 +3,7 @@ import {choiceMenu, other} from './choices.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 
 import {progressLabels, progressPanel, extractFile} from './progress.js';
-import {roundLabels, mapNames, canonicalMap, mapTitle, placeLabels, placeName, detectMap, explain, trySnapshot, tryFormula, tryTrade} from './rounds.js';
+import {roundLabels, mapNames, canonicalMap, mapTitle, placeLabels, placeName, detectMap, explain, trySnapshot, tryFormula, tryTrade, openingGear} from './rounds.js';
 
 const $ = id => document.getElementById(id);
 const words = {
@@ -60,6 +60,8 @@ const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
 let catalog = {}, suggestions = {}, presets, reserved;
 const drafts = new Map();
+const rememberedTags=new Map();
+let demoTags=new Set();
 const draftKey = (map,kind) => map+'|'+(kind || 'rounds');
 function draftFor(map,kind,carry=null) {
   const savedDraft=drafts.get(draftKey(map,kind));
@@ -115,14 +117,46 @@ function mapOptions() {
   $('map').value=template.map;
 }
 const inventory=['AWP','AK-47','M4A1-S','M4A4','Desert Eagle','Smoke Grenade','Flashbang','Molotov','Incendiary Grenade','High Explosive Grenade','C4 Explosive'];
+function labelChoices() {
+  const map=template.map;
+  if(!rememberedTags.has(map))rememberedTags.set(map,new Set());
+  const custom=rememberedTags.get(map);
+  for(const col of template.fields) if(col.place)custom.add(col.place);
+  return placeLabels(map,dots,demoTags,custom);
+}
+function renderPlaces(f) {
+  const values=labelChoices();
+  const select=tag=>{
+    focus=null;
+    f.place=tag;
+    $('placeBrowser').open=false;
+    dirty();editor();
+  };
+  choiceMenu($('place'),values,f.place,t,select,{format:placeName,required:true,hint:'noTag',custom:'customTag'});
+  $('placeBrowser').hidden=!values.length;
+  $('placeCount').textContent=t('allTags').replace('{count}',values.length);
+  $('placeOrigin').hidden=!demoTags.size;
+  const groups=$('placeGroups');
+  groups.replaceChildren();
+  for(const seen of [true,false]) {
+    const labels=values.filter(tag=>demoTags.has(tag)===seen);
+    if(!labels.length)continue;
+    const grid=node('div','','tagGrid');
+    for(const tag of labels) {
+      const b=node('button',placeName(tag));
+      b.setAttribute('aria-pressed',String(tag===f.place));
+      b.onclick=()=>{select(tag);$('place').focus();};
+      grid.append(b);
+    }
+    groups.append(node('h3',t(seen?'fromDemo':'fromMap')+' · '+labels.length),grid);
+  }
+}
 function snapshotOptions() {
   const f=field();
   if(f.kind!=='snapshot')return;
-  choiceMenu($('place'),placeLabels(template.map,dots),f.place,t,tag=>{
-    focus=null;
-    f.place=tag;
-    dirty();editor();
-  },{format:placeName,required:true,hint:'noTag',custom:'customTag'});
+  $('placeBrowser').hidden=true;
+  if('place' in f)renderPlaces(f);
+  else $('place').replaceChildren();
   choiceMenu($('weapon'),[...items,...inventory],f.weapon,t,value=>{
     if(value) f.weapon=value;
     else delete f.weapon;
@@ -264,7 +298,7 @@ $('area').onchange = () => {
   const mode=$('area').value;
   delete f.place; delete f.box; delete f.box_name;
   if (mode === 'box') f.box = [...defaults];
-  if (mode === 'tag') f.place = placeLabels(template.map,dots)[0] || '';
+  if (mode === 'tag') f.place = labelChoices()[0] || '';
   if(mode.startsWith('copy-')) {
     const source=template.fields[Number(mode.slice(5))];
     f.box=source.box.slice();
@@ -421,6 +455,15 @@ canvas.onpointerleave = () => $('cursor').textContent = '';
 
 function preview() {
   const dataset=template?.dataset;
+  const inputs=template && !dataset && openingGear(template,index);
+  const example=inputs && results[0]?.tables.features.find(row=>
+    [...inputs,field().id].every(key=>Number.isFinite(row[key])));
+  $('gearExample').hidden=!example;
+  if(example) {
+    const [ct,tt]=inputs.map(id=>example[id]);
+    $('gearExample').textContent=t('roundExample')+' '+example.round+' · '+t('gearInputs')+
+      ' · '+ct+' − '+tt+' = '+example[field().id];
+  }
   $('tabs').replaceChildren(...(dataset?[dataset]:tables).map(key=>{
     const button = node('button',t(key));
     button.setAttribute('aria-pressed', key===table);
@@ -523,6 +566,7 @@ async function run() {
       return;
     }
     dots = results[0]?.dots || {};
+    demoTags=new Set(results.flatMap(r=>r.place_names || []));
     items=[...new Set(results.flatMap(r=>r.inventory||[]))].sort();
     snapshotOptions();
     draw();
@@ -571,7 +615,7 @@ async function useTemplate(doc) {
 }
 function activate(doc) {
   focus=null;
-  if(template?.map!==doc.map) {dots={};items=[];}
+  if(template?.map!==doc.map) {dots={};items=[];demoTags.clear();}
   template=doc; index=0; table=doc.dataset || 'features'; suggestions={};
   drafts.set(draftKey(doc.map,doc.dataset),doc);
   dirty(); render();
@@ -613,7 +657,7 @@ $('files').onchange = async e => {
   const selected = [...e.target.files].filter(f=>/\.dem$/i.test(f.name));
   e.target.value='';
   if(!selected.length) return error(new Error(t('missing')));
-  files=selected; focus=null; dots={}; items=[]; suggestions={}; dirty(); render();
+  files=selected; focus=null; dots={}; items=[]; demoTags.clear(); suggestions={}; dirty(); render();
   lock(true);
   try {
     const map=await detectMap(files,(i,n)=>{
@@ -627,7 +671,7 @@ $('files').onchange = async e => {
 };
 async function example() {
   if(template && !confirm(t('reset'))) return;
-  files=[]; dots={}; items=[];
+  files=[]; dots={}; items=[];demoTags.clear();
   if(!presets) {
     lock(true);
     try {

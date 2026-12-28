@@ -4,6 +4,13 @@ export const roundLabels={
   scope:['Separate drafts per map · Save to keep them after closing','各地图分别保留草稿，关闭前请保存'],
   general:['General','通用'], detecting:['Identifying demo map…','正在识别录像地图…'],
   customMap:['Other map…','其他地图…'], customTag:['Other label…','其他标签…'],
+  allTags:['Show all {count} place labels','展开全部 {count} 个标签'],
+  fromDemo:['Observed across these demos','本批录像出现过'],
+  fromMap:['Map and custom labels','地图与自定义标签'],
+  tagOrigin:['Labels come from all ticks, including warmup. The count still uses the selected time in live rounds.','标签来自整份录像，可能包含热身。统计仍按正式回合的指定时刻计算。'],
+  gearDifference:['At freeze end, subtract total T equipment value from total CT equipment value. A positive result favors CT, a negative one favors T and zero means equal gear. Cash is excluded.','冻结结束时，CT 全队装备总价值减去 T 全队装备总价值。正数表示 CT 装备更贵，负数表示 T 更贵，0 表示相等。不含身上剩余现金。'],
+  gearInputs:['Same round · CT gear − T gear','同一回合 · CT 装备总值 − T 装备总值'],
+  roundExample:['Round','回合'],
   zoneName:['Spot name (optional)','点位名称（选填）'],
   splitZone:['Define a spot','细分点位'], focusBox:['Zoom to spot','放大点位'], resetPlot:['Full view','返回全图'],
   splitHint:['Drag to add a new XYZ column. The original stays intact. Check the round and coordinates against the demo.','拖框新增一列，保留原字段。悬停看回合和坐标，请对照录像确认点位。'],
@@ -45,12 +52,12 @@ export const roundLabels={
   labelsMissing:['Enter the exact label. Run an all-region snapshot first for suggestions.','请填写精确标签。先运行全图快照，可以获得本图的标签建议。'],
 };
 const tags={
-  de_nuke:['Ramp','Outside','BombsiteA','BombsiteB','Lobby','Garage','Secret','Silo','Heaven','Trophy','Vents'],
-  de_inferno:['Banana','Middle','BombsiteB','BombsiteA','Apartments','SecondMid','TopofMid','TRamp','Arch','Pit','Quad','Ruins','Balcony','BackAlley','Bridge','CTSpawn','Library','LowerMid','TSpawn','Underpass','Upstairs']
+  de_nuke:['Ramp','Outside','BombsiteA','BombsiteB','Lobby','Garage','Secret','Silo','Heaven','Trophy','Vents','Admin','CTSpawn','Catwalk','Control','Crane','Decon','Hell','Hut','HutRoof','LockerRoom','Mini','Observation','Rafters','Roof','Squeaky','TSpawn','Tunnels','Vending'],
+  de_inferno:['Banana','Middle','BombsiteB','BombsiteA','Apartments','SecondMid','TopofMid','TRamp','Arch','Pit','Quad','Ruins','Balcony','BackAlley','Bridge','CTSpawn','Library','LowerMid','TSpawn','Underpass','Upstairs','Kitchen']
 };
-export function placeLabels(map,dots) {
+export function placeLabels(map,dots,seen=[],custom=[]) {
   const builtins=Object.hasOwn(tags,map)?tags[map]:[];
-  return [...new Set([...builtins,...Object.values(dots).flat().map(p=>p[4]).filter(Boolean)])];
+  return [...new Set([...builtins,...seen,...Object.values(dots).flat().map(p=>p[4]),...custom].filter(Boolean))];
 }
 export function trySnapshot(map) {
   const common={kind:'snapshot',at:30,side:'T',life:'alive',agg:'count'};
@@ -73,7 +80,15 @@ export function tryFormula(doc) {
   return {id:'rule_match',kind:'formula',expr:formulaExample(doc).expr};
 }
 export function tryTrade() {return {id:'trade_3s',kind:'trade',window:3};}
-const placesZh={Banana:'香蕉道',Middle:'中路',BombsiteB:'B 包点',BombsiteA:'A 包点',Apartments:'公寓',Ramp:'铁板',Outside:'外场'};
+const placesZh={
+  Banana:'香蕉道',Middle:'中路',BombsiteB:'B 包点',BombsiteA:'A 包点',Apartments:'公寓',Ramp:'铁板',Outside:'外场',
+  SecondMid:'侧道',TopofMid:'中路顶端',TRamp:'T 斜坡',Arch:'拱门',Pit:'大坑',Quad:'四方',Ruins:'遗迹',Balcony:'阳台',
+  BackAlley:'后巷',Bridge:'桥',CTSpawn:'CT 出生点',Library:'书房',LowerMid:'中路下段',TSpawn:'T 出生点',
+  Underpass:'地下通道',Upstairs:'楼上',Kitchen:'厨房',Lobby:'大厅',Garage:'车库',Secret:'外场下层通道',Silo:'油罐',
+  Heaven:'天堂',Trophy:'奖杯室',Vents:'通风管',Admin:'办公室',Catwalk:'高架走道',Control:'控制室',Crane:'吊车',
+  Decon:'消毒间',Hell:'天堂下',Hut:'黄房',HutRoof:'黄房顶',LockerRoom:'更衣室',Mini:'小门',Observation:'观察室',
+  Rafters:'房梁',Roof:'屋顶',Squeaky:'黄门',Tunnels:'地下通道',Vending:'自动售货机'
+};
 export function placeName(label) {
   return document.documentElement.lang==='zh-CN' && Object.hasOwn(placesZh,label)
     ?placesZh[label]+' ('+label+')':label;
@@ -105,6 +120,22 @@ export async function detectMap(files,progress) {
 }
 
 const $=id=>document.getElementById(id);
+// Describe the actual source columns, even if the user renames them.
+export function openingGear(doc,idx) {
+  const f=doc.fields[idx];
+  if(f.kind!=='formula')return null;
+  const pair=f.expr.trim().match(/^([A-Za-z]\w*)\s*-\s*([A-Za-z]\w*)$/);
+  if(!pair)return null;
+  const names=pair.slice(1);
+  const valid=names.every((id,i)=>{
+    const col=doc.fields.slice(0,idx).find(c=>c.id===id);
+    return col?.kind==='snapshot' && col.side===['CT','T'][i] && col.at===0 &&
+      col.agg==='sum' && (col.metric || 'current_equip_value')==='current_equip_value' &&
+      (col.life||'alive')==='alive' && !col.place && !col.box && !col.weapon &&
+      !col.min_value && (!col.gear || col.gear==='any');
+  });
+  return valid?names:null;
+}
 export function explain(doc,idx,t,reserved) {
   const f=doc.fields[idx];
   const bad=!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(f.id)||reserved.includes(f.id);
@@ -121,7 +152,7 @@ export function explain(doc,idx,t,reserved) {
       f.box?f.box_name||t('box'):'place' in f?placeName(f.place)||t('noTag'):t('all'),f.weapon,f.gear && f.gear!=='any'?t(f.gear):'',
       f.min_value?t('value')+' '+f.min_value:'',measure].filter(Boolean).join(' · ');
   } else if(f.kind==='trade')summary=t('trade')+' · '+(f.window??'?')+' s';
-  else summary=f.expr||t('calcRule');
+  else summary=openingGear(doc,idx)?t('gearDifference'):f.expr||t('calcRule');
   $('ruleSummary').textContent=summary;
   const sample=trySnapshot(doc.map);
   const formula=tryFormula(doc);

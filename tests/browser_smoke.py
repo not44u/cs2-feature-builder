@@ -350,6 +350,43 @@ def zone_checks(page, directory):
     expect(page.locator("#area optgroup")).to_have_count(0)
 
 
+def label_checks(page):
+    page.reload()
+    page.wait_for_selector("tbody tr")
+    page.click("#zh")
+    expect(page.locator("select#place option")).to_have_count(30)
+    page.click("#placeCount")
+    expect(page.locator("#placeGroups button")).to_have_count(29)
+    page.locator("#placeGroups button").filter(has_text="Vending").click()
+    expect(page.locator("#place")).to_have_value("Vending")
+    page.select_option("#place", "Ramp")
+    page.select_option("#place", ":other:")
+    expect(page.locator("#place")).to_have_value("Test")
+    page.select_option("#place", "Outside")
+    expect(page.locator("#place option[value=Test]")).to_have_count(1)
+    page.select_option("#place", "Ramp")
+    page.click("#run")
+    page.wait_for_selector("tbody tr")
+    page.locator("#list button").nth(6).click()
+    expect(page.locator("#ruleSummary")).to_contain_text("CT 全队装备总价值")
+    expect(page.locator("#gearExample")).to_contain_text("17400 − 19000 = -1600")
+    page.click("#en")
+    expect(page.locator("#ruleSummary")).to_contain_text("Cash is excluded")
+    page.locator("#list button").nth(4).click()
+    page.select_option("#metric", "balance")
+    page.locator("#list button").nth(6).click()
+    expect(page.locator("#ruleSummary")).to_have_text("ct_gear - t_gear")
+    expect(page.locator("#gearExample")).to_be_hidden()
+    page.select_option("#map", "de_inferno")
+    expect(page.locator("#place option")).to_have_count(23)
+    expect(page.locator("#place option[value=Test]")).to_have_count(0)
+    page.select_option("#place", "Kitchen")
+    page.click("#placeCount")
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert page.evaluate("document.body.scrollWidth<=window.innerWidth")
+    page.set_viewport_size({"width": 1380, "height": 1000})
+
+
 def probe_checks(page):
     def fake_file(name, marker):
         return {
@@ -361,6 +398,7 @@ def probe_checks(page):
     def fake_source(doc, path=None, **kwargs):
         data = sample(doc)
         data["demo"] = kwargs.get("digest") or path.read_bytes()[8:9].decode() * 64
+        data["place_names"] = ["FirstOnly" if data["demo"][0] == "a" else "SecondOnly"]
         return data, {"ticks": 1, "fresh": True}
 
     def fake_header(path):
@@ -391,6 +429,11 @@ def probe_checks(page):
         expect(page.locator("#map")).to_have_value("*")
         expect(page.locator("#list button")).to_have_count(6)
         expect(page.locator("tbody tr")).to_have_count(12)
+        page.click("#add")
+        page.select_option("#area", "tag")
+        page.select_option("#place", "SecondOnly")
+        expect(page.locator("#place option[value=FirstOnly]")).to_have_count(1)
+        page.click("#remove")
         page.set_input_files("#files", sample_b)
         expect(page.locator("thead")).to_contain_text("ct_ramp")
         page.set_input_files("#files", sample_a)
@@ -419,6 +462,7 @@ if __name__ == "__main__":
                 map_checks(page)
                 guide_checks(page)
                 zone_checks(page, Path(tmp))
+                label_checks(page)
                 probe_checks(page)
             assert not errors, errors
         finally:

@@ -348,3 +348,47 @@ class FrameTests(unittest.TestCase):
             path.write_bytes(b"new content")
             self.assertNotEqual(load()[0]["demo"], data["demo"])
             self.assertNotIn(path.name.encode(), json.dumps(data).encode())
+
+    def test_place_index_extends_old_cache_once_and_does_not_change_snapshots(self):
+        doc = example_template()
+        data = synthetic(doc)
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            demo = home / "synthetic.dem"
+            demo.write_bytes(b"synthetic")
+            digest = frames.sha256(demo)
+            data.update(demo=digest, version=frames.VERSION)
+            frames.save(home / (digest + frames.SUFFIX), data)
+            expected = compute(doc, data)
+            parser = Mock()
+            labels = Mock()
+            labels.dropna.return_value.unique.return_value = [
+                "Outside",
+                "Ramp",
+                "Roof",
+                "Roof",
+                "",
+                None,
+                "x" * 65,
+            ]
+            parser.parse_ticks.return_value = {"last_place_name": labels}
+            factory = Mock(return_value=parser)
+
+            def load(path=None):
+                return frames.source(
+                    doc,
+                    path,
+                    digest=digest,
+                    cache=home,
+                    factory=factory,
+                    index_places=True,
+                )[0]
+
+            with self.assertRaises(frames.NeedsDemo):
+                load()
+            first = load(demo)
+            self.assertEqual(first["place_names"], ["Outside", "Ramp", "Roof"])
+            self.assertEqual(compute(doc, first), expected)
+            self.assertEqual(load(), first)
+            self.assertEqual(load(demo), first)
+            parser.parse_ticks.assert_called_once_with(["last_place_name"])

@@ -10,7 +10,9 @@ Choose one row per round, throw, kill or damage event. Choose a time, filter pla
 
 ![Synthetic Inferno rounds in the English feature builder](builder.png)
 
-## Local v1.2 preview 6
+## Local v1.2 preview 7
+
+**Exact place label** offers a native dropdown and an expandable list. The round builder collects distinct labels across every tick of each selected demo on first use, then caches the names. The first read can take longer. The list includes warmup locations, while counts use live rounds at the chosen time. The Nuke example also explains the signed equipment difference using a preview row.
 
 Open any map, place, weapon, item or round dropdown to see the full list. The [field guide](guide.png) offers separate, working examples for player snapshots, formulas and opening trades.
 

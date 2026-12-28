@@ -1,4 +1,10 @@
-# CS2 Feature Builder v1.2 · 本地预览 6 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 7 / Local preview
+
+## 查看完整标签和开局装备差
+
+选 Nuke 的 `ct_ramp`。点「精确标签」直接换选，或点「展开全部 29 个标签」从列表中选。Inferno 内置 22 个。逐回合首次读取会额外汇总整份录像的区域名并缓存。批量时会合并所有成功录像的标签，含热身等时刻。标签只提供选择，计数仍看本局指定时刻。
+
+点 `gear_diff` 可以查看 `ct_gear - t_gear` 的含义和一局算式。正数表示 CT 的开局装备更贵，负数表示 T 的更贵，0 表示相等，不计剩余现金。
 
 ## 先试这三类字段
 
@@ -65,6 +71,8 @@
 明细表用于复盘，不受逐回合特征的时间截止保护。请勿把后续离开时间、售出标记、投掷效果等信息用于预测过去。首读轨迹可能较慢，区域进出和不同步长会复用同一份缓存。更改装备快照时点可能需要原始录像。合成样例用于演示操作，不能替代真实比赛。
 
 ## Try it in English
+
+Select `ct_ramp` and expand all 29 Nuke labels, or use the dropdown. Inferno has 22 built-in labels. On first use, the round builder also reads place names across the entire demo and caches the distinct names. Several files contribute to one list. Warmup labels may appear, but counts only use live rounds at the requested time. Select `gear_diff` to see a worked example of CT equipment value minus T equipment value at freeze end, excluding cash.
 
 Select files to detect the map locally, or choose Inferno from **Map** to try the [Inferno preset](examples/inferno.json). All suggestion lists open as dropdowns. Choose **Other** to enter a custom value where available.
 
