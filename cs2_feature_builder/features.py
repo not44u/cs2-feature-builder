@@ -256,7 +256,7 @@ def positions(data, doc):
         if f["kind"] != "snapshot" or str(f["at"]) in dots:
             continue
         dots[str(f["at"])] = [
-            [p["X"], p["Y"], p["Z"], p["team_num"], p["last_place_name"]]
+            [p["X"], p["Y"], p["Z"], p["team_num"], p["last_place_name"], r["round"]]
             for r in data["rounds"]
             if r["end"] and target(r, f) < r["end"]
             for p in data["frames"].get(str(target(r, f)), [])

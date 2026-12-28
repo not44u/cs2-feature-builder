@@ -98,6 +98,7 @@ def validate_snapshot(f):
             "life",
             "place",
             "box",
+            "box_name",
             "weapon",
             "gear",
             "min_value",
@@ -123,6 +124,16 @@ def validate_snapshot(f):
             and text == text.strip()
             and (not text or text.isprintable()),
             f"Invalid / 无效 {key}",
+        )
+    if "box_name" in f:
+        name = f["box_name"]
+        check(
+            "box" in f
+            and isinstance(name, str)
+            and 1 <= len(name) <= 40
+            and name == name.strip()
+            and name.isprintable(),
+            "Invalid spot name / 点位名称仅用于三维框，限 1–40 个可见字符",
         )
     if "box" in f:
         bounds = f["box"]

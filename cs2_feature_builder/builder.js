@@ -1,12 +1,16 @@
 import {initialLanguage, preferenceKey} from './strings.js';
+import {choiceMenu, other} from './choices.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 
 import {progressLabels, progressPanel, extractFile} from './progress.js';
-import {roundLabels, mapNames, canonicalMap, mapTitle, placeLabels, detectMap, explain, trySnapshot} from './rounds.js';
+import {roundLabels, mapNames, canonicalMap, mapTitle, placeLabels, placeName, detectMap, explain, trySnapshot, tryFormula, tryTrade} from './rounds.js';
 
 const $ = id => document.getElementById(id);
 const words = {
   ...labels, ...progressLabels, ...roundLabels,
+  customValue:['Other…','其他…'], chooseOne:['Choose…','请选择…'],
+  exactValue:['Enter the exact item or weapon name (1–64 characters).','请输入完整的物品或武器名称，限 1–64 个字符。'],
+  roundHint:['Enter a positive round number.','请输入正整数回合号。'],
   builder:['Build a round dataset','构建逐回合数据集'],
   intro:['Build one row per round from local CS2 demos.','从本地 CS2 录像提取特征，每回合一行。'],
   sample:['example','示例'], choose:['＋ Choose .dem files','＋ 选择录像（可多选）'],
@@ -22,8 +26,7 @@ const words = {
   tag:['Game label','游戏区域标签'], box:['XYZ box','三维坐标框'], place:['Exact place label','精确标签'], metric:['Measure','数值字段'],
   current_equip_value:['Equipment value','装备价值'], health:['Health','生命值'], armor_value:['Armor','护甲值'], balance:['Cash','现金'],
   tagHint:['Match last_place_name exactly. This label can persist after leaving a location.','精确匹配游戏上报的 last_place_name，离开区域后仍可能保留上一个标签。'],
-  boxHint:['Inclusive bounds in world units. Set Z to separate floors.','世界坐标，包含边界。请用 Z 高度区分上下层。'],
-  anyHint:['Includes the whole map. Use * in Map for all maps.','覆盖全图。地图输入 * 可处理不同地图。'],
+  anyHint:['Includes the whole map. Select * to combine maps.','覆盖全图。选择通用 * 可处理不同地图。'],
   equipment:['Loadout filters','装备筛选'], weapon:['Inventory item (exact)','持有物品（全名）'], gear:['Required','必备装备'],
   helmet:['Helmet','头盔'], defuser:['Defuse kit','拆弹器'], armor:['Armor','护甲'], value:['Min. value','最低装备价值'],
   expr:['Expression','计算表达式'], syntax:['Use earlier columns, numbers, + - * /, comparisons, and / or / not. Click to insert.','可用前面的列、数字、+ - * /、比较运算、and / or / not。点击下方列名插入。'],
@@ -73,7 +76,7 @@ function draftFor(map,kind,carry=null) {
   }
   return doc;
 }
-let dots = {}, running = false, revision = 0, busyIndex = 0;
+let dots = {}, items=[], running = false, revision = 0, busyIndex = 0;
 const known = new WeakMap();
 const storage = 'cs2fb.templates.v1';
 let saved = new Map();
@@ -89,9 +92,6 @@ function opts(id, keys, value) {
   $(id).replaceChildren(...keys.map(key => new Option(t(key), key)));
   $(id).value = value ?? keys[0];
 }
-function choices(id, values) {
-  $(id).replaceChildren(...Array.from(new Set(values), x => new Option(x, x)));
-}
 function languages() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
@@ -106,8 +106,32 @@ for (const l of ['en','zh']) $(l).onclick = () => {
   try { localStorage.setItem(preferenceKey, lang); } catch {}
   languages();
 };
-choices('maps',mapNames);
-choices('weapons',['AWP','AK-47','M4A1-S','M4A4','Desert Eagle','Smoke Grenade','Flashbang','C4 Explosive']);
+// Native selects always show the entire list. The extra option preserves custom IDs.
+function mapOptions() {
+  const maps=new Set([...mapNames,...Array.from(drafts.values(),doc=>doc.map)]);
+  $('map').replaceChildren(...Array.from(maps,m=>new Option(
+    m==='*'?t('general')+' (*)':m.startsWith('de_')?mapTitle(m,t)+' ('+m+')':m,m
+  )),new Option(t('customMap'),other));
+  $('map').value=template.map;
+}
+const inventory=['AWP','AK-47','M4A1-S','M4A4','Desert Eagle','Smoke Grenade','Flashbang','Molotov','Incendiary Grenade','High Explosive Grenade','C4 Explosive'];
+function snapshotOptions() {
+  const f=field();
+  if(f.kind!=='snapshot')return;
+  choiceMenu($('place'),placeLabels(template.map,dots),f.place,t,tag=>{
+    focus=null;
+    f.place=tag;
+    dirty();editor();
+  },{format:placeName,required:true,hint:'noTag',custom:'customTag'});
+  choiceMenu($('weapon'),[...items,...inventory],f.weapon,t,value=>{
+    if(value) f.weapon=value;
+    else delete f.weapon;
+    dirty(); explain(template,index,t,reserved);
+  });
+}
+function validBox(f) {
+  return f.box?.every(Number.isFinite) && [0,2,4].every(i=>f.box[i]<f.box[i+1]);
+}
 for (const [i, label] of names.entries()) {
   const wrapper = node('label',label);
   const input = document.createElement('input');
@@ -123,7 +147,7 @@ function list() {
     b.setAttribute('aria-pressed',i === index);
     const hint = f.kind === 'snapshot' ? '+'+f.at+'s' : f.kind === 'trade' ? f.window+'s' : '';
     b.append(node('b',f.kind === 'snapshot' ? (f.side === 'T' ? 'T' : f.side === 'CT' ? 'CT' : '•') : f.kind === 'formula' ? 'ƒx' : '⇄', f.side === 'T' ? 't' : ''),
-             node('span',f.id), node('em',hint));
+             node('span',f.box_name?f.box_name+' · '+f.id:f.id), node('em',hint));
     b.title = f.expr || f.place || f.id;
     b.onclick = () => { index = i; editor(); preview(); };
     return b;
@@ -151,13 +175,12 @@ function render() {
   $('example').textContent=title+' '+t('sample');
   $('source').textContent = !files.length ? t('synthetic')+' · '+title : files.length === 1 ? files[0].name : files.length+' '+t('files');
   $('source').title = files.map(x=>x.name).join('\n');
-  $('map').value = template.map;
+  mapOptions();
   if(dataset) {
-    const boxes=(drafts.get(draftKey(template.map,'rounds'))?.fields || []).filter(f=>f.box?.every(Number.isFinite));
+    const boxes=(drafts.get(draftKey(template.map,'rounds'))?.fields || []).filter(validBox);
     return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes);
   }
   $('cutoff').value = template.cutoff;
-  choices('places',placeLabels(template.map,dots));
   editor();
 }
 function editor() {
@@ -175,12 +198,20 @@ function editor() {
     $('metricLabel').hidden = $('agg').value === 'count';
     const region = f.box ? 'box' : 'place' in f ? 'tag' : 'all';
     opts('area',['all','tag','box'],region);
+    const savedZones=node('optgroup','');
+    savedZones.label=t('reuseZone');
+    template.fields.forEach((source,i)=>{
+      if(i!==index && validBox(source)) savedZones.append(new Option(
+        source.box_name?source.box_name+' · '+source.id:source.id,'copy-'+i));
+    });
+    if(savedZones.childElementCount)$('area').append(savedZones);
     $('placeLabel').hidden = region !== 'tag';
     $('bounds').hidden = region !== 'box';
-    $('place').value = f.place ?? '';
-    $('areaHint').textContent = t(region === 'all' ? 'anyHint' : region+'Hint');
+    $('zoneLabel').hidden=region!=='box';
+    $('box_name').value=f.box_name || '';
+    snapshotOptions();
+    $('areaHint').textContent = t(region === 'all' ? 'anyHint' : region==='box'?'zoneHint':'tagHint');
     names.forEach((_,i) => $('axis'+i).value = (f.box || defaults)[i]);
-    $('weapon').value = f.weapon ?? '';
     $('min_value').value = f.min_value ?? 0;
     opts('gear',['any','helmet','armor','defuser'],f.gear);
     $('more').open = Boolean(f.weapon || f.min_value || (f.gear && f.gear !== 'any'));
@@ -217,6 +248,8 @@ function add(doc) {
 $('add').onclick = () => add({kind:'snapshot',at:template.cutoff,id:newId()});
 $('clone').onclick = () => add({...structuredClone(field()),id:newId()});
 $('tryAdd').onclick = () => add(trySnapshot(template.map));
+$('tryFormula').onclick = () => add(tryFormula(template));
+$('tryTrade').onclick = () => add(tryTrade());
 $('remove').onclick = () => {
   template.fields.splice(index,1); index = Math.max(0,index-1); dirty(); editor();
 };
@@ -228,16 +261,27 @@ $('kind').onchange = () => {
 };
 $('area').onchange = () => {
   const f = field();
-  delete f.place; delete f.box;
-  if ($('area').value === 'box') f.box = [...defaults];
-  if ($('area').value === 'tag') f.place = placeLabels(template.map,dots)[0] || '';
+  const mode=$('area').value;
+  delete f.place; delete f.box; delete f.box_name;
+  if (mode === 'box') f.box = [...defaults];
+  if (mode === 'tag') f.place = placeLabels(template.map,dots)[0] || '';
+  if(mode.startsWith('copy-')) {
+    const source=template.fields[Number(mode.slice(5))];
+    f.box=source.box.slice();
+    if(source.box_name) f.box_name=source.box_name;
+  }
+  focus=null;
   dirty(); editor();
 };
-for (const id of ['name','cutoff','at','life','side','agg','metric','place','gear','weapon','min_value','expr','window',...names.map((_,i)=>'axis'+i)]) {
+for (const id of ['name','cutoff','at','life','side','agg','metric','box_name','gear','min_value','expr','window',...names.map((_,i)=>'axis'+i)]) {
   const el = $(id);
   el.oninput = () => {
     const v = el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value;
     if (id === 'cutoff') template[id] = v;
+    else if(id==='box_name') {
+      if(v.trim())field().box_name=v.trim();
+      else delete field().box_name;
+    }
     else if (id.startsWith('axis')) field().box[Number(id.slice(-1))] = v;
     else field()[id === 'name' ? 'id' : id] = v;
     if (id === 'agg') $('metricLabel').hidden = v === 'count';
@@ -248,71 +292,131 @@ for (const id of ['name','cutoff','at','life','side','agg','metric','place','gea
 
 // World coordinates, Y up. The plot deliberately uses no map textures.
 const canvas = $('canvas'), ctx = canvas.getContext('2d');
-let transform, anchor;
+let transform, anchor, focus;
+function extent(points) {
+  const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
+  return [Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)];
+}
+$('focusZone').onclick=()=>{
+  const f=field();
+  if(focus) focus=null;
+  else {
+    const bounds=f.box || extent(dots[f.at].filter(p=>p[4]===f.place));
+    focus={field:f,at:f.at,bounds:bounds.slice(0,4)};
+  }
+  draw();
+};
 function draw() {
   const f = field(), snap = f.kind === 'snapshot';
   const points = snap ? (dots[f.at] || []) : [];
+  if(focus && (focus.field!==f || focus.at!==f.at)) focus=null;
+  const button=$('focusZone');
+  button.hidden=!snap || (!f.place && !f.box);
+  const blocked=template.map==='*'?'noMixedZone':f.place && template.fields.length>=64?'fullList':
+    f.place && !points.some(p=>p[4]===f.place)?(points.length?'noPoints':'noPlot'):
+    f.box && !validBox(f)?'zoneHint':'';
+  button.textContent=t(focus?'resetPlot':f.box?'focusBox':'splitZone');
+  button.disabled=Boolean(blocked && !focus);
+  button.title=button.disabled?t(blocked):'';
+  button.setAttribute('aria-pressed',String(Boolean(focus)));
   $('seconds').textContent = snap ? '+'+f.at+'s' : '';
-  $('plotHint').textContent = t(snap ? 'plotHint' : 'selectSnap');
+  $('plotHint').textContent = t(!snap?'selectSnap':f.place?(focus?'splitHint':blocked||'tagPlotHint'):'plotHint');
   ctx.clearRect(0,0,640,460);
   ctx.font = '21px Consolas, monospace';
   ctx.textAlign = 'center'; ctx.fillStyle = '#97abba';
   if (!snap) { ctx.fillText('ƒx   /   ⇄',320,230); transform = null; return; }
-  const xs = points.map(p=>p[0]), ys = points.map(p=>p[1]);
-  const cx = points.length ? (Math.min(...xs)+Math.max(...xs))/2 : 0;
-  const cy = points.length ? (Math.min(...ys)+Math.max(...ys))/2 : 0;
-  const scale = points.length ? Math.min(530/Math.max(500,Math.max(...xs)-Math.min(...xs)),
-                                       350/Math.max(500,Math.max(...ys)-Math.min(...ys))) : .05;
+  const [x0,x1,y0,y1]=focus?.bounds || (points.length?extent(points):[-5300,5300,-3500,3500]);
+  const cx=(x0+x1)/2, cy=(y0+y1)/2;
+  const span=focus?100:500;
+  const scale=Math.min(530/Math.max(span,x1-x0),350/Math.max(span,y1-y0));
   const X = n => 320+(n-cx)*scale, Y = n => 230-(n-cy)*scale;
-  transform = (x,y) => [Math.round(cx+(x-320)/scale),Math.round(cy-(y-230)/scale)];
-  const step = [100,250,500,1000,2000,4000,8000,16000].find(n=>n*scale>=100) ?? 32000;
+  const limit=n=>Math.max(-65536,Math.min(65536,Math.round(n)));
+  transform = (x,y) => [limit(cx+(x-320)/scale),limit(cy-(y-230)/scale)];
+  const step = [25,50,100,250,500,1000,2000,4000,8000,16000].find(n=>n*scale>=100) ?? 32000;
   ctx.strokeStyle = '#263744'; ctx.lineWidth = 2; ctx.fillStyle = '#8296aa';
-  for(let i = -65536 - (-65536 % step); i<=65536; i+=step) {
+  for(let i = Math.floor((cx-320/scale)/step)*step; i<=cx+320/scale; i+=step) {
     if(X(i)>0 && X(i)<640) {
       ctx.beginPath(); ctx.moveTo(X(i),0); ctx.lineTo(X(i),460); ctx.stroke();
       if(X(i)>70 && X(i)<603) ctx.fillText(i,X(i),447);
     }
+  }
+  for(let i=Math.floor((cy-230/scale)/step)*step; i<=cy+230/scale; i+=step) {
     if(Y(i)>0 && Y(i)<460) {
       ctx.beginPath(); ctx.moveTo(0,Y(i)); ctx.lineTo(640,Y(i)); ctx.stroke();
       if(Y(i)>24 && Y(i)<415) ctx.fillText(i,38,Y(i)-5);
     }
   }
   ctx.fillText('X',622,447); ctx.fillText('Y',22,26);
-  if(f.box) {
-    const [a,b,c,d] = f.box;
+  const box=anchor?.pending || f.box;
+  if(box) {
+    const [a,b,c,d] = box;
     ctx.fillStyle = '#73ebc026'; ctx.strokeStyle = '#73ebc0'; ctx.lineWidth = 3;
     ctx.fillRect(X(a),Y(d),X(b)-X(a),Y(c)-Y(d));
     ctx.strokeRect(X(a),Y(d),X(b)-X(a),Y(c)-Y(d));
   }
-  for (const [x,y,z,side,place] of points) {
-    const selected = (!f.place || f.place === place) && (!f.box || [x,y,z].every((n,i)=>n>=f.box[2*i] && n<=f.box[2*i+1]))
+  const visible=[];
+  for (const [x,y,z,side,place,round] of points) {
+    if(X(x)<0 || X(x)>640 || Y(y)<0 || Y(y)>460)continue;
+    visible.push([X(x),Y(y),round,x,y,z]);
+    const selected = (box ? [x,y,z].every((n,i)=>n>=box[2*i] && n<=box[2*i+1]) : !f.place || f.place === place)
       && (!f.side || f.side === 'any' || (side === 3 ? 'CT' : 'T') === f.side);
     ctx.beginPath(); ctx.arc(X(x),Y(y),selected?9:6,0,Math.PI*2);
     ctx.fillStyle = side === 3 ? '#79bbff' : '#ffb777'; ctx.globalAlpha = selected ? 1 : .47;
     ctx.fill(); ctx.globalAlpha = 1;
     if(selected) { ctx.strokeStyle = '#cde9ff';ctx.lineWidth = 2;ctx.stroke(); }
   }
+  transform.points=visible;
   if(!points.length) {ctx.fillStyle='#becdd9';ctx.fillText(t('noPlot'),320,230);}
 }
 function coords(e) {
   const rect = canvas.getBoundingClientRect();
-  return transform((e.clientX-rect.left)*640/rect.width,(e.clientY-rect.top)*460/rect.height);
+  const u=(e.clientX-rect.left)*640/rect.width,v=(e.clientY-rect.top)*460/rect.height;
+  const [x,y]=transform(u,v);
+  let closest=null,dist=14;
+  for(const point of transform.points) {
+    const d=Math.hypot(u-point[0],v-point[1]);
+    if(d<dist){dist=d;closest=point;}
+  }
+  $('cursor').textContent=closest?'R'+closest[2]+' · '+['X','Y','Z'].map((k,i)=>k+' '+Math.round(closest[3+i])).join('  '):'X '+x+'  Y '+y;
+  return [x,y];
 }
 canvas.onpointerdown = e => {
-  if (!transform || running) return;
-  anchor = coords(e); canvas.setPointerCapture(e.pointerId);
+  if (!transform || running || !e.isPrimary || e.button!==0) return;
+  anchor = {start:coords(e),field:field(),pointer:e.pointerId};
+  canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove = e => {
-  if(!transform) return;
-  const [x,y] = coords(e); $('cursor').textContent = 'X '+x+'  Y '+y;
-  if(!anchor) return;
-  const [a,b] = anchor;
-  if(x === a || y === b) return;
+  if(!transform || !e.isPrimary) return;
+  const [x,y]=coords(e);
+  if(!anchor || e.pointerId!==anchor.pointer) return;
+  const [a,b] = anchor.start;
+  anchor.pending=x===a||y===b?null:[Math.min(a,x),Math.max(a,x),Math.min(b,y),Math.max(b,y),...(field().box || [-65536,65536]).slice(-2)];
+  draw();
+};
+canvas.onpointerup = e => {
+  if(!anchor || e.pointerId!==anchor.pointer) return;
+  const {pending,field:source}=anchor;
+  anchor=null;
   const f = field();
-  f.box = [Math.min(a,x),Math.max(a,x),Math.min(b,y),Math.max(b,y),...(f.box || [-65536,65536]).slice(-2)];
+  if(!pending || source!==f || running) return;
+  if(focus && f.place) {
+    if(template.fields.length>=64)return;
+    const copy=structuredClone(f);
+    delete copy.place;
+    copy.box=pending;
+    let n=1;
+    do { copy.id=f.id.slice(0,32)+'_spot_'+n++; } while(template.fields.some(c=>c.id===copy.id));
+    focus.field=copy;
+    add(copy);
+    $('box_name').focus();
+    return;
+  }
+  f.box=pending;
   delete f.place; dirty(); editor();
 };
-canvas.onlostpointercapture = () => anchor = null;
+canvas.onlostpointercapture = e => {
+  if(anchor?.pointer===e.pointerId) {anchor=null;draw();}
+};
 canvas.onpointerleave = () => $('cursor').textContent = '';
 
 function preview() {
@@ -415,11 +519,12 @@ async function run() {
         k,[...new Set(results.flatMap(r=>r.options[k]))].sort()
       ]));
       suggestions.names=Object.assign({},...results.map(r=>r.names));
-      updateSuggestions(suggestions);
+      updateSuggestions(suggestions,template,t,dirty);
       return;
     }
     dots = results[0]?.dots || {};
-    choices('places',placeLabels(template.map,dots));
+    items=[...new Set(results.flatMap(r=>r.inventory||[]))].sort();
+    snapshotOptions();
     draw();
   } catch(e) { error(e); issues.push(e.message || t('bad')); }
   finally {
@@ -465,27 +570,30 @@ async function useTemplate(doc) {
   activate(structuredClone(doc));
 }
 function activate(doc) {
-  if(template?.map!==doc.map) dots={};
+  focus=null;
+  if(template?.map!==doc.map) {dots={};items=[];}
   template=doc; index=0; table=doc.dataset || 'features'; suggestions={};
   drafts.set(draftKey(doc.map,doc.dataset),doc);
   dirty(); render();
 }
 function changeMap() {
   if(running || !template) return;
-  const map=canonicalMap($('map').value);
+  let map=$('map').value;
+  if(map===other) {
+    $('map').value=template.map;
+    const custom=prompt(t('invalidMap'));
+    if(custom===null)return;
+    map=canonicalMap(custom);
+  }
   if(!/^(\*|[a-z0-9_]{1,64})$/.test(map)) {
     $('map').value=template.map;
     return error(new Error(t('invalidMap')));
   }
-  $('map').value=map;
   if(map===template.map) return;
   activate(draftFor(map,template.dataset,template));
   if(!files.length) run();
 }
-$('map').onfocus=()=> $('map').select();
-$('map').oninput=()=>{ if(mapNames.includes($('map').value.trim().toLowerCase())) changeMap(); };
 $('map').onchange=changeMap;
-$('map').onkeydown=e=>{ if(e.key==='Enter') { e.preventDefault(); changeMap(); } };
 $('saved').onchange = async () => {
   try { if($('saved').value) await useTemplate(saved.get($('saved').value)); }
   catch(e) { error(e); }
@@ -505,7 +613,7 @@ $('files').onchange = async e => {
   const selected = [...e.target.files].filter(f=>/\.dem$/i.test(f.name));
   e.target.value='';
   if(!selected.length) return error(new Error(t('missing')));
-  files=selected; dots={}; suggestions={}; dirty(); render();
+  files=selected; focus=null; dots={}; items=[]; suggestions={}; dirty(); render();
   lock(true);
   try {
     const map=await detectMap(files,(i,n)=>{
@@ -519,7 +627,7 @@ $('files').onchange = async e => {
 };
 async function example() {
   if(template && !confirm(t('reset'))) return;
-  files=[]; dots={};
+  files=[]; dots={}; items=[];
   if(!presets) {
     lock(true);
     try {

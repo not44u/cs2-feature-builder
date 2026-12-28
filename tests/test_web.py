@@ -64,6 +64,7 @@ class BuilderTests(unittest.TestCase):
             "/nuke.json",
             "/progress.js",
             "/rounds.js",
+            "/choices.js",
         ):
             self.assertEqual(self.request(url)[0], 200)
         self.assertEqual(self.request("/ui.js")[0], 404)
@@ -178,6 +179,8 @@ class BuilderTests(unittest.TestCase):
         status, raw = self.request("/preview", body)
         self.assertEqual(status, 200)
         rows = json.loads(raw)["tables"]["features"]
+        self.assertIn("AWP", json.loads(raw)["inventory"])
+        self.assertEqual(json.loads(raw)["dots"]["20"][0][-1], 1)
         self.assertEqual(len(rows), 6)
         self.assertEqual(rows[0]["setup"], 1)
         self.assertIsNone(rows[2]["ct_ramp"])

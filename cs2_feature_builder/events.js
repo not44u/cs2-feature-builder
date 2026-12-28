@@ -1,8 +1,10 @@
 // The server supplies valid columns and default choices for each dataset.
+import {choiceMenu} from './choices.js';
+import {placeName} from './rounds.js';
 const $ = id => document.getElementById(id);
 export const labels = {
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.2 preview 5','v1.2 本地预览 5'],
+  previewVersion:['v1.2 preview 6','v1.2 本地预览 6'],
   timeRange:['Time range · seconds','时间范围（秒）'],allTime:['All times','全部时段'],
   rosterHint:['Names come from the demo. Select ID columns instead to export anonymous data.','昵称取自录像，缺失时显示匿名编号。匿名导出请取消昵称列，改选 ID。'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],
@@ -80,23 +82,16 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
   const frozen=['bomb','purchases'].includes(kind);
   const menu=keys=>[['',t('any')],...keys.map(k=>[k,t(k)])];
   function control(key,label,options) {
-    const wrap=el('label'), input=el(options?'select':'input');
+    const wrap=el('label'), input=el(options || !key.endsWith('_s')?'select':'input');
     input.id='filter-'+key;
     if(options) {
       for(const [value,caption] of options) input.add(new Option(caption,value));
-    } else if(key==='round') {
-      input.type='number'; input.min='1'; input.step='1'; input.placeholder=t('any');
     } else if(key.endsWith('_s')) {
       input.type='number'; input.min=frozen?'-3600':'0'; input.step='any';input.max=key==='at_s'?'300':'3600';
       input.placeholder=key==='at_s'||(key==='from_s'&&!frozen)?'0':t('any');
-    } else {
-      input.placeholder=t('any');
-      input.setAttribute('list','options-'+key);
-      const list=el('datalist'); list.id='options-'+key;
-      inputs.append(list);
     }
     input.value=f[key] ?? (key==='step_s'?1:key==='at_s'?0:'');
-    input.oninput=()=>{
+    if(options || input.type==='number') input.oninput=()=>{
       if(input.value==='') delete f[key];
       else f[key]=input.type==='number'||key==='step_s'?Number(input.value):input.value;
       dirty();
@@ -137,7 +132,7 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
     };
     mode.oninput=()=>useBox(mode.value==='box'?[-1000,1000,-1000,1000,-500,-300]:null);
     if(boxes.length) {
-      const choose=control('reuse',t('fromBox'),[['','—'],...boxes.map((field,i)=>[i,field.id])]);
+      const choose=control('reuse',t('fromBox'),[['','—'],...boxes.map((field,i)=>[i,field.box_name?field.box_name+' · '+field.id:field.id])]);
       choose.oninput=()=>{if(choose.value!=='') useBox(boxes[Number(choose.value)].box);};
     }
   }
@@ -181,9 +176,9 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
     line.append(el('code',key));label.append(c,line);checks.append(label);
   }
   columns.append(toolbar,checks,el('p',t('rosterHint')));
-  sync(); updateSuggestions(choices);
+  sync(); updateSuggestions(choices,doc,t,dirty);
 }
-export function updateSuggestions(choices) {
+export function updateSuggestions(choices,doc,t,dirty) {
   const player=$('filter-player_id');
   if(player && choices.player_id){
     const selected=player.value, names=choices.names || {};
@@ -200,8 +195,16 @@ export function updateSuggestions(choices) {
     player.replaceChildren(player.options[0],...options);
     player.value=selected;
   }
-  for(const [key,values] of Object.entries(choices)) {
-    const list=$('options-'+key);
-    if(list) list.replaceChildren(...values.map(x=>new Option(x,x)));
+  for(const key of ['round','weapon','item','place']) {
+    const input=$('filter-'+key);
+    if(!input || (key==='weapon' && doc.dataset==='grenades')) continue;
+    const values=choices[key] || [];
+    const options=key==='round'?{numeric:true,hint:'roundHint'}:
+      key==='place'?{format:placeName,hint:'noTag',custom:'customTag'}:{};
+    choiceMenu(input,key==='round'?[...values].sort((a,b)=>a-b):values,doc.filters[key],t,value=>{
+      if(value==='') delete doc.filters[key];
+      else doc.filters[key]=value;
+      dirty();
+    },options);
   }
 }

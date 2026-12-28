@@ -25,8 +25,7 @@
   <nav class="row" id="datasets"></nav>
   <div class="row source" id="sourceControls">
     <span id="source"></span>
-    <label class="row"><span data-t="map"></span><input id="map" list="maps" autocomplete="off"></label>
-    <datalist id="maps"></datalist>
+    <label class="row"><span data-t="map"></span><select id="map"></select></label>
     <label class="row"><span data-t="cutoff"></span><input id="cutoff" type="number" min="0" max="300" step="any"> s</label>
     <div class="push row">
       <select id="saved"></select>
@@ -49,14 +48,28 @@
   <div id="eventEditor" hidden></div>
   <details id="fieldGuide">
     <summary><strong data-t="guide"></strong><span class="muted" data-t="scope"></span></summary>
+    <p class="guideIntro" data-t="nameRule"></p>
     <div class="steps">
-      <div><h2 data-t="guideNames"></h2><p data-t="nameRule"></p>
-        <p data-t="tryField"></p><code id="guideSnapshot"></code><button id="tryAdd"></button>
-        <p data-t="gearNote"></p></div>
-      <div><h2 data-t="guideType"></h2><p data-t="snapRule"></p><p data-t="calcRule"></p>
-        <p data-t="tryExpr"></p><code id="guideFormula"></code><p data-t="tradeRule"></p></div>
-      <div><h2 data-t="guideRead"></h2><p data-t="guideRun"></p><p data-t="readRule"></p><p data-t="eventRule"></p></div>
+      <section>
+        <h2 data-t="guideSnapshotTitle"></h2><p id="snapQuestion"></p>
+        <ol><li id="snapInput"></li><li data-t="snapRule"></li></ol>
+        <code id="guideSnapshot"></code>
+        <p data-t="snapResult"></p><button id="tryAdd"></button>
+      </section>
+      <section>
+        <h2 data-t="guideFormulaTitle"></h2><p id="calcQuestion"></p>
+        <ol><li data-t="calcInput"></li><li data-t="calcRule"></li></ol>
+        <code id="guideFormula"></code>
+        <p data-t="calcResult"></p><button id="tryFormula"></button>
+      </section>
+      <section>
+        <h2 data-t="guideTradeTitle"></h2><p data-t="tradeQuestion"></p>
+        <ol><li data-t="tradeInput"></li><li data-t="tradeRule"></li></ol>
+        <code data-t="tradeExample"></code>
+        <p data-t="tradeResult"></p><button id="tryTrade"></button>
+      </section>
     </div>
+    <p class="guideFooter" data-t="readRule"></p>
   </details>
   <div class="workspace" id="roundEditor">
     <section class="panel fields">
@@ -82,16 +95,15 @@
             <label><span data-t="life"></span><select id="life"></select></label>
             <label><span data-t="agg"></span><select id="agg"></select></label>
             <label class="wide"><span data-t="area"></span><select id="area"></select></label>
-            <label id="placeLabel" class="wide"><span data-t="place"></span><input id="place" list="places" autocomplete="off"></label>
+            <label id="placeLabel" class="wide"><span data-t="place"></span><select id="place"></select></label>
+            <label id="zoneLabel" class="wide" hidden><span data-t="zoneName"></span><input id="box_name" maxlength="40" autocomplete="off"></label>
             <label id="metricLabel" class="wide"><span data-t="metric"></span><select id="metric"></select></label>
           </div>
-          <datalist id="places"></datalist>
           <div id="bounds"></div>
           <p id="areaHint"></p>
           <details id="more"><summary data-t="equipment"></summary>
             <div class="grid">
-              <label class="wide"><span data-t="weapon"></span><input id="weapon" placeholder="AWP" list="weapons"></label>
-              <datalist id="weapons"></datalist>
+              <label class="wide"><span data-t="weapon"></span><select id="weapon"></select></label>
               <label><span data-t="gear"></span><select id="gear"></select></label>
               <label><span data-t="value"></span><input id="min_value" type="number" min="0" max="100000"></label>
             </div>
@@ -110,7 +122,7 @@
       </div>
     </section>
     <section class="panel plot">
-      <div class="row heading"><h2 data-t="positions"></h2><span class="push" id="seconds"></span></div>
+      <div class="row heading"><h2 data-t="positions"></h2><span id="seconds"></span><button class="push" id="focusZone" hidden></button></div>
       <div class="canvas"><canvas id="canvas" width="640" height="460"></canvas></div>
       <div class="row legend"><span class="ct">● CT</span><span class="t">● T</span><span id="cursor" class="push"></span></div>
       <p id="plotHint"></p>

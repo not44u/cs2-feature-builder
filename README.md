@@ -10,7 +10,11 @@ Choose one row per round, throw, kill or damage event. Choose a time, filter pla
 
 ![Synthetic Inferno rounds in the English feature builder](builder.png)
 
-## Local v1.2 preview 5
+## Local v1.2 preview 6
+
+Open any map, place, weapon, item or round dropdown to see the full list. The [field guide](guide.png) offers separate, working examples for player snapshots, formulas and opening trades.
+
+Choose `ct_banana_20s` and **Define a spot** to zoom in. Hover for the round and XYZ, then drag to add a column. Give the box a name and reuse its bounds within the template or in **Region visits**. Calibrate spots against the actual demo. No specific cover boundaries are built in.
 
 Choose a demo and the builder reads its map locally. [Inferno](examples/inferno.json) uses Banana, Middle, Apartments and BombsiteB. [Nuke](examples/nuke.json) keeps Ramp and Outside. Other maps start with whole-map counts and health. Mixed maps use the [general preset](examples/general.json). Each map keeps a separate draft until you reload. **Save** or **Export JSON** to keep it.
 
@@ -45,7 +49,7 @@ Event templates write one table named after the dataset. Select `demo` and `even
 1. Extract the **entire** [Windows ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) and run `CS2-Feature-Builder.exe` or `Start.cmd`. Keep the console open. No Python installation is needed. The portable executable is unsigned. Compare `Get-FileHash .\CS2-Feature-Builder-v1.1-Windows-x64.zip` with [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/SHA256SUMS.txt).
 2. The [builder](http://127.0.0.1:18913/) opens with six **invented** rounds. In round 1, two live CTs have the Ramp label and one has Outside. Select `setup` to see `ct_ramp >= 2 and ct_outside == 1`. Round 2 has zero CTs at Ramp. Round 3 ended before the snapshot, so the counts are blank.
 3. Select `ct_ramp`, choose **Duplicate** and give the copy a new column name. Drag across the position preview, set the Z range, then **Run preview**. Compare the original label with your box. For a formula, add a field, choose **Formula / rule** and click earlier column names.
-4. Choose one or more unpacked `.dem` files. In stable v1.1, set **Map** before choosing files. Preview 5 detects it from the header. Use `*` for a mixed batch. Review the status and any skipped files. Select a table and format, then **Export table**. Preview shows up to 200 rows. Export includes all successful, distinct demos.
+4. Choose one or more unpacked `.dem` files. In stable v1.1, set **Map** before choosing files. The local preview detects it from the header. Use `*` for a mixed batch. Review the status and any skipped files. Select a table and format, then **Export table**. Preview shows up to 200 rows. Export includes all successful, distinct demos.
 5. **Save** stores a named template in the browser for this address. **Export JSON** shares only the rules. **Import** validates and loads a template. Run the preview again after editing. Press Ctrl+C in the console to stop.
 
 ## Run from source

@@ -10,7 +10,11 @@
 
 ![用合成的 Inferno 回合演示特征构建器](builder.zh-CN.png)
 
-## v1.2 本地预览 5
+## v1.2 本地预览 6
+
+地图、区域、物品、武器和回合号都可直接下拉选择。「新增字段指南」按选手快照、公式 / 条件组合、首杀后补枪分别演示输入和结果。[查看三类示例](guide.zh-CN.png)。
+
+选中 `ct_banana_20s` 后点击「细分点位」。悬停看回合号和 XYZ，框选新增一列，可给点位取中文名，保存后在同一模板或「区域进出」复用。请对照录像确认掩体范围，目前没有树位、石板后或木板后的内置坐标。
 
 选择录像时在本机识别地图。[Inferno](examples/inferno.json) 默认统计香蕉道、中路、公寓、B 包点等，[Nuke](examples/nuke.json) 保留铁板和外场，其他地图默认统计全图存活人数、血量等。混选不同地图时使用[通用模板](examples/general.json)。切回原图可恢复该图的草稿，刷新或退出前请保存或导出 JSON。
 
@@ -45,7 +49,7 @@ python -m cs2_feature_builder features ./matches --dataset damage --place Ramp -
 1. 完整解压 [Windows 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip)，双击 `CS2-Feature-Builder.exe` 或 `Start.cmd`，保留控制台窗口。无需另装 Python。程序未做数字签名，可用 PowerShell 运行 `Get-FileHash .\CS2-Feature-Builder-v1.1-Windows-x64.zip`，与 [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/SHA256SUMS.txt) 核对。
 2. [特征构建器](http://127.0.0.1:18913/) 默认显示 6 个合成回合。第 1 局冻结结束 20 秒时，CT 铁板有 2 人，外场恰好 1 人。点 `setup` 查看条件 `ct_ramp >= 2 and ct_outside == 1`。第 2 局铁板有 0 名 CT，第 3 局已提前结束，人数留空。
 3. 选中 `ct_ramp` 后点「复制」，给新列改名。在右侧位置预览上拖出 XY 框，调整 Z 高度后点「运行预览」。比较三维框与标签统计的差异。新增公式时，可点击前面的列名插入引用。
-4. v1.1 需先填写地图名，预览 5 会自动识别。混合地图用 `*`。点击「选择录像」，一次可选多个已解压的 `.dem`。查看错误提示和有效局数，选表及格式后点「导出当前表」。预览最多 200 行，导出包含所有成功解析的录像，内容相同的文件只计一次。
+4. v1.1 需先填写地图名，本地预览会自动识别。混合地图用 `*`。点击「选择录像」，一次可选多个已解压的 `.dem`。查看错误提示和有效局数，选表及格式后点「导出当前表」。预览最多 200 行，导出包含所有成功解析的录像，内容相同的文件只计一次。
 5. 「保存」把模板保存在浏览器的当前本地地址下。「导出 JSON」只分享字段规则。「导入」会先校验再载入。编辑后重新预览。使用完毕，在控制台按 Ctrl+C 退出。
 
 ## 从源码提取

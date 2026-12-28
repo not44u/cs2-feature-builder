@@ -10,8 +10,8 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist" / "v1.2-preview.5"
-NAME = "CS2-Feature-Builder-v1.2-preview.5-Windows-x64"
+DIST = ROOT / "dist" / "v1.2-preview.6"
+NAME = "CS2-Feature-Builder-v1.2-preview.6-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 
@@ -112,6 +112,8 @@ def package():
         "README.en.md",
         "builder.png",
         "builder.zh-CN.png",
+        "guide.png",
+        "guide.zh-CN.png",
         "grenades.png",
         "grenades.zh-CN.png",
     ):

@@ -79,6 +79,7 @@ class Request(BaseHTTPRequestHandler):
             "/events.js": ("events.js", "text/javascript"),
             "/progress.js": ("progress.js", "text/javascript"),
             "/rounds.js": ("rounds.js", "text/javascript"),
+            "/choices.js": ("choices.js", "text/javascript"),
             "/nuke.json": (EXAMPLE, "application/json"),
             "/strings.js": ("strings.js", "text/javascript"),
         }
@@ -205,6 +206,7 @@ class Request(BaseHTTPRequestHandler):
                     )
                     for k in ("weapon", "player_id", "place", "item")
                 }
+                options["round"] = sorted({r["round"] for r in data["rounds"]})
                 return self.send_body(
                     200,
                     {
@@ -224,6 +226,15 @@ class Request(BaseHTTPRequestHandler):
                 "id": data["demo"],
                 "reads": stats,
                 "dots": positions(data, doc),
+                "inventory": sorted(
+                    {
+                        item
+                        for frame in data["frames"].values()
+                        for p in frame
+                        for item in (p.get("inventory") or [])
+                        if isinstance(item, str) and item
+                    }
+                ),
             }
         except ConnectionError:
             if self.streaming:

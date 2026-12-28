@@ -3,30 +3,50 @@ export const roundLabels={
   guide:['How to add a field','新增字段指南'],
   scope:['Separate drafts per map · Save to keep them after closing','各地图分别保留草稿，关闭前请保存'],
   general:['General','通用'], detecting:['Identifying demo map…','正在识别录像地图…'],
-  guideNames:['1 · Name the column','1 · 新增字段并取名'],
-  nameRule:['Choose Add field for one value per round. Use 1–64 unique names, each 1–40 characters. Start with an English letter. Use letters, digits and underscores. Avoid system names and Python keywords.','点「＋ 新增字段」。每列每回合一个值，每份模板 1–64 列。列名最多 40 个字符，以英文字母开头，只用英文字母、数字和下划线。名称不能重复，避开系统列名和 Python 关键字。'],
-  guideType:['2 · Pick the calculation','2 · 选择计算方式'],
-  snapRule:['Snapshot · Choose 0–300 s after freeze end. Side, life, region and equipment must all match. Count players or aggregate one metric.','快照 · 选冻结结束后 0–300 秒的一个时刻。阵营、状态、区域和装备同时满足才计入。人数按人计，其他聚合要选数值字段。'],
-  calcRule:['Formula · Reference earlier fields. Click to insert. Use == for equality. A condition returns 1 or 0. Rename references if you edit a column name.','公式 · 只引用前面的列，可点击插入。相等用 ==，条件成立为 1，否则为 0。改列名时要同步更新引用。'],
-  tradeRule:['Trade · A teammate must kill the opening killer within 0.1–60 s. No opening kill leaves a blank.','补枪 · 首位受害者的队友在同回合指定窗口内击杀首杀者。窗口 0.1–60 秒，无首杀留空。'],
-  guideRead:['3 · Run and check availability','3 · 预览并核对时间'],
-  guideRun:['For the example, set Feature cutoff to 30 s, then choose Run preview. Find the new column on the right of Features.','试用 30 秒示例时，把「特征截止」改为 30 秒。点「运行预览」，在「特征」表最右侧找新列。'],
-  tryAdd:['Add this snapshot','添加示例快照'], alreadyAdded:['Column name already in use','该列名已存在'],
-  readRule:['The cutoff controls what is known by that time. Later observations go to Later. A zero count means no matches. For blank cells, check Availability for early endings or missing data.','特征截止决定哪些值当时可用。晚到的值在「截止后」。人数为 0 表示无人符合。横线可能是提前结束或缺失，请查「可用时点」。'],
-  eventRule:['A snapshot captures one instant. To see throws over a time range, use Grenades. Round formulas cannot aggregate event tables.','快照只看一个时刻。查一段时间内谁扔了什么，请用「道具投掷」。当前公式不能直接汇总明细表。'],
-  tryField:['Try adding','试着新增'], tryExpr:['Formula example','公式示例'],
+  customMap:['Other map…','其他地图…'], customTag:['Other label…','其他标签…'],
+  zoneName:['Spot name (optional)','点位名称（选填）'],
+  splitZone:['Define a spot','细分点位'], focusBox:['Zoom to spot','放大点位'], resetPlot:['Full view','返回全图'],
+  splitHint:['Drag to add a new XYZ column. The original stays intact. Check the round and coordinates against the demo.','拖框新增一列，保留原字段。悬停看回合和坐标，请对照录像确认点位。'],
+  tagPlotHint:['Use Define a spot to zoom in and add a column. Dragging here edits the current field.','点「细分点位」放大并新增一列。直接在全图拖框会修改当前字段。'],
+  zoneHint:['XYZ only, including boundaries. Refine height with Z. Saving the template keeps the name and bounds.','按 XYZ 单独统计，含边界。用 Z 限定高度，保存模板会保留点位名和范围。'],
+  reuseZone:['Copy a spot in this template','复用本模板的点位'],
+  noPoints:['No live positions with this label at this time. Try another time.','此时没有该标签的存活选手坐标，可换个时刻。'],
+  fullList:['The template already has 64 fields.','已达到 64 个字段的上限。'],
+  noMixedZone:['Select a single map to define a spot.','请选一张地图后再细分点位。'],
+  nameRule:['Each field adds one column per round. Choose Add field, enter a unique name and select a type, or use an example below. Start with a letter and use up to 40 English letters, digits or underscores. A template holds 1–64 fields.','每个字段是逐回合表中的一列。点「＋ 新增字段」，填写列名并选择以下一种类型，也可以直接点示例按钮。列名用英文字母开头，限 40 位英文字母、数字或下划线，不能重名。每份模板 1–64 列。'],
+  guideSnapshotTitle:['1 · Player snapshot','1 · 选手快照'],
+  snapQuestion:['At 30 s, how many living Ts are in {place}?','第 30 秒，{place}有几名存活的 T？'],
+  snapInput:['Choose Player snapshot and name it {id}. Set After freeze to 30 (0–300 s), then choose T, Alive and Count.','选「选手快照」，列名填 {id}。冻结结束后填 30，范围 0–300 秒。阵营选 T，状态选存活，聚合选人数。'],
+  snapRule:['Choose Game label and the place below, or All regions. For a sum or mean, select a measure too.','区域选「游戏区域标签」，再选示例中的精确标签。统计全图就选「全图」。合计或平均还需选数值字段。'],
+  snapResult:['Set Feature cutoff to 30 s. The count is zero when no player matches. A round already over leaves a blank.','把「特征截止」设为 30 秒。符合的人数是结果，无人符合为 0，已结束的回合留空。'],
+  guideFormulaTitle:['2 · Formula / rule','2 · 公式 / 条件组合'],
+  calcQuestion:['Do earlier columns meet a condition?','已有列的数值是否满足指定条件？'],
+  calcBanana:['At 20 s, are there at least two CTs and no Ts on Banana?','第 20 秒，香蕉道是否至少有 2 名 CT 且没有 T？'],
+  calcRamp:['At 20 s, are there at least two CTs and no Ts at Ramp?','第 20 秒，铁板是否至少有 2 名 CT 且没有 T？'],
+  calcAlive:['At 20 s, are at least four CTs and at most three Ts alive?','第 20 秒，是否至少 4 名 CT 存活且 T 最多剩 3 人？'],
+  calcInput:['Choose Formula / rule. Name the column rule_match. Click earlier field names to insert them into Expression.','选「公式 / 条件组合」，列名填 rule_match。在「计算表达式」中点击下方列名插入，只能引用前面的列。'],
+  calcRule:['Enter the expression below without a leading rule_match =. Use == for equality, and for both conditions, or for either.','照下方填写表达式，开头不要加 rule_match =。相等用 ==，同时满足用 and，满足其一用 or。'],
+  calcResult:['True gives 1, false gives 0 and missing inputs leave a blank. Use + - * / for numeric results.','条件成立为 1，不成立为 0，缺少输入则留空。也可用 + - * / 算人数差、装备差等数值。'],
+  guideTradeTitle:['3 · Opening trade','3 · 首杀后补枪'],
+  tradeQuestion:['Was the opening kill traded within 3 seconds?','首杀后 3 秒内有没有队友补枪？'],
+  tradeInput:['Choose Opening trade. Enter trade_3s as the column name.','选「首杀后补枪」，列名填 trade_3s。'],
+  tradeRule:['In Window after first enemy kill, enter 3 without units. Choose 0.1–60 s. The clock starts at the first enemy kill.','在「首个敌我击杀后的窗口」填数字 3，不写单位。可填 0.1–60 秒，从首杀发生时开始计时。'],
+  tradeExample:['trade_3s · Window = 3 s','trade_3s · 补枪窗口 = 3 秒'],
+  tradeResult:['If a teammate of the first victim kills the opener in this round within the window, the result is 1. Otherwise 0. No opening kill leaves a blank.','首位受害者的队友在同回合窗口内击杀首杀者记 1，未补枪记 0。正好第 3 秒也计入，无首杀留空。'],
+  tryAdd:['Add this snapshot','添加示例快照'], tryFormula:['Add this formula','添加示例公式'], tryTrade:['Add this trade','添加示例补枪'],
+  alreadyAdded:['Column name already in use','该列名已存在'],
+  readRule:['Run preview and look at the last column. Check Later for observations after the cutoff and Availability for missing values. To review throws over a time range, use Grenades.','点「运行预览」，在「特征」表最右侧找新增列。晚于特征截止的值看「截止后」，空白原因看「可用时点」。查一段时间内的投掷明细请用「道具投掷」。'],
   afterCutoff:['This time is after the cutoff. Open Later or raise the cutoff.','这个时刻晚于特征截止，请看「截止后」或调高截止秒数。'],
   nameError:['Start with a letter. Use 1–40 letters, digits and underscores. Avoid reserved names.','请以英文字母开头，限 1–40 位英文字母、数字和下划线，避开保留字。'],
   duplicate:['Choose a different name. This one is already used.','已有同名字段，请换一个列名。'],
   firstRef:['Add an earlier field before writing a formula.','公式至少要引用一个前面的字段，请先建立基础列。'],
   ruleSummary:['Current rule','当前规则'], noTag:['Type an exact game label','请输入游戏上报的精确标签'],
-  gearNote:['Equipment value works on any map. A place label must match that map.','装备价值适用于所有地图，区域标签需与当前地图匹配。'],
   invalidMap:['Enter a map name such as de_inferno, or *.','请输入地图名，如 de_inferno，或输入 *。'],
   labelsMissing:['Enter the exact label. Run an all-region snapshot first for suggestions.','请填写精确标签。先运行全图快照，可以获得本图的标签建议。'],
 };
 const tags={
   de_nuke:['Ramp','Outside','BombsiteA','BombsiteB','Lobby','Garage','Secret','Silo','Heaven','Trophy','Vents'],
-  de_inferno:['Banana','Middle','BombsiteB','BombsiteA','Apartments','SecondMid','TopofMid','TRamp','Arch','Pit','Quad','Ruins','Balcony']
+  de_inferno:['Banana','Middle','BombsiteB','BombsiteA','Apartments','SecondMid','TopofMid','TRamp','Arch','Pit','Quad','Ruins','Balcony','BackAlley','Bridge','CTSpawn','Library','LowerMid','TSpawn','Underpass','Upstairs']
 };
 export function placeLabels(map,dots) {
   const builtins=Object.hasOwn(tags,map)?tags[map]:[];
@@ -38,8 +58,23 @@ export function trySnapshot(map) {
   if(map==='de_nuke')return {...common,id:'t_outside_30s',place:'Outside'};
   return {...common,id:'t_alive_30s'};
 }
+function formulaExample(doc) {
+  // Match the actual filters so editing a preset cannot leave stale instructions.
+  const candidates=doc.fields.filter(f=>f.kind==='snapshot' && f.at===20 &&
+    (f.agg||'count')==='count' && (f.life||'alive')==='alive' && !f.box && !f.weapon &&
+    !f.min_value && (!f.gear || f.gear==='any'));
+  for(const [place,question] of [['Banana','calcBanana'],['Ramp','calcRamp'],[undefined,'calcAlive']]) {
+    const [ct,t]=['CT','T'].map(side=>candidates.find(f=>f.place===place && f.side===side));
+    if(ct && t)return {expr:place?ct.id+' >= 2 and '+t.id+' == 0':ct.id+' >= 4 and '+t.id+' <= 3',question};
+  }
+  return {expr:doc.fields[0].id+' >= 2',question:'calcQuestion'};
+}
+export function tryFormula(doc) {
+  return {id:'rule_match',kind:'formula',expr:formulaExample(doc).expr};
+}
+export function tryTrade() {return {id:'trade_3s',kind:'trade',window:3};}
 const placesZh={Banana:'香蕉道',Middle:'中路',BombsiteB:'B 包点',BombsiteA:'A 包点',Apartments:'公寓',Ramp:'铁板',Outside:'外场'};
-function placeName(label) {
+export function placeName(label) {
   return document.documentElement.lang==='zh-CN' && Object.hasOwn(placesZh,label)
     ?placesZh[label]+' ('+label+')':label;
 }
@@ -83,17 +118,21 @@ export function explain(doc,idx,t,reserved) {
   if(f.kind==='snapshot') {
     const measure=(f.agg||'count')==='count'?t('count'):t(f.agg)+' ('+t(f.metric||'current_equip_value')+')';
     summary=['+'+(f.at??'?')+' s',f.side==='any'||!f.side?'CT + T':f.side,t(f.life||'alive'),
-      f.box?t('box'):'place' in f?placeName(f.place)||t('noTag'):t('all'),f.weapon,f.gear && f.gear!=='any'?t(f.gear):'',
+      f.box?f.box_name||t('box'):'place' in f?placeName(f.place)||t('noTag'):t('all'),f.weapon,f.gear && f.gear!=='any'?t(f.gear):'',
       f.min_value?t('value')+' '+f.min_value:'',measure].filter(Boolean).join(' · ');
   } else if(f.kind==='trade')summary=t('trade')+' · '+(f.window??'?')+' s';
   else summary=f.expr||t('calcRule');
   $('ruleSummary').textContent=summary;
   const sample=trySnapshot(doc.map);
-  const used=doc.fields.some(c=>c.id===sample.id);
-  $('tryAdd').disabled=used || doc.fields.length>=64;
-  $('tryAdd').textContent=t(used?'alreadyAdded':'tryAdd');
-  $('guideSnapshot').textContent=[sample.id,'30 s','T',t('alive'),placeName(sample.place)||t('all'),t('count')].join(' · ');
-  const formula=doc.fields.find(c=>c.kind==='formula' && c.expr?.includes(' and ')) || doc.fields.find(c=>c.kind==='formula' && c.expr);
-  const base=doc.fields[0].id;
-  $('guideFormula').textContent=formula?.expr || base+' >= 2';
+  const formula=tryFormula(doc);
+  for(const [button,example] of [['tryAdd',sample],['tryFormula',formula],['tryTrade',tryTrade()]]) {
+    const used=doc.fields.some(c=>c.id===example.id);
+    $(button).disabled=used || doc.fields.length>=64;
+    $(button).textContent=t(used?'alreadyAdded':button);
+  }
+  $('snapInput').textContent=t('snapInput').replace('{id}',sample.id);
+  $('snapQuestion').textContent=t('snapQuestion').replace('{place}',placeName(sample.place)||t('all'));
+  $('guideSnapshot').textContent=['30 s','T',t('alive'),placeName(sample.place)||t('all'),t('count')].join(' · ');
+  $('calcQuestion').textContent=t(formulaExample(doc).question);
+  $('guideFormula').textContent=formula.expr;
 }

@@ -109,6 +109,33 @@ class FeatureTests(unittest.TestCase):
         f["box"][-2:] = [-600, -500]
         self.assertEqual(self.row()["ct_ramp"], 0)
 
+    def test_spot_name_is_display_only_and_requires_valid_box(self):
+        doc = example_template("de_inferno")
+        data = synthetic(doc)
+        first = doc["fields"][0]
+        zone = {
+            **first,
+            "id": "ct_spot_1",
+            "box_name": "测试点位",
+            "box": [550, 570, -520, -500, -401, -399],
+        }
+        zone.pop("place")
+        doc["fields"].append(zone)
+        rows = compute(doc, data)["features"]
+        self.assertEqual(rows[0]["ct_banana_20s"], 2)
+        self.assertEqual(rows[0]["ct_spot_1"], 1)
+        self.assertIsNone(rows[2]["ct_spot_1"])
+        zone["box_name"] = "Other display name"
+        self.assertEqual(rows, compute(doc, data)["features"])
+        for bad in ["", "   ", "a\nb", "x" * 41, None, 42]:
+            zone["box_name"] = bad
+            with self.assertRaises(ValueError):
+                validate(doc)
+        zone.pop("box")
+        zone["box_name"] = "Test"
+        with self.assertRaises(ValueError):
+            validate(doc)
+
     def test_inventory_gear_and_aggregates(self):
         f = self.doc["fields"][0]
         f.update(weapon="awp", gear="helmet", metric="health", agg="mean")

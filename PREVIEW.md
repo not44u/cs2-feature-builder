@@ -1,4 +1,18 @@
-# CS2 Feature Builder v1.2 · 本地预览 5 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 6 / Local preview
+
+## 先试这三类字段
+
+地图、标签、武器、物品和回合号都可以直接展开完整候选列表。需要使用列表之外的值时选「其他」。秒数、列名、表达式和坐标仍可手动填写。
+
+在地图下拉框选 Inferno，展开「新增字段指南」。每类都有独立的输入说明和示例按钮。依次添加三个示例，把特征截止改成 30 秒，再点「运行预览」。合成示例第 1 局的三列分别为 2、1、1。
+
+| 类型 | 要填写的内容 | 结果 |
+| --- | --- | --- |
+| 选手快照 | 30 秒、T、存活、中路 Middle、人数 | 该时刻中路的 T 方人数 |
+| 公式 / 条件组合 | `ct_banana_20s >= 2 and t_banana_20s == 0` | 20 秒香蕉道有至少 2 名 CT 且没有 T 时记 1 |
+| 首杀后补枪 | 窗口填 `3` | 首杀后 3 秒内成功补枪记 1 |
+
+选 `ct_banana_20s` 后点「细分点位」，在放大的坐标图上拖框新增一列，再填写点位名和 Z 范围。点位按 XYZ 单独统计。树位、石板后、木板后需要结合录像校准，尚未内置。请用真实录像校准，合成坐标只供演示。
 
 ## 切换地图和新增字段
 
@@ -32,7 +46,7 @@
 
 双击同目录下的 `CS2-Feature-Builder.exe`，保留控制台。浏览器打开本机页面后，先用内置的 6 个合成回合。要结束运行，在控制台按 Ctrl+C。此版只供本地试用，公开的 v1.1 下载不含以下新增表。
 
-1. **开局 20 秒内谁先到铁板，待了多久？** 点「区域进出」，选 CT，位置标签输入 `Ramp`，截止秒数填 20。点「运行预览」应得到 9 段停留。再填回合 1，能看到 Player 01 在 7.5 秒到达，Player 02 在 8 秒到达。也可导入 [visits.json](examples/visits.json) 后运行。若想只看某一层，在「逐回合特征」中复制快照字段，框选 XY 并设置 Z，切回「区域进出」选用这个框。
+1. **开局 20 秒内谁先到铁板，待了多久？** 点「区域进出」，选 CT，位置标签选 `Ramp`，截止秒数填 20。点「运行预览」应得到 9 段停留。再选回合 1，能看到 Player 01 在 7.5 秒到达，Player 02 在 8 秒到达。也可导入 [visits.json](examples/visits.json) 后运行。若想只看某一层，在「逐回合特征」中复制快照字段，框选 XY 并设置 Z，切回「区域进出」选用这个框。
 2. **雷包什么时候换手？** 点「雷包事件」，回合填 1，运行预览。可以看见 Player 06 在 8 秒掉包，Player 07 在 9 秒捡包。切到「移动轨迹」选择 Player 07，查看相应时点的坐标和携包状态。
 3. **开局装备差多少，有哪些购买能核实？** 导入 [loadouts.json](examples/loadouts.json) 后运行，查看双方装备差和背包里的道具。再切到「购买明细」，选择「未扣款」，示例中有 6 条记录。真实录像里，物品记录也可能来自拾取，不能直接把标价相加。
 
@@ -52,7 +66,15 @@
 
 ## Try it in English
 
-Select files to detect the map locally, or enter `de_inferno` to try the [Inferno preset](examples/inferno.json). Open **How to add a field**, click **Add this snapshot**, set **Feature cutoff** to 30 seconds and run the preview. The last column counts living Ts at Middle after 30 seconds. A cutoff of 20 seconds sends the same value to **Later**.
+Select files to detect the map locally, or choose Inferno from **Map** to try the [Inferno preset](examples/inferno.json). All suggestion lists open as dropdowns. Choose **Other** to enter a custom value where available.
+
+![Three ways to add a field](guide.png)
+
+1. **Player snapshot** · Open **How to add a field**, click **Add this snapshot**, set **Feature cutoff** to 30 seconds and run the preview. The new column counts living Ts at Middle after 30 seconds. A cutoff of 20 seconds sends the same value to **Later**.
+2. **Formula / rule** · Click **Add this formula** or enter `ct_banana_20s >= 2 and t_banana_20s == 0` in Expression. It returns 1 when at least two CTs and no Ts are on Banana at 20 seconds. Use earlier columns only.
+3. **Opening trade** · Click **Add this trade** or enter 3 in the window field. A teammate of the first victim must kill the opener in the same round within 3 seconds. No opening kill leaves a blank.
+
+Select `ct_banana_20s` and **Define a spot**. Hover for the round and XYZ, then drag to create a separate column. Name the spot, check its Z range and save the template. The box is independent of the game label. Verify cover positions against a real demo. The synthetic coordinates are invented and there are no built-in cover boundaries.
 
 Nuke and Inferno have location presets. Other maps use whole-map counts and health. Mixed maps use the [general preset](examples/general.json). A customized wildcard round template can still run on one map. If the header probe fails, check the map manually. Drafts are separate for each map and tab. Save or export before refreshing. Loading a template replaces the matching draft. Resetting the example replaces round fields on the current map and clears the file selection.
 
