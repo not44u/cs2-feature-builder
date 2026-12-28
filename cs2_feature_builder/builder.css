@@ -3,9 +3,9 @@
 body{margin:0;background:var(--bg);color:#eff5fa;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
 .wrap{width:min(1360px,94%);margin:auto}.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
 header{background:#131920;border-bottom:1px solid var(--border)}header .wrap{min-height:66px;gap:22px}
-.brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:750;letter-spacing:1px}.brand span,svg{color:var(--mint)}
+.brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:750;letter-spacing:1px}svg{color:var(--mint)}
 small,#count{font:12px monospace;letter-spacing:0;border:1px solid var(--border);border-radius:5px;padding:3px 6px;color:var(--muted)}
-a{color:#cad5df;text-decoration:none}a:hover,summary:hover{color:var(--mint)}
+summary:hover{color:var(--mint)}
 .push{margin-left:auto}.segment{display:flex;padding:3px;background:#0c1116;border-radius:8px}
 input,button,select,textarea,.button{max-width:100%;min-width:0;border:1px solid #384656;border-radius:6px;font:inherit;line-height:1.4;background:#10161d;padding:8px 10px;color:#eff5fa}
 input,textarea,.grid select{display:block;width:100%}select{height:38px}input{height:38px}textarea{resize:vertical;min-height:98px;font:15px/1.6 monospace}
@@ -49,11 +49,12 @@ tr:hover{background:#202d39}.active{color:var(--mint);background:#1b302f}.null{c
  .workspace{grid-template-columns:minmax(195px,1fr) 2fr}.plot{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}
  .plot .heading{grid-column:1/-1}.canvas{grid-row:2/4}.source .push{margin-left:0}
 }
+@media(max-width:400px){.brand small{display:none}.brand{letter-spacing:0;gap:5px}}
 @media(max-width:740px){
  .workspace,.plot{display:block}.panel+.panel{margin-top:12px}#list{max-height:160px}
  .hero .push,.source .push,.result .push{margin-left:0}.source{gap:10px}#source{width:100%}
  .hero,.run{gap:14px}header .wrap{gap:8px;padding:12px 0}.brand{font-size:14px}
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.controls{padding:13px}.heading{padding:10px}
  .segment button,#tabs button{padding:5px 8px}#tabs{gap:3px}.hero .button{padding:9px 10px}
- #run{margin:0;width:100%}header a{font-size:12px}#bounds{grid-template-columns:1fr 1fr}
+ #run{margin:0;width:100%}#bounds{grid-template-columns:1fr 1fr}
 }

@@ -2,7 +2,7 @@ import {initialLanguage, preferenceKey} from './strings.js';
 
 const $ = id => document.getElementById(id);
 const words = {
-  economy: ['Round economy ↗','回合经济 ↗'], builder:['Demo feature builder','Demo 特征构建器'],
+  builder:['Build a round dataset','构建逐回合数据集'],
   intro:['Build one row per round from local CS2 demos.','从本地 CS2 录像提取特征，每回合一行。'],
   sample:['Nuke example','Nuke 示例'], choose:['＋ Choose .dem files','＋ 选择录像（可多选）'],
   synthetic:['Synthetic · Nuke','合成示例 · Nuke'], files:['demos','份录像'],
@@ -32,7 +32,7 @@ const words = {
   laterHelp:['Values first available after the cutoff. Keep these out of model inputs.','截止时刻之后才可用的值。不要当作截止前的模型输入。'],
   timingHelp:['Seconds from freeze end. ended = round over, missing_tick = incomplete snapshot, missing_input = unavailable operand.','相对冻结结束的秒数。ended 表示已结束，missing_tick 表示快照不全，missing_input 表示公式缺少输入。'],
   outcomesHelp:['Round duration and winner. Join labels using demo, map and round.','回合时长和胜方。用 demo、map 和 round 关联标签。'],
-  privacy:['Local only · 5v5 · 64 ticks/s · Cache in ~/.cs2kit/cache','仅本地处理 · 5v5 · 每秒 64 tick · 缓存 ~/.cs2kit/cache'],
+  privacy:['Local only · 5v5 · 64 ticks/s','仅本地处理 · 5v5 · 每秒 64 tick'],
   dirty:['Preview needed','请运行预览'], busy:['Reading locally…','正在本地读取…'], ready:['rounds','个回合'], columns:['fields','个字段'],
   reads:['new ticks','个新增时间点'], saved:['Template saved','模板已保存'], title:['Save as','另存为'],
   overwrite:['Replace this template?','覆盖同名模板？'], bad:['Check the template or connection.','请检查模板和本地连接。'],
@@ -51,9 +51,9 @@ const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
 let dots = {}, running = false, revision = 0;
 const known = new WeakMap();
-const storage = 'cs2kit.templates.v1';
+const storage = 'cs2fb.templates.v1';
 let saved = new Map();
-try { saved = new Map(JSON.parse(localStorage.getItem(storage) || '[]')); } catch {}
+try { saved = new Map(JSON.parse(localStorage.getItem(storage) ?? localStorage.getItem('cs2kit.templates.v1') ?? '[]')); } catch {}
 const field = () => template.fields[index];
 const node = (tag, text, cls) => {
   const n = document.createElement(tag);
@@ -70,7 +70,6 @@ function choices(id, values) {
 }
 function languages() {
   document.documentElement.lang = lang;
-  document.title = t('builder') + ' · CS2 Toolkit';
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
   $('en').setAttribute('aria-pressed',lang === 'en');
   $('zh').setAttribute('aria-pressed',lang !== 'en');

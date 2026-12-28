@@ -1,12 +1,12 @@
 # Third-party notices
 
-CS2 Toolkit’s own code uses the [MIT license](LICENSE). Dependencies retain their respective licenses. The portable distribution includes the original license and notice texts in `licenses/` along with a version list.
+CS2 Feature Builder’s own code uses the [MIT license](LICENSE). Dependencies retain their respective licenses. The portable distribution includes the original license and notice texts in `licenses/` along with a version list.
 
 ## Replay parsing
 
 [LaihoE / demoparser](https://github.com/LaihoE/demoparser) provides the **demoparser2 0.42.2** Python bindings and native replay parser. See the [upstream MIT text](licenses/demoparser2.txt), reproduced as published including its original copyright placeholders, and [Rust component notices](licenses/demoparser2-components.txt) based on the Windows wheel’s CycloneDX inventory. Published Rust sources are available from [crates.io](https://crates.io/), including [smartstring 1.0.1](https://crates.io/crates/smartstring/1.0.1) under MPL-2.0 or later.
 
-CS2 Toolkit implements the editor, template interpreter, grouping of live rounds, caching, event associations, observation-time checks, exports, and simulator. No Valve map textures or match recordings are distributed.
+CS2 Feature Builder implements the editor, template interpreter, grouping of live rounds, caching, event associations, observation-time checks, and exports. No Valve map textures or match recordings are distributed.
 
 ## Windows distribution
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from cs2kit.web import Request
+from cs2_feature_builder.web import Request
 
 
 def exercise(page, directory):
@@ -65,10 +65,11 @@ def exercise(page, directory):
         len((directory / "features.csv").read_text(encoding="utf-8-sig").splitlines())
         == 7
     )
-    page.click("header a")
-    page.wait_for_selector(".plan")
-    page.click("#go")
-    expect(page.locator("#entries tr")).to_have_count(10)
+    expect(page).to_have_title("CS2 Feature Builder")
+    page.reload()
+    expect(page.locator("#saved option[value=Test]")).to_have_count(1)
+    page.select_option("#saved", "Test")
+    expect(page.locator("#list button")).to_have_count(10)
 
 
 if __name__ == "__main__":
@@ -84,7 +85,7 @@ if __name__ == "__main__":
             )
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/builder")
+            page.goto(f"http://127.0.0.1:{server.server_port}/")
             with tempfile.TemporaryDirectory() as tmp:
                 exercise(page, Path(tmp))
             assert not errors, errors

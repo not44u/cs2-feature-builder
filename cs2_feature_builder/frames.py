@@ -11,13 +11,22 @@ import threading
 import zlib
 from pathlib import Path
 
-from .demos import missing, sha256
 from .recipe import check
 
 RATE = 64
 VERSION = "frames-1-demoparser2-0.42.2-64hz"
 SUFFIX = ".cs2cache.gz"
-CACHE = Path(os.environ.get("CS2KIT_CACHE") or Path.home() / ".cs2kit" / "cache")
+# Reuse an existing v1 snapshot cache without moving or duplicating match data.
+_previous = Path.home() / ".cs2kit" / "cache"
+CACHE = Path(
+    os.environ.get("CS2FB_CACHE")
+    or os.environ.get("CS2KIT_CACHE")
+    or (
+        _previous
+        if _previous.is_dir()
+        else Path.home() / ".cs2-feature-builder" / "cache"
+    )
+)
 LOCK = threading.Lock()
 NEED_SOURCE = "Missing or outdated cache. Select the original .dem / 缓存缺失、过期或不完整，请重新选择原始 .dem"
 BASE = [
@@ -35,6 +44,18 @@ BASE = [
     "has_defuser",
     "total_rounds_played",
 ]
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def missing(value):
+    return value is None or (isinstance(value, float) and not math.isfinite(value))
 
 
 class NeedsDemo(ValueError):

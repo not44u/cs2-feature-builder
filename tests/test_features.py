@@ -7,10 +7,10 @@ import zipfile
 from pathlib import Path
 from unittest.mock import Mock
 
-from cs2kit import frames
-from cs2kit.exports import encode
-from cs2kit.features import compute, example_template, synthetic, trade
-from cs2kit.recipe import validate
+from cs2_feature_builder import frames
+from cs2_feature_builder.exports import encode
+from cs2_feature_builder.features import compute, example_template, synthetic, trade
+from cs2_feature_builder.recipe import validate
 
 
 class FeatureTests(unittest.TestCase):

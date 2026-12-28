@@ -11,8 +11,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-NAME = "CS2-Toolkit-v1.0-Windows-x64"
-APP = DIST / "CS2-Toolkit"
+NAME = "CS2-Feature-Builder-v1.0.1-Windows-x64"
+APP = DIST / "CS2-Feature-Builder"
 
 
 def freeze():
@@ -24,7 +24,7 @@ def freeze():
             "--noconfirm",
             "--clean",
             "--onedir",
-            "--name=CS2-Toolkit",
+            "--name=CS2-Feature-Builder",
             "--noupx",
             "--paths=.",
             "--hidden-import=pandas",
@@ -32,9 +32,9 @@ def freeze():
             "--hidden-import=_polars_runtime_32",
             "--hidden-import=tqdm",
             "--hidden-import=pyarrow.parquet",
-            "--add-data=cs2kit/*.html:cs2kit",
-            "--add-data=cs2kit/*.css:cs2kit",
-            "--add-data=cs2kit/*.js:cs2kit",
+            "--add-data=cs2_feature_builder/*.html:cs2_feature_builder",
+            "--add-data=cs2_feature_builder/*.css:cs2_feature_builder",
+            "--add-data=cs2_feature_builder/*.js:cs2_feature_builder",
             "--add-data=examples/nuke.json:examples",
             "tools/portable.py",
         ],
@@ -79,7 +79,10 @@ def notices():
         if not docs:
             raise RuntimeError(f"Missing notices for {pkg}")
         for i, f in enumerate(docs):
-            shutil.copyfile(dist.locate_file(f), dest / f"{pkg}-{i}-{f.name}.txt")
+            shutil.copyfile(
+                dist.locate_file(f),
+                dest / f"{pkg}-{i}-{f.name.removesuffix('.txt')}.txt",
+            )
     (dest / "versions.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -93,8 +96,6 @@ def package():
         "README.md",
         "README.zh-CN.md",
         "README.en.md",
-        "preview.png",
-        "preview.zh-CN.png",
         "builder.png",
         "builder.zh-CN.png",
     ):
@@ -103,7 +104,7 @@ def package():
         shutil.copyfile(ROOT / filename, target)
     notices()
     (APP / "Start.cmd").write_text(
-        '@echo off\ncd /d "%~dp0"\nCS2-Toolkit.exe\nif errorlevel 1 pause\n',
+        '@echo off\ncd /d "%~dp0"\nCS2-Feature-Builder.exe\nif errorlevel 1 pause\n',
         encoding="ascii",
     )
     archive = DIST / (NAME + ".zip")
