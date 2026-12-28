@@ -2,17 +2,18 @@ import {initialLanguage, preferenceKey} from './strings.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 
 import {progressLabels, progressPanel, extractFile} from './progress.js';
+import {roundLabels, mapNames, canonicalMap, mapTitle, placeLabels, detectMap, explain, trySnapshot} from './rounds.js';
 
 const $ = id => document.getElementById(id);
 const words = {
-  ...labels, ...progressLabels,
+  ...labels, ...progressLabels, ...roundLabels,
   builder:['Build a round dataset','构建逐回合数据集'],
   intro:['Build one row per round from local CS2 demos.','从本地 CS2 录像提取特征，每回合一行。'],
-  sample:['Nuke example','Nuke 示例'], choose:['＋ Choose .dem files','＋ 选择录像（可多选）'],
-  synthetic:['Synthetic · Nuke','合成示例 · Nuke'], files:['demos','份录像'],
+  sample:['example','示例'], choose:['＋ Choose .dem files','＋ 选择录像（可多选）'],
+  synthetic:['Synthetic','合成示例'], files:['demos','份录像'],
   map:['Map','地图'], cutoff:['Feature cutoff','特征截止'], templates:['My templates','我的模板'],
   save:['Save','保存'], import:['Import','导入'], share:['Export JSON','导出 JSON'],
-  fields:['Fields','字段'], add:['＋ Add','＋ 新增'], edit:['Field settings','字段设置'],
+  fields:['Fields','字段'], add:['＋ Add field','＋ 新增字段'], edit:['Field settings','字段设置'],
   copy:['Duplicate','复制'], del:['Remove','删除'], name:['Column name','列名（英文）'], type:['Field type','字段类型'],
   snapshot:['Player snapshot','选手快照'], formula:['Formula / rule','公式 / 条件组合'], trade:['Opening trade','首杀后补枪'],
   at:['After freeze (s)','冻结结束后 (秒)'], side:['Side','阵营'], life:['Life','状态'], agg:['Aggregate','聚合'],
@@ -20,7 +21,7 @@ const words = {
   min:['Minimum','最小值'], max:['Maximum','最大值'], mean:['Mean','平均值'], area:['Region','区域'],
   tag:['Game label','游戏区域标签'], box:['XYZ box','三维坐标框'], place:['Exact place label','精确标签'], metric:['Measure','数值字段'],
   current_equip_value:['Equipment value','装备价值'], health:['Health','生命值'], armor_value:['Armor','护甲值'], balance:['Cash','现金'],
-  tagHint:['Exact last_place_name (Ramp on Nuke). This label can persist after leaving a location.','精确匹配 last_place_name（Nuke 铁板为 Ramp）。离开区域后仍可能保留上一个标签。'],
+  tagHint:['Match last_place_name exactly. This label can persist after leaving a location.','精确匹配游戏上报的 last_place_name，离开区域后仍可能保留上一个标签。'],
   boxHint:['Inclusive bounds in world units. Set Z to separate floors.','世界坐标，包含边界。请用 Z 高度区分上下层。'],
   anyHint:['Includes the whole map. Use * in Map for all maps.','覆盖全图。地图输入 * 可处理不同地图。'],
   equipment:['Loadout filters','装备筛选'], weapon:['Inventory item (exact)','持有物品（全名）'], gear:['Required','必备装备'],
@@ -41,10 +42,10 @@ const words = {
   reads:['new ticks','个新增时间点'], saved:['Template saved','模板已保存'], title:['Save as','另存为'],
   overwrite:['Replace this template?','覆盖同名模板？'], bad:['Check the template or connection.','请检查模板和本地连接。'],
   note:['Preview up to 200 rows. Export includes all successful demos.','最多预览 200 行。导出包含全部解析成功的录像。'],
-  tip:['Use letters, numbers and underscores. Start with a letter.','使用英文字母、数字和下划线，须以字母开头。'],
+  tip:['Unique, 1–40 letters, digits and underscores. Start with a letter.','列名不能重复，限 1–40 个英文字母、数字和下划线，须以字母开头。'],
   all:['All regions','全图'], missing:['No valid demo selected.','没有选中有效录像。'],
   offline:['Local storage unavailable. Export JSON instead.','本地存储不可用，请导出 JSON。'],
-  reset:['Replace the current template and selection with the example?','用示例替换当前模板和文件选择？']
+  reset:['Reset round fields on this map and clear the file selection?','重置本图的逐回合字段并清空录像选择？']
 };
 let lang = initialLanguage();
 const t = key => words[key]?.[lang === 'en' ? 0 : 1] ?? key;
@@ -54,8 +55,24 @@ const tables = ['features','later','timing','outcomes'];
 const names = ['X min','X max','Y min','Y max','Z min','Z max'];
 const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
-let catalog = {}, suggestions = {};
+let catalog = {}, suggestions = {}, presets, reserved;
 const drafts = new Map();
+const draftKey = (map,kind) => map+'|'+(kind || 'rounds');
+function draftFor(map,kind,carry=null) {
+  const savedDraft=drafts.get(draftKey(map,kind));
+  if(savedDraft) return savedDraft;
+  const rounds=!kind || kind==='rounds';
+  const base=rounds ? (Object.hasOwn(presets,map)?presets[map]:presets['*']) : carry || catalog[kind].template;
+  const doc=structuredClone(base);
+  doc.map=map;
+  if(!rounds && carry && carry.map!=='*') {
+    // Keep event choices like Fire only, but never transfer a different map's geometry.
+    delete doc.filters.box;
+    delete doc.filters.place;
+    delete doc.filters.player_id;
+  }
+  return doc;
+}
 let dots = {}, running = false, revision = 0, busyIndex = 0;
 const known = new WeakMap();
 const storage = 'cs2fb.templates.v1';
@@ -89,7 +106,7 @@ for (const l of ['en','zh']) $(l).onclick = () => {
   try { localStorage.setItem(preferenceKey, lang); } catch {}
   languages();
 };
-choices('maps',['*','de_nuke','de_mirage','de_dust2','de_inferno','de_ancient','de_anubis','de_train','de_overpass','de_vertigo']);
+choices('maps',mapNames);
 choices('weapons',['AWP','AK-47','M4A1-S','M4A4','Desert Eagle','Smoke Grenade','Flashbang','C4 Explosive']);
 for (const [i, label] of names.entries()) {
   const wrapper = node('label',label);
@@ -119,26 +136,28 @@ function render() {
     b.setAttribute('aria-pressed',key===(dataset || 'rounds'));
     b.onclick=async()=>{
       if(running || key===(dataset || 'rounds')) return;
-      drafts.set(dataset || 'rounds', template);
-      const next=drafts.get(key) || structuredClone(catalog[key].template);
-      activate(next);
+      activate(draftFor(template.map,key));
       await run();
     };
     return b;
   }));
   $('roundEditor').hidden=Boolean(dataset);
+  $('fieldGuide').hidden=Boolean(dataset);
   $('eventEditor').hidden=!dataset;
   $('cutoff').parentElement.hidden=Boolean(dataset);
   document.querySelector('h1').textContent=t(dataset?'eventTime':'builder');
   document.querySelector('.hero .muted').textContent=t(dataset?'eventIntro':'intro');
-  $('source').textContent = !files.length ? t('synthetic') : files.length === 1 ? files[0].name : files.length+' '+t('files');
+  const title=mapTitle(template.map,t);
+  $('example').textContent=title+' '+t('sample');
+  $('source').textContent = !files.length ? t('synthetic')+' · '+title : files.length === 1 ? files[0].name : files.length+' '+t('files');
   $('source').title = files.map(x=>x.name).join('\n');
   $('map').value = template.map;
   if(dataset) {
-    const boxes=(drafts.get('rounds')?.fields || []).filter(f=>f.box?.every(Number.isFinite));
+    const boxes=(drafts.get(draftKey(template.map,'rounds'))?.fields || []).filter(f=>f.box?.every(Number.isFinite));
     return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes);
   }
   $('cutoff').value = template.cutoff;
+  choices('places',placeLabels(template.map,dots));
   editor();
 }
 function editor() {
@@ -177,6 +196,7 @@ function editor() {
       return b;
     }));
   } else $('window').value = f.window;
+  explain(template,index,t,reserved);
   draw();
 }
 function dirty() {
@@ -188,15 +208,15 @@ function newId() {
   while (template.fields.some(f => f.id === 'field_'+n)) n++;
   return 'field_'+n;
 }
-function add(duplicate) {
-  const base = duplicate ? structuredClone(field()) : {kind:'snapshot',at:template.cutoff};
-  template.fields.push({...base,id:newId()});
+function add(doc) {
+  template.fields.push(doc);
   index = template.fields.length-1; dirty(); editor();
   $('list').scrollTop = $('list').scrollHeight;
   $('name').select();
 }
-$('add').onclick = () => add(false);
-$('clone').onclick = () => add(true);
+$('add').onclick = () => add({kind:'snapshot',at:template.cutoff,id:newId()});
+$('clone').onclick = () => add({...structuredClone(field()),id:newId()});
+$('tryAdd').onclick = () => add(trySnapshot(template.map));
 $('remove').onclick = () => {
   template.fields.splice(index,1); index = Math.max(0,index-1); dirty(); editor();
 };
@@ -210,19 +230,19 @@ $('area').onchange = () => {
   const f = field();
   delete f.place; delete f.box;
   if ($('area').value === 'box') f.box = [...defaults];
-  if ($('area').value === 'tag') f.place = 'Ramp';
+  if ($('area').value === 'tag') f.place = placeLabels(template.map,dots)[0] || '';
   dirty(); editor();
 };
-for (const id of ['name','map','cutoff','at','life','side','agg','metric','place','gear','weapon','min_value','expr','window',...names.map((_,i)=>'axis'+i)]) {
+for (const id of ['name','cutoff','at','life','side','agg','metric','place','gear','weapon','min_value','expr','window',...names.map((_,i)=>'axis'+i)]) {
   const el = $(id);
   el.oninput = () => {
     const v = el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value;
-    if (id === 'map' || id === 'cutoff') template[id] = v;
+    if (id === 'cutoff') template[id] = v;
     else if (id.startsWith('axis')) field().box[Number(id.slice(-1))] = v;
     else field()[id === 'name' ? 'id' : id] = v;
     if (id === 'agg') $('metricLabel').hidden = v === 'count';
     dirty();
-    if(!template.dataset) { list(); draw(); }
+    if(!template.dataset) { list(); explain(template,index,t,reserved); draw(); }
   };
 }
 
@@ -360,12 +380,16 @@ async function read(file) {
   return result;
 }
 function error(e) { $('errors').textContent = e.message || t('bad'); }
+function lock(busy) {
+  running=busy;
+  $('run').disabled=busy;
+  for(const id of ['datasets','sourceControls','eventEditor','roundEditor','fileControls','fieldGuide']) $(id).inert=busy;
+}
 async function run() {
   if(running) return;
-  running = true;
-  for(const id of ['datasets','sourceControls','eventEditor','roundEditor','fileControls']) $(id).inert=true;
+  lock(true);
   const version = ++revision;
-  results = []; $('errors').textContent = ''; $('run').disabled = true;
+  results = []; $('errors').textContent = '';
   busyIndex=1;
   preview();
   const pending = files.length ? files : [null];
@@ -395,13 +419,11 @@ async function run() {
       return;
     }
     dots = results[0]?.dots || {};
-    choices('places',['Ramp','Outside','BombsiteA','BombsiteB','Lobby','Garage','Secret','Silo','Heaven','Trophy','Vents',
-      ...Object.values(dots).flat().map(p=>p[4]).filter(Boolean)]);
+    choices('places',placeLabels(template.map,dots));
     draw();
   } catch(e) { error(e); issues.push(e.message || t('bad')); }
   finally {
-    running = false; $('run').disabled = false;
-    for(const id of ['datasets','sourceControls','eventEditor','roundEditor','fileControls']) $(id).inert=false;
+    lock(false);
     preview();
     const rows=results.reduce((n,r)=>n+(template.dataset?r.count:r.tables.features.length),0);
     progress.finish(succeeded,issues,rows);
@@ -440,13 +462,30 @@ $('save').onclick = async () => {
 };
 async function useTemplate(doc) {
   await post('/validate',{template:doc});
-  if(template) drafts.set(template.dataset || 'rounds',template);
   activate(structuredClone(doc));
 }
 function activate(doc) {
+  if(template?.map!==doc.map) dots={};
   template=doc; index=0; table=doc.dataset || 'features'; suggestions={};
+  drafts.set(draftKey(doc.map,doc.dataset),doc);
   dirty(); render();
 }
+function changeMap() {
+  if(running || !template) return;
+  const map=canonicalMap($('map').value);
+  if(!/^(\*|[a-z0-9_]{1,64})$/.test(map)) {
+    $('map').value=template.map;
+    return error(new Error(t('invalidMap')));
+  }
+  $('map').value=map;
+  if(map===template.map) return;
+  activate(draftFor(map,template.dataset,template));
+  if(!files.length) run();
+}
+$('map').onfocus=()=> $('map').select();
+$('map').oninput=()=>{ if(mapNames.includes($('map').value.trim().toLowerCase())) changeMap(); };
+$('map').onchange=changeMap;
+$('map').onkeydown=e=>{ if(e.key==='Enter') { e.preventDefault(); changeMap(); } };
 $('saved').onchange = async () => {
   try { if($('saved').value) await useTemplate(saved.get($('saved').value)); }
   catch(e) { error(e); }
@@ -462,19 +501,35 @@ $('json').onchange = async e => {
   } catch(err) { error(err); }
 };
 $('pick').onkeydown = e => { if(['Enter',' '].includes(e.key)) { e.preventDefault(); $('files').click(); } };
-$('files').onchange = e => {
+$('files').onchange = async e => {
   const selected = [...e.target.files].filter(f=>/\.dem$/i.test(f.name));
   e.target.value='';
   if(!selected.length) return error(new Error(t('missing')));
-  files=selected; dots={}; suggestions={}; dirty(); render(); run();
+  files=selected; dots={}; suggestions={}; dirty(); render();
+  lock(true);
+  try {
+    const map=await detectMap(files,(i,n)=>{
+      $('status').textContent=t('detecting')+' '+i+' / '+n;
+    });
+    const customAll=template.map==='*' && !template.dataset &&
+      JSON.stringify(template)!==JSON.stringify(presets['*']);
+    if(map && map!==template.map && !customAll) activate(draftFor(map,template.dataset,template));
+  } finally { lock(false); }
+  await run();
 };
 async function example() {
   if(template && !confirm(t('reset'))) return;
   files=[]; dots={};
-  if(!Object.keys(catalog).length) catalog=await (await fetch('/datasets.json')).json();
-  drafts.clear();
-  template=null;
-  await useTemplate(await (await fetch('/nuke.json')).json());
+  if(!presets) {
+    lock(true);
+    try {
+      const get=async path=>(await fetch(path)).json();
+      [catalog,{presets,reserved}]=await Promise.all([get('/datasets.json'),get('/presets.json')]);
+    } finally { lock(false); }
+  }
+  const map=template?.map || 'de_nuke';
+  drafts.delete(draftKey(map,'rounds'));
+  activate(draftFor(map,'rounds'));
   await run();
 }
 $('example').onclick = () => example().catch(error);

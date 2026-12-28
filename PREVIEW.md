@@ -1,4 +1,10 @@
-# CS2 Feature Builder v1.2 · 本地预览 4 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 5 / Local preview
+
+## 切换地图和新增字段
+
+选择录像时自动读取本机文件头。[Inferno](examples/inferno.json) 预设香蕉道、中路、公寓、B 包点等字段。[Nuke](examples/nuke.json) 保留铁板、外场和装备差。其他单图使用该地图的全图字段，混合地图使用 [通用模板](examples/general.json)。读不到文件头时沿用当前选择，正式解析仍会校验地图。每张地图和每个页面的草稿分开保留，刷新或退出前请保存或导出 JSON。
+
+把地图改为 `de_inferno`，展开「新增字段指南」并点「添加示例快照」。把「特征截止」调到 30 秒，运行预览后看最后一列 `t_mid_30s`。它统计第 30 秒还活着且位置标签为 `Middle` 的 T 方人数。[查看详细规则与示例](FIELDS.zh-CN.md)。
 
 ## 选人和时间
 
@@ -8,7 +14,7 @@
 
 ## 查看所有人的投掷位置
 
-点「道具投掷」，地图设为 `*` 或录像对应的地图，再选录像。点「只看燃烧类」，阵营、回合、选手、标签和时间留空，点「运行预览」。XYZ 为出手时选手位置。勾选生效 XYZ 可查看能明确关联的起火点。切换到另一份录像前请检查地图和筛选项。
+点「道具投掷」并选择录像。点「只看燃烧类」，阵营、回合、选手、标签和时间留空，点「运行预览」。XYZ 为出手时选手位置。勾选生效 XYZ 可查看能明确关联的起火点。切换到另一份录像前请检查地图和筛选项。
 
 本版会复查旧版的空道具缓存。没有正式投掷事件的录像会额外读取投射物轨迹，并在出手时刻查询选手坐标。此过程可能需要更多内存，首次修复需有原始录像。
 
@@ -30,7 +36,7 @@
 2. **雷包什么时候换手？** 点「雷包事件」，回合填 1，运行预览。可以看见 Player 06 在 8 秒掉包，Player 07 在 9 秒捡包。切到「移动轨迹」选择 Player 07，查看相应时点的坐标和携包状态。
 3. **开局装备差多少，有哪些购买能核实？** 导入 [loadouts.json](examples/loadouts.json) 后运行，查看双方装备差和背包里的道具。再切到「购买明细」，选择「未扣款」，示例中有 6 条记录。真实录像里，物品记录也可能来自拾取，不能直接把标价相加。
 
-每个页面独立保留筛选草稿。换用真实录像前，请按地图设置 `de_nuke` 或通配符 `*`，再选择一份或多份已解压的 `.dem`。勾选 `demo`、`round`、`player_id`、`tick` 方便跨表核对。匿名选手 ID 只在同一录像内通用。预览最多 200 行，导出包含所有成功解析的行。
+以上三个练习从 Nuke 合成示例开始。使用真实录像时，请选择一份或多份已解压的 `.dem`。勾选 `demo`、`round`、`player_id`、`tick` 方便跨表核对。匿名选手 ID 只在同一录像内通用。预览最多 200 行，导出包含所有成功解析的行。
 
 ## 怎么读数据
 
@@ -46,9 +52,13 @@
 
 ## Try it in English
 
+Select files to detect the map locally, or enter `de_inferno` to try the [Inferno preset](examples/inferno.json). Open **How to add a field**, click **Add this snapshot**, set **Feature cutoff** to 30 seconds and run the preview. The last column counts living Ts at Middle after 30 seconds. A cutoff of 20 seconds sends the same value to **Later**.
+
+Nuke and Inferno have location presets. Other maps use whole-map counts and health. Mixed maps use the [general preset](examples/general.json). A customized wildcard round template can still run on one map. If the header probe fails, check the map manually. Drafts are separate for each map and tab. Save or export before refreshing. Loading a template replaces the matching draft. Resetting the example replaces round fields on the current map and clears the file selection.
+
 Choose a nickname, set the inclusive time range in seconds from freeze end and run the preview. The time shortcuts cover 0–15, 0–30 and 30–60 seconds. Existing templates retain their selected columns. To anonymize an export, deselect all name columns and use IDs. The demo-specific ID also serves as a fallback for missing names.
 
-Select **Grenades** with map `*`, choose your demo and click **Fire only**. Leave other filters blank and run the preview. The preview rechecks older empty grenade caches against the original demo and can recover releases from projectile spawns when live throw events are absent. Recovery may need more memory.
+Select **Grenades**, choose your demo and click **Fire only**. Leave other filters blank and run the preview. The preview rechecks older empty grenade caches against the original demo and can recover releases from projectile spawns when live throw events are absent. Recovery may need more memory.
 
 Run `CS2-Feature-Builder.exe` with the entire extracted folder intact. Keep the console open. Click **EN** to use English. Stop the server with Ctrl+C. This is a local preview. The public v1.1 package does not include these five tables.
 

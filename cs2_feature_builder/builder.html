@@ -47,6 +47,17 @@
     <div class="row progressLine"><span id="parseStage" role="status"></span><span id="parseDetails" class="push muted"></span></div>
   </section>
   <div id="eventEditor" hidden></div>
+  <details id="fieldGuide">
+    <summary><strong data-t="guide"></strong><span class="muted" data-t="scope"></span></summary>
+    <div class="steps">
+      <div><h2 data-t="guideNames"></h2><p data-t="nameRule"></p>
+        <p data-t="tryField"></p><code id="guideSnapshot"></code><button id="tryAdd"></button>
+        <p data-t="gearNote"></p></div>
+      <div><h2 data-t="guideType"></h2><p data-t="snapRule"></p><p data-t="calcRule"></p>
+        <p data-t="tryExpr"></p><code id="guideFormula"></code><p data-t="tradeRule"></p></div>
+      <div><h2 data-t="guideRead"></h2><p data-t="guideRun"></p><p data-t="readRule"></p><p data-t="eventRule"></p></div>
+    </div>
+  </details>
   <div class="workspace" id="roundEditor">
     <section class="panel fields">
       <div class="row heading"><h2 data-t="fields"></h2><span id="count"></span><button id="add" class="push" data-t="add"></button></div>
@@ -61,7 +72,7 @@
       </div>
       <div class="controls">
         <div class="grid">
-          <label class="wide"><span data-t="name"></span><input id="name" maxlength="40" spellcheck="false"></label>
+          <label class="wide"><span data-t="name"></span><input id="name" maxlength="40" spellcheck="false" aria-describedby="ruleWarning"></label>
           <label class="wide"><span data-t="type"></span><select id="kind"></select></label>
         </div>
         <div id="snapshot">
@@ -94,6 +105,8 @@
           <label><span data-t="window"></span><input id="window" type="number" min="0.1" max="60" step="any"></label>
           <p data-t="tradeHelp"></p>
         </div>
+        <div class="rule"><b data-t="ruleSummary"></b><span id="ruleSummary"></span></div>
+        <div id="ruleWarning" role="status"></div>
       </div>
     </section>
     <section class="panel plot">

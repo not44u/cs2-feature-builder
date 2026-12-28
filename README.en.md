@@ -1,6 +1,6 @@
 # CS2 Feature Builder · Command reference
 
-[English guide](README.md) · [简体中文](README.zh-CN.md) · [Nuke template](examples/nuke.json)
+[English guide](README.md) · [简体中文](README.zh-CN.md) · [Nuke template](examples/nuke.json) · [Inferno template](examples/inferno.json) · [General template](examples/general.json)
 
 Run these commands from the project root. The portable build accepts the same arguments after `CS2-Feature-Builder.exe`. With no arguments, it opens the local editor. Press Ctrl+C to stop the server.
 
@@ -17,7 +17,13 @@ Run these commands from the project root. The portable build accepts the same ar
 
 Replace `<sha256>.cs2cache.gz` with the actual path of a trusted cache. The default Nuke example uses snapshots at freeze end and 20 seconds later, plus opening-kill trades. If a time or event is missing, supply the original demo. Event datasets use `--dataset grenades`, `kills` or `damage`. Filter using `--map`, `--side`, `--player-id`, `--weapon`, `--place`, `--from-s` and `--to-s`. Use `--columns` to pick a comma-separated list. Each round-mode run writes the four [round tables](README.md#rules-and-timing) and replaces matching filenames.
 
-## Local preview commands
+## Local preview 5 commands
+
+The web builder reads the map from the demo header. The CLI uses the Nuke example by default. Pass `--map de_inferno` for the Inferno preset or `--map "*"` for general fields. An explicit `--template` always supplies the columns, even with a map override.
+
+```sh
+python -m cs2_feature_builder features --example --map de_inferno --out inferno
+```
 
 All detail tables support `--round` with a positive round number. Use the following commands with `--example` or replace that switch with a demo path. The [preview guide](PREVIEW.md) explains observation limits.
 
@@ -45,4 +51,4 @@ py -3.10 -m venv .venv
 .\.venv\Scripts\python tools/build_windows.py
 ```
 
-The script rebuilds `dist/v1.2-preview.4/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview.4/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` and `python -m tests.browser_progress` from the repository root.
+The script rebuilds `dist/v1.2-preview.5/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview.5/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` and `python -m tests.browser_progress` from the repository root.

@@ -10,8 +10,28 @@ TABLES = ("features", "later", "timing", "outcomes")
 EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "nuke.json"
 
 
-def example_template():
-    return json.loads(EXAMPLE.read_text(encoding="utf-8"))
+def example_template(map_name="de_nuke"):
+    name = {"de_nuke": "nuke.json", "de_inferno": "inferno.json"}.get(
+        map_name, "general.json"
+    )
+    doc = json.loads(EXAMPLE.with_name(name).read_text(encoding="utf-8"))
+    doc["map"] = map_name
+    return doc
+
+
+def sample_place(map_name, tag):
+    """Assign invented labels only in the built-in fixtures."""
+    if map_name == "de_nuke":
+        return tag
+    if map_name == "de_inferno":
+        return {
+            "Ramp": "Banana",
+            "Outside": "Middle",
+            "Lobby": "BombsiteB",
+            "Silo": "SecondMid",
+            "Garage": "Apartments",
+        }.get(tag, tag)
+    return None
 
 
 def synthetic(doc):
@@ -25,9 +45,10 @@ def synthetic(doc):
         }
         for i, length in enumerate([56, 39, 14, 49, 78, 61], 1)
     ]
+    map_name = doc.get("map", "de_nuke")
     data = {
         "demo": "sample",
-        "map": "de_nuke",
+        "map": "sample" if map_name == "*" else map_name,
         "frames": {},
         "rounds": rounds,
         "deaths": [],
@@ -60,11 +81,14 @@ def synthetic(doc):
                     "Outside": (860, -1800),
                     "Lobby": (-380, -800),
                 }[place]
+                label = sample_place(map_name, place)
+                if map_name == "de_inferno" and i == 9:
+                    label = "Apartments"
                 rows.append(
                     {
                         "team_num": 3 if i <= 5 else 2,
                         "is_alive": alive,
-                        "last_place_name": place,
+                        "last_place_name": label,
                         "X": x + i * 52,
                         "Y": y + r["round"] * 35,
                         "Z": -400 if i != 3 else -600,

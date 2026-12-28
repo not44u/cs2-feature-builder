@@ -2,6 +2,7 @@
 
 import errno
 import json
+import keyword
 import tempfile
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,9 +10,9 @@ from pathlib import Path
 
 from . import events, tracking
 from .exports import FORMATS, encode, results, sample, tables, validate
-from .features import EXAMPLE, positions
-from .frames import NeedsDemo, source
-from .recipe import check
+from .features import EXAMPLE, example_template, positions
+from .frames import NeedsDemo, parser_for, source
+from .recipe import RESERVED, check
 
 
 class Request(BaseHTTPRequestHandler):
@@ -48,6 +49,17 @@ class Request(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == "/presets.json":
+            return self.send_body(
+                200,
+                {
+                    "presets": {
+                        name: example_template(name)
+                        for name in ("de_nuke", "de_inferno", "*")
+                    },
+                    "reserved": sorted(RESERVED | set(keyword.kwlist)),
+                },
+            )
         if self.path == "/datasets.json":
             return self.send_body(
                 200,
@@ -66,6 +78,7 @@ class Request(BaseHTTPRequestHandler):
             "/builder.js": ("builder.js", "text/javascript"),
             "/events.js": ("events.js", "text/javascript"),
             "/progress.js": ("progress.js", "text/javascript"),
+            "/rounds.js": ("rounds.js", "text/javascript"),
             "/nuke.json": (EXAMPLE, "application/json"),
             "/strings.js": ("strings.js", "text/javascript"),
         }
@@ -115,7 +128,13 @@ class Request(BaseHTTPRequestHandler):
         return source(doc, digest=key, rosters=self.rosters)
 
     def do_POST(self):
-        if self.path not in ("/preview", "/download", "/validate", "/extract"):
+        if self.path not in (
+            "/preview",
+            "/download",
+            "/validate",
+            "/extract",
+            "/demo-map",
+        ):
             return self.send_body(404, {})
         host = self.headers.get("Host")
         if host not in (
@@ -125,6 +144,22 @@ class Request(BaseHTTPRequestHandler):
             return self.send_body(403, {})
         try:
             size = int(self.headers.get("Content-Length", "0"))
+            if self.path == "/demo-map":
+                check(
+                    self.headers.get_content_type() == "application/octet-stream"
+                    and 16 < size <= 65536,
+                    "Invalid header length / 录像头长度无效",
+                )
+                header = self.rfile.read(size)
+                check(
+                    len(header) == size and header.startswith(b"PBDEMS2\x00"),
+                    "Invalid demo header / 无法识别录像头",
+                )
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "header.dem"
+                    path.write_bytes(header)
+                    name = parser_for(path).parse_header().get("map_name", "").lower()
+                return self.send_body(200, {"map": name})
             if self.path == "/extract":
                 doc, (data, stats) = self.upload(size)
             else:

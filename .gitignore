@@ -17,6 +17,8 @@ __pycache__/
 *.csv
 *.json
 !examples/nuke.json
+!examples/inferno.json
+!examples/general.json
 !examples/fire.json
 !examples/visits.json
 !examples/loadouts.json

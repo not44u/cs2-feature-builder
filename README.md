@@ -8,15 +8,19 @@
 
 Choose one row per round, throw, kill or damage event. Choose a time, filter players by side, life, location or equipment, then build new columns with formulas and opening-kill trades. Preview and export CSV, Parquet or Excel. The interface runs locally in English or Simplified Chinese.
 
-![Synthetic Nuke rounds in the English feature builder](builder.png)
+![Synthetic Inferno rounds in the English feature builder](builder.png)
 
-## Local v1.2 preview
+## Local v1.2 preview 5
+
+Choose a demo and the builder reads its map locally. [Inferno](examples/inferno.json) uses Banana, Middle, Apartments and BombsiteB. [Nuke](examples/nuke.json) keeps Ramp and Outside. Other maps start with whole-map counts and health. Mixed maps use the [general preset](examples/general.json). Each map keeps a separate draft until you reload. **Save** or **Export JSON** to keep it.
+
+Set **Map** to `de_inferno`, open **How to add a field** and choose **Add this snapshot**. Set **Feature cutoff** to 30 seconds and run the preview. The new column counts living Ts at Middle. Keep the cutoff at 20 seconds to see the same observation in **Later**. For one row per throw over a time range, open **Grenades**. Round formulas only use earlier columns within the same round.
 
 This build also includes **Movement**, **Region visits**, **Bomb**, **Loadouts** and **Item records**. Select a round on any detail tab to review a specific play. [Try the walkthrough](PREVIEW.md) with the [Ramp visits](examples/visits.json) and [equipment](examples/loadouts.json) templates. The public v1.1 download above covers rounds, grenades, kills and damage.
 
 ![CT arrivals at Ramp in the first 20 seconds of synthetic rounds](visits.png)
 
-In preview 4, choose a player by in-game name. Set both time limits or use the 0–15, 0–30 or 30–60 second buttons. Times are inclusive, relative to freeze end. New detail tabs display nicknames by default. Switch from name columns to ID columns before sharing anonymous tables. Names are read from the original demo into server memory. The on-disk cache and saved player filters use demo-specific aliases. Existing templates keep their own columns.
+Choose a player by in-game name. Set both time limits or use the 0–15, 0–30 or 30–60 second buttons. Times are inclusive, relative to freeze end. New detail tabs display nicknames by default. Switch from name columns to ID columns before sharing anonymous tables. Names are read from the original demo into server memory. The on-disk cache and saved player filters use demo-specific aliases. Existing templates keep their own columns.
 
 ## Find every fire grenade
 
@@ -41,7 +45,7 @@ Event templates write one table named after the dataset. Select `demo` and `even
 1. Extract the **entire** [Windows ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) and run `CS2-Feature-Builder.exe` or `Start.cmd`. Keep the console open. No Python installation is needed. The portable executable is unsigned. Compare `Get-FileHash .\CS2-Feature-Builder-v1.1-Windows-x64.zip` with [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/SHA256SUMS.txt).
 2. The [builder](http://127.0.0.1:18913/) opens with six **invented** rounds. In round 1, two live CTs have the Ramp label and one has Outside. Select `setup` to see `ct_ramp >= 2 and ct_outside == 1`. Round 2 has zero CTs at Ramp. Round 3 ended before the snapshot, so the counts are blank.
 3. Select `ct_ramp`, choose **Duplicate** and give the copy a new column name. Drag across the position preview, set the Z range, then **Run preview**. Compare the original label with your box. For a formula, add a field, choose **Formula / rule** and click earlier column names.
-4. Choose one or more unpacked `.dem` files. Change **Map** first for another map, or use `*` for all maps. Review the status and any skipped files. Select a table and format, then **Export table**. Preview shows up to 200 rows. Export includes all successful, distinct demos.
+4. Choose one or more unpacked `.dem` files. In stable v1.1, set **Map** before choosing files. Preview 5 detects it from the header. Use `*` for a mixed batch. Review the status and any skipped files. Select a table and format, then **Export table**. Preview shows up to 200 rows. Export includes all successful, distinct demos.
 5. **Save** stores a named template in the browser for this address. **Export JSON** shares only the rules. **Import** validates and loads a template. Run the preview again after editing. Press Ctrl+C in the console to stop.
 
 ## Run from source

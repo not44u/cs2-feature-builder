@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "map": "*",
+  "cutoff": 20,
+  "fields": [
+    {"id": "ct_alive_20s", "kind": "snapshot", "at": 20, "side": "CT"},
+    {"id": "t_alive_20s", "kind": "snapshot", "at": 20, "side": "T"},
+    {"id": "alive_diff_20s", "kind": "formula", "expr": "ct_alive_20s - t_alive_20s"},
+    {"id": "ct_hp_20s", "kind": "snapshot", "at": 20, "side": "CT", "agg": "sum", "metric": "health"},
+    {"id": "t_hp_20s", "kind": "snapshot", "at": 20, "side": "T", "agg": "sum", "metric": "health"},
+    {"id": "trade_5s", "kind": "trade", "window": 5}
+  ]
+}

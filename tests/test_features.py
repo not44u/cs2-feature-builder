@@ -21,6 +21,47 @@ class FeatureTests(unittest.TestCase):
     def row(self, index=0):
         return compute(self.doc, self.data)["features"][index]
 
+    def test_inferno_setup_and_later_snapshot(self):
+        doc = example_template("de_inferno")
+        doc["fields"].append(
+            {
+                "kind": "snapshot",
+                "at": 30,
+                "id": "t_mid_30s",
+                "side": "T",
+                "place": "Middle",
+            }
+        )
+        data = synthetic(doc)
+        result = compute(doc, data)
+        first = result["features"][0]
+        self.assertEqual(first["map"], "de_inferno")
+        self.assertEqual(first["ct_banana_20s"], 2)
+        self.assertEqual(first["banana_diff_20s"], 2)
+        self.assertEqual(first["b_setup_20s"], 1)
+        self.assertEqual(result["features"][1]["ct_banana_20s"], 0)
+        self.assertIsNone(result["features"][2]["ct_banana_20s"])
+        self.assertIsNone(first["t_mid_30s"])
+        self.assertEqual(result["later"][0]["t_mid_30s"], 2)
+        doc["cutoff"] = 30
+        self.assertEqual(compute(doc, data)["features"][0]["t_mid_30s"], 2)
+        self.assertFalse(any("ramp" in k or "gear" in k for k in first))
+        with self.assertRaisesRegex(ValueError, "Map mismatch"):
+            compute(self.doc, data)
+
+    def test_general_preset_has_no_map_specific_filters(self):
+        for name in ["de_mirage", "de_dust2", "*", "custom_map"]:
+            doc = example_template(name)
+            self.assertEqual(doc["map"], name)
+            self.assertTrue(
+                all("place" not in f and "box" not in f for f in doc["fields"])
+            )
+            result = compute(doc, synthetic(doc))["features"]
+            self.assertEqual(result[0]["ct_alive_20s"], 4)
+            self.assertEqual(result[0]["t_hp_20s"], 400)
+            self.assertIsNone(result[2]["alive_diff_20s"])
+        self.assertEqual(example_template()["fields"][0]["id"], "ct_ramp")
+
     def test_setup_zero_ended_and_gear(self):
         self.assertEqual(self.row()["setup"], 1)
         self.assertEqual(self.row()["gear_diff"], -1600)

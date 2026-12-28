@@ -3,10 +3,12 @@
 import csv
 import io
 import json
+import tempfile
 import threading
 import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 
 from cs2_feature_builder.__main__ import main
@@ -61,10 +63,73 @@ class BuilderTests(unittest.TestCase):
             "/strings.js",
             "/nuke.json",
             "/progress.js",
+            "/rounds.js",
         ):
             self.assertEqual(self.request(url)[0], 200)
         self.assertEqual(self.request("/ui.js")[0], 404)
         self.assertEqual(self.request("/calculate", {})[0], 404)
+
+    def test_map_presets_and_reserved_names(self):
+        status, raw = self.request("/presets.json")
+        self.assertEqual(status, 200)
+        docs = json.loads(raw)
+        self.assertEqual(set(docs["presets"]), {"de_nuke", "de_inferno", "*"})
+        for name, doc in docs["presets"].items():
+            self.assertEqual(doc, example_template(name))
+            self.assertEqual(self.request("/validate", {"template": doc})[0], 200)
+        for name in ("map", "winner", "class", "and"):
+            self.assertIn(name, docs["reserved"])
+            doc = example_template("de_inferno")
+            doc["fields"][-1]["id"] = name
+            self.assertEqual(self.request("/validate", {"template": doc})[0], 400)
+
+    @patch("cs2_feature_builder.web.parser_for")
+    def test_demo_map_probe(self, parser):
+        def probe(data=b"", origin=None, length=None):
+            headers = {"Content-Type": "application/octet-stream"}
+            # For requests rejected on headers alone, avoid a Windows socket
+            # reset caused by closing a connection with an unread body.
+            if length is not None:
+                headers["Content-Length"] = str(length)
+            if origin:
+                headers["Origin"] = origin
+            conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+            try:
+                conn.request("POST", "/demo-map", data, headers)
+                response = conn.getresponse()
+                return response.status, json.loads(response.read())
+            finally:
+                conn.close()
+
+        header = b"PBDEMS2\x00" + bytes(65528)
+        for length in (16, 65537):
+            self.assertEqual(probe(length=length)[0], 400)
+        self.assertEqual(probe(bytes(100))[0], 400)
+        self.assertEqual(
+            probe(origin="https://example.org", length=len(header))[0], 403
+        )
+        parser.assert_not_called()
+        parser.return_value.parse_header.return_value = {"map_name": "DE_INFERNO"}
+        self.assertEqual(probe(header), (200, {"map": "de_inferno"}))
+        self.assertFalse(parser.call_args.args[0].exists())
+
+    def test_cli_map_selects_preset_unless_given_a_template(self):
+        with tempfile.TemporaryDirectory() as d:
+            args = ["features", "--example", "--map", "de_inferno", "--out", d]
+            self.assertEqual(main(args), 0)
+
+            def columns():
+                return (
+                    (Path(d) / "features.csv")
+                    .read_text(encoding="utf-8-sig")
+                    .splitlines()[0]
+                )
+
+            self.assertIn("ct_banana_20s", columns())
+            self.assertNotIn("ct_ramp", columns())
+            self.assertEqual(main([*args, "--template", "examples/general.json"]), 0)
+            self.assertIn("ct_alive_20s", columns())
+            self.assertNotIn("ct_banana_20s", columns())
 
     def upload(self, parse, stream=True):
         doc = json.dumps(example_template()).encode()

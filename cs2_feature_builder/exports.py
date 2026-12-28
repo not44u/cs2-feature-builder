@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from . import events, tracking
-from .features import TABLES, compute, example_template, synthetic
+from .features import TABLES, compute, example_template, sample_place, synthetic
 from .frames import CACHE, SUFFIX, source
 from .recipe import check
 from .recipe import validate as validate_rounds
@@ -40,6 +40,12 @@ def sample(doc):
         if kind in tracking.FIELDS
         else events.synthetic(data, kind)
     }
+    if doc["map"] not in ("*", "de_nuke"):
+        data["map"] = doc["map"]
+        for row in data["datasets"][tracking.key(doc)]:
+            for key in ("place", "victim_place"):
+                if key in row:
+                    row[key] = sample_place(doc["map"], row[key])
     return data
 
 
@@ -155,9 +161,12 @@ def run(args):
         not (args.template and args.dataset),
         "Choose --template or --dataset / 模板和数据集二选一",
     )
-    doc = (
-        events.template(args.dataset) if args.dataset else load_template(args.template)
-    )
+    if args.dataset:
+        doc = events.template(args.dataset)
+    elif args.template:
+        doc = load_template(args.template)
+    else:
+        doc = example_template(args.map or "de_nuke")
     if args.map:
         doc["map"] = args.map
     filters = {

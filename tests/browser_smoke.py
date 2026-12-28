@@ -5,9 +5,11 @@ import tempfile
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
 from playwright.sync_api import expect, sync_playwright
 
+from cs2_feature_builder.exports import sample
 from cs2_feature_builder.web import Request
 
 
@@ -166,6 +168,116 @@ def tracking_checks(page, directory):
     expect(page.locator("#errors")).to_be_empty()
 
 
+def map_checks(page):
+    page.reload()
+    page.wait_for_selector("tbody tr")
+    page.click("#zh")
+    page.fill("#map", "de_inferno")
+    expect(page.locator("#list button")).to_have_count(8)
+    expect(page.locator("#list")).not_to_contain_text("gear")
+    expect(page.locator("#list")).not_to_contain_text("ramp")
+    expect(page.locator("#places option[value=Ramp]")).to_have_count(0)
+    expect(page.locator("#place")).to_have_value("Banana")
+    expect(page.locator("#ruleSummary")).to_contain_text("香蕉道")
+    expect(page.locator("thead")).to_contain_text("t_apts_20s")
+    page.click("#fieldGuide summary")
+    expect(page.locator("#guideFormula")).to_contain_text("ct_banana_20s >= 2")
+    page.click("#tryAdd")
+    expect(page.locator("#tryAdd")).to_be_disabled()
+    expect(page.locator("#name")).to_have_value("t_mid_30s")
+    expect(page.locator("#ruleWarning")).to_contain_text("截止后")
+    expect(page.locator("#ruleSummary")).to_contain_text("中路")
+    page.click("#run")
+    last = page.locator("tbody tr:first-child td:last-child")
+    expect(last).to_have_text("—")
+    page.locator("#tabs button").nth(1).click()
+    expect(last).to_have_text("2")
+    page.fill("#cutoff", "30")
+    page.locator("#tabs button").first.click()
+    expect(page.locator("#ruleWarning")).to_be_empty()
+    page.click("#run")
+    expect(last).to_have_text("2")
+    page.click("#add")
+    page.fill("#name", "ct_banana_20s")
+    expect(page.locator("#ruleWarning")).to_contain_text("同名")
+    page.fill("#name", "winner")
+    expect(page.locator("#name")).to_have_attribute("aria-invalid", "true")
+    page.fill("#name", "ct_zone")
+    page.select_option("#area", "tag")
+    expect(page.locator("#place")).to_have_value("Banana")
+    page.click("#remove")
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
+    page.set_viewport_size({"width": 1380, "height": 1000})
+    page.fill("#map", "de_mirage")
+    expect(page.locator("#list button")).to_have_count(6)
+    expect(page.locator("thead")).to_contain_text("ct_hp_20s")
+    expect(page.locator("#places option")).to_have_count(0)
+    page.fill("#map", "Inferno")
+    page.press("#map", "Enter")
+    expect(page.locator("#map")).to_have_value("de_inferno")
+    expect(page.locator("#cutoff")).to_have_value("30")
+    expect(page.locator("thead")).to_contain_text("t_mid_30s")
+    page.click("#dataset-grenades")
+    expect(page.locator("#fieldGuide")).to_be_hidden()
+    expect(page.locator("#options-place option[value=Banana]")).to_have_count(1)
+    page.click("#dataset-rounds")
+    expect(page.locator("#list button")).to_have_count(9)
+    page.fill("#map", "de_nuke")
+    expect(page.locator("#list button")).to_have_count(8)
+    expect(page.locator("#place")).to_have_value("Ramp")
+    page.click("#en")
+    expect(page.locator("#guideSnapshot")).to_contain_text("Outside")
+
+
+def probe_checks(page):
+    def fake_file(name, marker):
+        return {
+            "name": name + ".dem",
+            "mimeType": "application/octet-stream",
+            "buffer": b"PBDEMS2\x00" + marker + bytes(70000),
+        }
+
+    def fake_source(doc, path=None, **kwargs):
+        data = sample(doc)
+        data["demo"] = kwargs.get("digest") or path.read_bytes()[8:9].decode() * 64
+        return data, {"ticks": 1, "fresh": True}
+
+    def fake_header(path):
+        assert path.stat().st_size == 65536
+        return {
+            "map_name": "de_inferno" if path.read_bytes()[8:9] == b"a" else "de_nuke"
+        }
+
+    with (
+        patch("cs2_feature_builder.web.parser_for") as parser,
+        patch("cs2_feature_builder.web.source", fake_source),
+    ):
+        from unittest.mock import Mock
+
+        parser.side_effect = lambda path: Mock(parse_header=lambda: fake_header(path))
+        sample_a, sample_b = fake_file("sample1", b"a"), fake_file("sample2", b"b")
+        page.reload()
+        page.wait_for_selector("tbody tr")
+        page.click("#dataset-grenades")
+        page.select_option("#filter-weapon", "fire")
+        page.set_input_files("#files", sample_a)
+        expect(page.locator("#map")).to_have_value("de_inferno")
+        expect(page.locator("#filter-weapon")).to_have_value("fire")
+        expect(page.locator("tbody tr")).to_have_count(12)
+        page.click("#dataset-rounds")
+        expect(page.locator("thead")).to_contain_text("ct_banana_20s")
+        page.set_input_files("#files", [sample_a, sample_b])
+        expect(page.locator("#map")).to_have_value("*")
+        expect(page.locator("#list button")).to_have_count(6)
+        expect(page.locator("tbody tr")).to_have_count(12)
+        page.set_input_files("#files", sample_b)
+        expect(page.locator("thead")).to_contain_text("ct_ramp")
+        page.set_input_files("#files", sample_a)
+        expect(page.locator("thead")).to_contain_text("ct_banana_20s")
+        expect(page.locator("#errors")).to_be_empty()
+
+
 if __name__ == "__main__":
     with (
         ThreadingHTTPServer(("127.0.0.1", 0), Request) as server,
@@ -184,6 +296,8 @@ if __name__ == "__main__":
                 exercise(page, Path(tmp))
                 event_checks(page, Path(tmp))
                 tracking_checks(page, Path(tmp))
+                map_checks(page)
+                probe_checks(page)
             assert not errors, errors
         finally:
             browser.close()

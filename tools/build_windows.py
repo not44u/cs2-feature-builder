@@ -10,8 +10,8 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist" / "v1.2-preview.4"
-NAME = "CS2-Feature-Builder-v1.2-preview.4-Windows-x64"
+DIST = ROOT / "dist" / "v1.2-preview.5"
+NAME = "CS2-Feature-Builder-v1.2-preview.5-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 
@@ -37,6 +37,8 @@ def freeze():
             "--add-data=cs2_feature_builder/*.css:cs2_feature_builder",
             "--add-data=cs2_feature_builder/*.js:cs2_feature_builder",
             "--add-data=examples/nuke.json:examples",
+            "--add-data=examples/inferno.json:examples",
+            "--add-data=examples/general.json:examples",
             "tools/portable.py",
         ],
         cwd=ROOT,
@@ -94,6 +96,9 @@ def package():
         "licenses/demoparser2.txt",
         "licenses/demoparser2-components.txt",
         "examples/nuke.json",
+        "examples/inferno.json",
+        "examples/general.json",
+        "FIELDS.zh-CN.md",
         "examples/fire.json",
         "examples/loadouts.json",
         "examples/visits.json",
