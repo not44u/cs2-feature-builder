@@ -532,6 +532,7 @@ def extract(parser, data, doc, progress=silent):
 
 def synthetic(data, doc):
     from .events import base
+    from .features import sample_position
     from .features import synthetic as round_example
 
     kind = doc["dataset"]
@@ -598,18 +599,7 @@ def synthetic(data, doc):
                 alive = tick < deaths.get((n, i), r["end"])
                 if not alive and kind != "loadouts":
                     continue
-                progress = min(1, s / (7 + i * 0.5))
-                if s >= 30:
-                    progress = max(0, 1 - (s - 30) / 10)
-                x = 100 + i * 25
-                y = -700 + i * 15
-                place = (
-                    target["last_place_name"]
-                    if progress == 1
-                    else side + "Spawn"
-                    if progress == 0
-                    else "Lobby"
-                )
+                place, x, y, z = sample_position(n, i, s)
                 pid = f"P{i:02}"
                 row = base(
                     r,
@@ -620,9 +610,9 @@ def synthetic(data, doc):
                     player_id=pid,
                     side=side,
                     origin=origin,
-                    x=x + progress * (target["X"] - x),
-                    y=y + progress * (target["Y"] - y),
-                    z=target["Z"],
+                    x=x,
+                    y=y,
+                    z=z,
                     place=place,
                     weapon=target["inventory"][0] if alive else None,
                     health=100 if alive else 0,

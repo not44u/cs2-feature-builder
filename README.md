@@ -10,7 +10,13 @@ Choose one row per round, throw, kill or damage event. Choose a time, filter pla
 
 ![Synthetic Inferno rounds in the English feature builder](builder.png)
 
-## Local v1.2 preview 7
+## Local v1.2 preview 8
+
+Open **Round features → How to add a field · Coach examples**. Select Inferno and add five examples, or import [the ten-column coach template](examples/coach.json). Run the preview. Click a new column to see its value, availability and missing reasons for each round of the first successful demo. The five-example button appends columns and raises the cutoff to at least 30 seconds. Save your draft before importing a replacement.
+
+![Fire grenades released from Banana by 30 seconds in synthetic rounds](coach.png)
+
+The seven field types cover snapshots, time ranges, triggered snapshots, event sequences, spatial relationships, region behavior and formulas. Opening trade remains a shortcut for an event sequence. Use the [local walkthrough](PREVIEW.md) for step-by-step examples. The public v1.1 download does not include the new rules.
 
 **Exact place label** offers a native dropdown and an expandable list. The round builder collects distinct labels across every tick of each selected demo on first use, then caches the names. The first read can take longer. The list includes warmup locations, while counts use live rounds at the chosen time. The Nuke example also explains the signed equipment difference using a preview row.
 
@@ -69,14 +75,21 @@ The portable executable also accepts the same subcommands in place of `python -m
 
 ## Rules and timing
 
-The [v1 JSON template](examples/nuke.json) targets 64-tick competitive 5v5 CS2 demos. Use 1–64 unique column names starting with an ASCII letter followed by letters, digits or underscores, up to 40 characters. Templates are limited to 32 KiB. Use the same game version and coordinate system when comparing maps.
+The [v1 JSON template](examples/nuke.json) targets 64-tick competitive 5v5 CS2 demos. Use 1–64 unique column names starting with an ASCII letter followed by letters, digits or underscores, up to 40 characters. Preview 8 accepts templates up to 128 KiB. Use the same game version and coordinate system when comparing maps.
 
 | Field kind | Definition |
 | --- | --- |
 | `snapshot` | `at` is 0–300 seconds after `round_freeze_end`, rounded to the nearest tick. CT and T use the current side at that tick, including after swaps. Filter by alive (default), dead or either, exact inventory name, armor, helmet, kit or minimum equipment value. Count, sum, mean, min or max across matching players. |
 | `place` or `box` on a snapshot | `place: "Ramp"` matches the exact, possibly lingering `last_place_name`. A box uses inclusive world-coordinate limits `[xmin,xmax,ymin,ymax,zmin,zmax]`. The plot shows live positions across rounds from the first successful demo at the selected time. Dragging sets XY. Check Z to separate floors. Omitting both filters covers the map. |
+| `interval` | Set `from_s` and `to_s` in 0–300 s. Count events or distinct actors, find the first time or sum raw HP damage. Counts and sums require the entire interval. |
+| `trigger` | Select the first matching `on` event and a signed `offset` (−300 to 300 s). Apply snapshot filters independently. Availability is the later of the trigger and observation. |
+| `link` | Match `then` after the first `on`, starting at the next tick and ending at the inclusive window limit or round end. Report occurrence or delay. Match actors, sides, victims or pairs. |
+| `distance` | At the first matching enemy hit or kill, measure XYZ distance from attacker to victim or victim to nearest living teammate. Distance cannot establish visibility or a possible trade. |
+| `region` | Within a selected range, sample living players every 0.25 s. Track first presence, observed entry or exit, returns, distinct players and total player-seconds. A death never counts as an exit. |
 | `formula` | Use earlier columns, numbers, parentheses, `+ - * /`, `== != < <= > >=`, `and or not`. Comparisons produce 1 or 0. `gear_diff` subtracts T equipment from CT equipment at freeze end. Missing inputs and division by zero stay blank. No function calls, attribute access or arbitrary code. |
 | `trade` | After the first opposing-player kill, did a teammate of the victim kill the opener within `window` seconds (0.1–60) in that round? A hit is known at the trade tick. A miss is known when the window or round ends. No opening kill means missing. |
+
+Event selectors support `grenades`, `damage`, `kills`, `plant` and `defuse`. Filter by the acting side. Combat events require enemies. Choose attacker or victim location. Throws use release positions. The same exact-label or inclusive XYZ filters apply. First-occurrence values are available when observed, even if the round ends before the requested window closes. Missing triggers, follow-ups, allies and pre-freeze attempts are recorded as `no_event`, `no_followup`, `no_ally` and `before_freeze`. A missed binary sequence returns 0 only after a trigger.
 
 The four tables share `demo` (content SHA-256), `map` and `round`. Keep identifiers out of training inputs. Group train/test splits by demo.
 

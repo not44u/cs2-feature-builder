@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from . import coach, events, tracking
 from .frames import RATE, needed, target
 from .recipe import check, evaluate, validate
 
@@ -34,6 +35,27 @@ def sample_place(map_name, tag):
     return None
 
 
+def sample_position(n, i, s):
+    """Shared synthetic positions for both point-in-time fields and sampled visits."""
+    ramp = i <= (2, 0, 1, 1, 3, 2)[n - 1] or (i == 6 and n == 4)
+    target = "Ramp" if ramp else "Outside" if i in (4, 7, 8) else "Lobby"
+    x, y = {"Ramp": (500, -550), "Outside": (860, -1800), "Lobby": (-380, -800)}[target]
+    progress = min(1, s / (7 + i * 0.5)) if s < 30 else max(0, 1 - (s - 30) / 10)
+    place = (
+        target
+        if progress == 1
+        else ("CTSpawn" if i <= 5 else "TSpawn")
+        if not progress
+        else "Lobby"
+    )
+    return (
+        place,
+        (100 + i * 25) * (1 - progress) + (x + i * 52) * progress,
+        (-700 + i * 15) * (1 - progress) + (y + n * 35) * progress,
+        -400 if i != 3 else -600,
+    )
+
+
 def synthetic(doc):
     """Invented positions and events for trying the editor without game files."""
     rounds = [
@@ -53,9 +75,8 @@ def synthetic(doc):
         "rounds": rounds,
         "deaths": [],
     }
-    for r, count, opening, delay in zip(
-        rounds, [2, 0, 1, 1, 3, 2], [9, 18, 6, 27, 12, None], [2, 7, 4, 3, 9, None]
-    ):
+    plan = list(zip(rounds, [9, 18, 6, 27, 12, None], [2, 7, 4, 3, 9, None]))
+    for r, opening, delay in plan:
         start = r["start"]
         if opening:
             data["deaths"].extend(
@@ -64,7 +85,14 @@ def synthetic(doc):
                     [start + (opening + delay) * RATE, 4, 10, 3],
                 ]
             )
-        for tick in needed(data, doc)[0]:
+    for kind in coach.dependencies(doc):
+        data.setdefault("datasets", {})[tracking.key({"dataset": kind})] = sample_rows(
+            data, {"dataset": kind, "filters": {}}, map_name
+        )
+    ticks = needed(data, doc)[0]
+    for r, opening, delay in plan:
+        start = r["start"]
+        for tick in ticks:
             if not start <= tick < r["end"]:
                 continue
             rows = data["frames"][str(tick)] = []
@@ -74,24 +102,19 @@ def synthetic(doc):
                     or i not in (5, 10)
                     or tick < start + (opening + (delay if i == 10 else 0)) * RATE
                 )
-                ramp = i <= count or (i == 6 and r["round"] == 4)
-                place = "Ramp" if ramp else "Outside" if i in (4, 7, 8) else "Lobby"
-                x, y = {
-                    "Ramp": (500, -550),
-                    "Outside": (860, -1800),
-                    "Lobby": (-380, -800),
-                }[place]
+                place, x, y, z = sample_position(r["round"], i, (tick - start) / RATE)
                 label = sample_place(map_name, place)
                 if map_name == "de_inferno" and i == 9:
                     label = "Apartments"
                 rows.append(
                     {
+                        "player_id": f"P{i:02}",
                         "team_num": 3 if i <= 5 else 2,
                         "is_alive": alive,
                         "last_place_name": label,
-                        "X": x + i * 52,
-                        "Y": y + r["round"] * 35,
-                        "Z": -400 if i != 3 else -600,
+                        "X": x,
+                        "Y": y,
+                        "Z": z,
                         "current_equip_value": (
                             3000 + i * 100 + (r["round"] * 180 if i <= 5 else 0)
                         )
@@ -111,6 +134,20 @@ def synthetic(doc):
                     }
                 )
     return data
+
+
+def sample_rows(data, doc, map_name):
+    kind = doc["dataset"]
+    rows = (
+        tracking.synthetic(data, doc)
+        if kind in tracking.FIELDS
+        else events.synthetic(data, kind)
+    )
+    for row in rows:
+        for key in ("place", "victim_place"):
+            if key in row:
+                row[key] = sample_place(map_name, row[key])
+    return rows
 
 
 def matches(p, f):
@@ -216,6 +253,7 @@ def compute(doc, data):
     formulas = validate(doc)
     check(doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"])
     result = {k: [] for k in TABLES}
+    grouped = coach.by_round(data, doc)
     for r in data["rounds"]:
         key = {"demo": data["demo"], "map": data["map"], "round": r["round"]}
         end = (r["end"] - r["start"]) / RATE if r["end"] else None
@@ -228,6 +266,8 @@ def compute(doc, data):
                 cell = derive(formulas[name], cells)
             elif f["kind"] == "trade":
                 cell = trade(data, r, f)
+            elif f["kind"] in coach.KINDS:
+                cell = coach.compute(data, grouped[r["round"]], r, f)
             else:
                 cell = snapshot(data, r, f)
             cells[name] = cell

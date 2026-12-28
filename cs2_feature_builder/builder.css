@@ -125,3 +125,17 @@ tr:hover{background:#202d39}.active{color:var(--mint);background:#1b302f}.null{c
 .timeRange button{font:12px "Segoe UI","Microsoft YaHei",sans-serif;padding:5px 7px}
 .eventInputs label{min-width:0}
 #filter-player_id{text-overflow:ellipsis}
+.coachHeading{padding-top:14px;border-top:1px solid var(--border)}
+#coachAdd,#reviewTitle,#coachSettings h3,#reviewGrid .known{color:var(--mint)}
+#coachGuide{grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr))}
+#coachSettings h3{font-size:13px;margin:6px 0 10px}
+#coachSettings .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+#coachSettings .grid select,#snapshot select{min-width:0}
+#reviewRun{color:var(--mint);font-size:13px}
+#review .reviewBody{padding:16px;overflow-wrap:anywhere}
+#review p{line-height:1.65;margin-top:10px}
+#reviewGrid{display:grid;grid-template-columns:auto 1fr 1fr auto;max-height:355px;overflow:auto;margin-top:12px;font-size:13px;font-variant-numeric:tabular-nums}
+#reviewGrid>*{padding:8px 4px;border-bottom:1px solid var(--border)}
+#reviewGrid b{position:sticky;top:0;color:var(--muted);background:var(--card)}
+#reviewGrid .future{color:var(--orange)}
+@media(max-width:1050px){#review{grid-column:1/-1}}

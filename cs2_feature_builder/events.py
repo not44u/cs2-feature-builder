@@ -538,9 +538,22 @@ def synthetic(data, kind):
                 ("hegrenade", "CT", "Garage", 16),
             ]
         else:
-            items = [("ak47", "T", "Lobby", 9), ("m4a1", "CT", "Ramp", 11)]
+            kills = [e for e in data["deaths"] if r["start"] <= e[0] < r["end"]]
+            items = [
+                (
+                    "ak47" if team == 2 else "m4a1",
+                    "T" if team == 2 else "CT",
+                    "Lobby" if team == 2 else "Ramp",
+                    (tick - r["start"]) / RATE,
+                )
+                for tick, _, _, team in kills
+            ]
         for i, (weapon, side, place, at) in enumerate(items):
-            tick = r["start"] + at * RATE + n * 4
+            tick = (
+                r["start"]
+                + int(at * RATE)
+                + (n * 4 if kind == "grenades" else -RATE if kind == "damage" else 0)
+            )
             if tick >= r["end"]:
                 continue
             row = base(r, tick, f"{kind[0].upper()}{len(rows) + 1:05}")
@@ -577,7 +590,8 @@ def synthetic(data, kind):
                         row.update(end_s=s + duration, duration_s=duration)
             else:
                 row.update(
-                    victim_id="P05" if side == "T" else "P06",
+                    player_id=f"P{kills[i][1]:02}",
+                    victim_id=f"P{kills[i][2]:02}",
                     victim_side="CT" if side == "T" else "T",
                     victim_place="Ramp" if side == "T" else "Lobby",
                     victim_x=650,
@@ -596,9 +610,9 @@ def synthetic(data, kind):
                     )
                 else:
                     row.update(
-                        dmg_health=100 if i == 0 else 32,
+                        dmg_health=68 if i == 0 else 32,
                         dmg_armor=5,
-                        hp_after=0,
+                        hp_after=32 if i == 0 else 68,
                         armor_after=80,
                     )
             rows.append(row)

@@ -1,6 +1,7 @@
+import {coachSummary,coachKinds} from './coach.js';
 // Round drafts are scoped to a map. Built-in presets are never edited in place.
 export const roundLabels={
-  guide:['How to add a field','新增字段指南'],
+  guide:['How to add a field · Coach examples','新增字段指南 · 教练示例'],
   scope:['Separate drafts per map · Save to keep them after closing','各地图分别保留草稿，关闭前请保存'],
   general:['General','通用'], detecting:['Identifying demo map…','正在识别录像地图…'],
   customMap:['Other map…','其他地图…'], customTag:['Other label…','其他标签…'],
@@ -142,16 +143,19 @@ export function explain(doc,idx,t,reserved) {
   const duplicate=doc.fields.some((col,i)=>i!==idx && col.id===f.id);
   const issue=bad?t('nameError'):duplicate?t('duplicate'):'';
   $('name').setAttribute('aria-invalid',String(Boolean(issue)));
-  $('ruleWarning').textContent=issue || (f.kind==='snapshot' && f.at>doc.cutoff?t('afterCutoff'):
-    f.kind==='snapshot' && 'place' in f && !f.place?t('labelsMissing'):
+  const timed=['interval','region'].includes(f.kind);
+  $('ruleWarning').textContent=issue || (f.kind==='region' && !f.place && !f.box?t('chooseRegion'):
+    (f.kind==='snapshot' && f.at>doc.cutoff)||(timed && f.to_s>doc.cutoff)?t('afterCutoff'):
+    ['trigger','snapshot'].includes(f.kind) && 'place' in f && !f.place?t('labelsMissing'):
     f.kind==='formula' && !idx?t('firstRef'):'');
   let summary;
-  if(f.kind==='snapshot') {
+  if(['snapshot','trigger'].includes(f.kind)) {
     const measure=(f.agg||'count')==='count'?t('count'):t(f.agg)+' ('+t(f.metric||'current_equip_value')+')';
-    summary=['+'+(f.at??'?')+' s',f.side==='any'||!f.side?'CT + T':f.side,t(f.life||'alive'),
+    summary=[f.kind==='trigger'?coachSummary(f,t):'+'+(f.at??'?')+' s',f.side==='any'||!f.side?'CT + T':f.side,t(f.life||'alive'),
       f.box?f.box_name||t('box'):'place' in f?placeName(f.place)||t('noTag'):t('all'),f.weapon,f.gear && f.gear!=='any'?t(f.gear):'',
       f.min_value?t('value')+' '+f.min_value:'',measure].filter(Boolean).join(' · ');
   } else if(f.kind==='trade')summary=t('trade')+' · '+(f.window??'?')+' s';
+  else if(coachKinds.includes(f.kind))summary=coachSummary(f,t);
   else summary=openingGear(doc,idx)?t('gearDifference'):f.expr||t('calcRule');
   $('ruleSummary').textContent=summary;
   const sample=trySnapshot(doc.map);

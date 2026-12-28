@@ -69,6 +69,9 @@
         <p data-t="tradeResult"></p><button id="tryTrade"></button>
       </section>
     </div>
+    <div class="row coachHeading"><h2 data-t="coachTitle"></h2><button id="coachAdd" class="push" data-t="coachAdd"></button></div>
+    <p class="guideIntro" data-t="coachIntro"></p>
+    <div class="steps" id="coachGuide"></div>
     <p class="guideFooter" data-t="readRule"></p>
   </details>
   <div class="workspace" id="roundEditor">
@@ -88,6 +91,7 @@
           <label class="wide"><span data-t="name"></span><input id="name" maxlength="40" spellcheck="false" aria-describedby="ruleWarning"></label>
           <label class="wide"><span data-t="type"></span><select id="kind"></select></label>
         </div>
+        <div id="coachSettings" hidden></div>
         <div id="snapshot">
           <div class="grid">
             <label><span data-t="at"></span><input id="at" type="number" min="0" max="300" step="any"></label>
@@ -127,11 +131,19 @@
         <div id="ruleWarning" role="status"></div>
       </div>
     </section>
-    <section class="panel plot">
+    <section class="panel plot" id="plot">
       <div class="row heading"><h2 data-t="positions"></h2><span id="seconds"></span><button class="push" id="focusZone" hidden></button></div>
       <div class="canvas"><canvas id="canvas" width="640" height="460"></canvas></div>
       <div class="row legend"><span class="ct">● CT</span><span class="t">● T</span><span id="cursor" class="push"></span></div>
       <p id="plotHint"></p>
+    </section>
+    <section class="panel" id="review" hidden>
+      <div class="row heading"><h2 data-t="roundDetail"></h2><button class="push" id="reviewRun" data-t="run"></button></div>
+      <div class="reviewBody">
+        <strong id="reviewTitle"></strong><p id="reviewNote"></p>
+        <div id="reviewGrid"></div>
+        <p data-t="reviewHint"></p>
+      </div>
     </section>
   </div>
   <div class="row run">

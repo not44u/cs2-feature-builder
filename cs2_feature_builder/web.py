@@ -78,6 +78,7 @@ class Request(BaseHTTPRequestHandler):
             "/builder.js": ("builder.js", "text/javascript"),
             "/events.js": ("events.js", "text/javascript"),
             "/progress.js": ("progress.js", "text/javascript"),
+            "/coach.js": ("coach.js", "text/javascript"),
             "/rounds.js": ("rounds.js", "text/javascript"),
             "/choices.js": ("choices.js", "text/javascript"),
             "/nuke.json": (EXAMPLE, "application/json"),
@@ -96,7 +97,7 @@ class Request(BaseHTTPRequestHandler):
             "Invalid demo size / 录像大小无效",
         )
         length = int.from_bytes(self.rfile.read(4), "big")
-        check(0 < length <= 32768 and length + 4 < size, "Invalid template / 模板无效")
+        check(0 < length <= 131072 and length + 4 < size, "Invalid template / 模板无效")
         doc = json.loads(self.rfile.read(length))
         validate(doc)
         remaining = size - 4 - length

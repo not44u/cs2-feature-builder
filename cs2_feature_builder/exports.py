@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from . import events, tracking
-from .features import TABLES, compute, example_template, sample_place, synthetic
+from .features import TABLES, compute, example_template, sample_rows, synthetic
 from .frames import CACHE, SUFFIX, source
 from .recipe import check
 from .recipe import validate as validate_rounds
@@ -32,20 +32,15 @@ def tables(doc):
 def sample(doc):
     if "dataset" not in doc:
         return synthetic(doc)
-    kind = doc["dataset"]
     data = synthetic({"fields": []})
     data["roster"] = {f"P{i:02}": f"Player {i:02}" for i in range(1, 11)}
     data["datasets"] = {
-        tracking.key(doc): tracking.synthetic(data, doc)
-        if kind in tracking.FIELDS
-        else events.synthetic(data, kind)
+        tracking.key(doc): sample_rows(
+            data, doc, doc["map"] if doc["map"] != "*" else "de_nuke"
+        )
     }
-    if doc["map"] not in ("*", "de_nuke"):
+    if doc["map"] != "*":
         data["map"] = doc["map"]
-        for row in data["datasets"][tracking.key(doc)]:
-            for key in ("place", "victim_place"):
-                if key in row:
-                    row[key] = sample_place(doc["map"], row[key])
     return data
 
 
@@ -119,7 +114,7 @@ def encode(rows, fmt, columns=None):
 def load_template(path):
     if path is None:
         return example_template()
-    check(path.stat().st_size <= 32768, "Template > 32 KiB / 模板过大")
+    check(path.stat().st_size <= 131072, "Template > 128 KiB / 模板过大")
     doc = json.loads(path.read_text(encoding="utf-8-sig"))
     validate(doc)
     return doc

@@ -1,4 +1,16 @@
-# CS2 Feature Builder v1.2 · 本地预览 7 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 8 / Local preview
+
+## 先试一局香蕉道复盘
+
+1. 在解压目录中运行 `CS2-Feature-Builder.exe`，保持控制台打开。先用合成样例，点「导入」并选 [examples/coach.json](examples/coach.json)，然后点「运行预览」。这份模板供本地预览 8 使用，导入会替换本图的逐回合草稿。
+2. 点 `banana_fire_30s`。第 1 局从香蕉道出手 1 颗火，第 3 局只打了 14 秒，计数留空。改成 CT 或 T 可以单独统计。看出手人、时间、ID 和 XYZ 时切换到「道具投掷」。
+3. 点 `ct_banana_entry` 看首次进入。第 1 局 CT 在 7.5 秒首次进入。两位队员先后进入，前 30 秒合计停留 44.5 人秒。点 `ct_banana_person_s` 对照。
+4. 点 `ct_before_banana_hit` 看首个符合条件的伤害发生前两秒。第 1 局在第 8 秒触发，所以取第 6 秒的站位，结果为 0。把特征截止改成 7 再运行，这一列就进了「截止后」。
+5. 用 `hit_to_kill_5s` 检查同一受害者后续是否被击杀，用 `first_death_support` 看首位阵亡者到最近存活队友的三维距离。距离无法判定视野或能否补枪。
+
+![合成样例的区间、事件与区域字段](coach.zh-CN.png)
+
+想保留当前列时，选单图并从「新增字段指南 · 教练示例」追加五个示例。Nuke 示例使用铁板，Inferno 示例使用香蕉道。后续可修改地点，或直接复用已画好的 XYZ 框。详见[不同字段的输入和判定规则](FIELDS.zh-CN.md)。旧的逐回合模板仍可用。复用已有明细表时只补取缺失的表和时点。老快照缺少队员关联信息时，最近队友距离需要重读对应 tick。
 
 ## 查看完整标签和开局装备差
 
@@ -72,11 +84,17 @@
 
 ## Try it in English
 
+Import [examples/coach.json](examples/coach.json) in local preview 8 and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
+
+![Coach fields and availability](coach.png)
+
+To keep existing columns, open **How to add a field · Coach examples** and append the five examples. Adjust the acting side, actor or victim location, throw type and time range. Independent filters apply to each step. A link starts on the next tick. Choose **Same victim** to test a kill within five seconds of the first enemy damage. For a teammate killing the opener use **Opening trade**. XYZ distance measures straight-line spacing only. First entry requires consecutive outside and inside observations. A return requires the same player to leave and re-enter. Each 0.25-second segment contributes its starting player count times 0.25 to occupancy. Missing samples or unconfirmed locations can leave cells blank. Cached event tables and requested ticks are shared. Older snapshots without anonymous player keys may need the original demo for ally distances.
+
 Select `ct_ramp` and expand all 29 Nuke labels, or use the dropdown. Inferno has 22 built-in labels. On first use, the round builder also reads place names across the entire demo and caches the distinct names. Several files contribute to one list. Warmup labels may appear, but counts only use live rounds at the requested time. Select `gear_diff` to see a worked example of CT equipment value minus T equipment value at freeze end, excluding cash.
 
 Select files to detect the map locally, or choose Inferno from **Map** to try the [Inferno preset](examples/inferno.json). All suggestion lists open as dropdowns. Choose **Other** to enter a custom value where available.
 
-![Three ways to add a field](guide.png)
+![Field guide with coach examples](guide.png)
 
 1. **Player snapshot** · Open **How to add a field**, click **Add this snapshot**, set **Feature cutoff** to 30 seconds and run the preview. The new column counts living Ts at Middle after 30 seconds. A cutoff of 20 seconds sends the same value to **Later**.
 2. **Formula / rule** · Click **Add this formula** or enter `ct_banana_20s >= 2 and t_banana_20s == 0` in Expression. It returns 1 when at least two CTs and no Ts are on Banana at 20 seconds. Use earlier columns only.

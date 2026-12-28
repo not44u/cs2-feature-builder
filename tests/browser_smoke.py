@@ -111,12 +111,12 @@ def event_checks(page, directory):
     assert "effect_status" in rows[0] and all("incgrenade" in line for line in rows[1:])
     for kind in ("kills", "damage"):
         page.click("#dataset-" + kind)
-        expect(page.locator("tbody tr")).to_have_count(12)
+        expect(page.locator("tbody tr")).to_have_count(10)
         page.select_option("#filter-weapon", "ak47")
         expect(page.locator("#filter-weapon option[value=m4a1]")).to_have_count(1)
         page.select_option("#filter-weapon", "m4a1")
         page.click("#run")
-        expect(page.locator("tbody tr")).to_have_count(6)
+        expect(page.locator("tbody tr")).to_have_count(5)
         page.select_option("#filter-weapon", "")
     page.click("#dataset-grenades")
     expect(page.locator("#filter-weapon")).to_have_value("fire")
@@ -248,7 +248,7 @@ def guide_checks(page):
     page.click("#zh")
     page.select_option("#map", "de_inferno")
     page.click("#fieldGuide summary")
-    expect(page.locator(".steps h2")).to_have_text(
+    expect(page.locator("#fieldGuide > .steps:first-of-type h2")).to_have_text(
         ["1 · 选手快照", "2 · 公式 / 条件组合", "3 · 首杀后补枪"]
     )
     page.click("#tryFormula")
@@ -269,7 +269,7 @@ def guide_checks(page):
     expect(page.locator("tbody tr:first-child td:nth-last-child(2)")).to_have_text("1")
     expect(page.locator("tbody tr:first-child td:last-child")).to_have_text("2")
     page.click("#en")
-    expect(page.locator(".steps h2")).to_have_text(
+    expect(page.locator("#fieldGuide > .steps:first-of-type h2")).to_have_text(
         ["1 · Player snapshot", "2 · Formula / rule", "3 · Opening trade"]
     )
     page.click("#dataset-kills")
@@ -281,7 +281,89 @@ def guide_checks(page):
     expect(page.locator("#filter-place")).to_have_value("Banana")
     page.select_option("#filter-place", "")
     page.click("#run")
-    expect(page.locator("tbody tr")).to_have_count(12)
+    expect(page.locator("tbody tr")).to_have_count(10)
+
+
+def coach_checks(page, directory):
+    page.reload()
+    page.wait_for_selector("tbody tr")
+    page.click("#zh")
+    page.select_option("#map", "de_inferno")
+    page.wait_for_selector("tbody tr")
+    page.click("#fieldGuide summary")
+    expect(page.locator("#coachGuide h2")).to_have_text(
+        ["时间区间统计", "事件触发快照", "事件关联", "空间关系", "区域行为"]
+    )
+    page.click("#coachAdd")
+    expect(page.locator("#cutoff")).to_have_value("30")
+    expect(page.locator("#list button")).to_have_count(13)
+    expect(page.locator("#coach-on-place")).to_have_value("Banana")
+    expect(page.locator("#coach-on-place option[value=Kitchen]")).to_have_count(1)
+    page.select_option("#coach-on-place", "Kitchen")
+    page.select_option("#coach-on-place", "Banana")
+    page.select_option("#coach-on-weapon", "fire")
+    page.click("#reviewRun")
+    expect(page.locator("#reviewGrid")).to_contain_text("提前结束")
+    expect(page.locator("#errors")).to_be_empty()
+    expect(page.locator("tbody tr:first-child td:nth-last-child(5)")).to_have_text("1")
+    page.click("#list .trigger")
+    expect(page.locator("#coach-on-location")).to_have_value("victim")
+    page.fill("#coach-offset", "-1")
+    page.select_option("#side", "T")
+    page.select_option("#place", "Middle")
+    page.click("#list .link")
+    page.select_option("#coach-match", "same_pair")
+    page.select_option("#coach-measure", "delay_s")
+    page.fill("#coach-window", "2")
+    page.click("#list .distance")
+    page.select_option("#coach-measure", "duel")
+    page.click("#list .region")
+    page.select_option("#coach-measure", "person_s")
+    page.click("#run")
+    expect(page.locator("tbody tr:first-child td:last-child")).to_have_text("44.5")
+    expect(page.locator("tbody tr:first-child td:nth-last-child(3)")).to_have_text("1")
+    page.click("#en")
+    expect(page.locator("#reviewNote")).to_contain_text("0.25")
+    page.fill("#cutoff", "20")
+    page.click("#run")
+    expect(page.locator("#reviewGrid")).to_contain_text("Later")
+    expect(page.locator("tbody tr:first-child td:last-child")).to_have_text("—")
+    page.select_option("#coach-region-place", "#box")
+    page.fill("#coach-region-axis0", "-800")
+    page.click("#list .interval")
+    page.select_option("#coach-on-place", "#copy-12")
+    expect(page.locator("#coach-on-axis0")).to_have_value("-800")
+    page.select_option("#coach-on-event", "damage")
+    page.select_option("#coach-measure", "damage_sum")
+    page.select_option("#coach-on-event", "plant")
+    expect(page.locator("#coach-measure")).to_have_value("count")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(6)
+    with page.expect_download() as download:
+        page.click("#share")
+    path = directory / "coach.json"
+    download.value.save_as(path)
+    fields = json.loads(path.read_text(encoding="utf8"))["fields"]
+    assert fields[-5]["on"]["box"][0] == -800
+    assert fields[-4]["place"] == "Middle" and fields[-4]["offset"] == -1
+    assert fields[-3]["match"] == "same_pair"
+    page.set_input_files("#json", "examples/coach.json")
+    expect(page.locator("#list button")).to_have_count(10)
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(6)
+    page.set_input_files("#json", path)
+    expect(page.locator("#list button")).to_have_count(13)
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(6)
+    page.click("#add")
+    for kind in ["trigger", "distance", "link", "region", "interval"]:
+        page.select_option("#kind", kind)
+        page.click("#run")
+        expect(page.locator("tbody tr")).to_have_count(6)
+        expect(page.locator("#errors")).to_be_empty()
+    page.click("#fieldGuide summary")
+    page.click("#try-trigger")
+    expect(page.locator("#name")).to_have_value("ct_before_hit_2")
 
 
 def zone_checks(page, directory):
@@ -461,6 +543,7 @@ if __name__ == "__main__":
                 tracking_checks(page, Path(tmp))
                 map_checks(page)
                 guide_checks(page)
+                coach_checks(page, Path(tmp))
                 zone_checks(page, Path(tmp))
                 label_checks(page)
                 probe_checks(page)

@@ -1,3 +1,4 @@
+import {coachLabels,coachKinds,coachEditor,coachGuide,exampleField,review} from './coach.js';
 import {initialLanguage, preferenceKey} from './strings.js';
 import {choiceMenu, other} from './choices.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
@@ -7,7 +8,7 @@ import {roundLabels, mapNames, canonicalMap, mapTitle, placeLabels, placeName, d
 
 const $ = id => document.getElementById(id);
 const words = {
-  ...labels, ...progressLabels, ...roundLabels,
+  ...labels, ...progressLabels, ...roundLabels, ...coachLabels,
   customValue:['Other…','其他…'], chooseOne:['Choose…','请选择…'],
   exactValue:['Enter the exact item or weapon name (1–64 characters).','请输入完整的物品或武器名称，限 1–64 个字符。'],
   roundHint:['Enter a positive round number.','请输入正整数回合号。'],
@@ -53,7 +54,7 @@ const words = {
 let lang = initialLanguage();
 const t = key => words[key]?.[lang === 'en' ? 0 : 1] ?? key;
 const progress=progressPanel(t);
-const kinds = ['snapshot','formula','trade'];
+const kinds = ['snapshot',...coachKinds,'formula'];
 const tables = ['features','later','timing','outcomes'];
 const names = ['X min','X max','Y min','Y max','Z min','Z max'];
 const defaults = [-1000,1000,-1000,1000,-1000,1000];
@@ -121,7 +122,7 @@ function labelChoices() {
   const map=template.map;
   if(!rememberedTags.has(map))rememberedTags.set(map,new Set());
   const custom=rememberedTags.get(map);
-  for(const col of template.fields) if(col.place)custom.add(col.place);
+  for(const col of template.fields) for(const value of [col.place,col.on?.place,col.then?.place])if(value)custom.add(value);
   return placeLabels(map,dots,demoTags,custom);
 }
 function renderPlaces(f) {
@@ -153,7 +154,7 @@ function renderPlaces(f) {
 }
 function snapshotOptions() {
   const f=field();
-  if(f.kind!=='snapshot')return;
+  if(!['snapshot','trigger'].includes(f.kind))return;
   $('placeBrowser').hidden=true;
   if('place' in f)renderPlaces(f);
   else $('place').replaceChildren();
@@ -179,10 +180,11 @@ function list() {
   $('list').replaceChildren(...template.fields.map((f,i) => {
     const b = node('button','',f.kind);
     b.setAttribute('aria-pressed',i === index);
-    const hint = f.kind === 'snapshot' ? '+'+f.at+'s' : f.kind === 'trade' ? f.window+'s' : '';
-    b.append(node('b',f.kind === 'snapshot' ? (f.side === 'T' ? 'T' : f.side === 'CT' ? 'CT' : '•') : f.kind === 'formula' ? 'ƒx' : '⇄', f.side === 'T' ? 't' : ''),
+    const hint = f.kind === 'snapshot' ? '+'+f.at+'s' : f.window ? f.window+'s' : f.to_s ? f.to_s+'s' : f.kind==='trigger'?f.offset+'s':'';
+    const icons={interval:'Σ',trigger:'±t',distance:'↔',link:'→',region:'◎',formula:'ƒx',trade:'⇄'};
+    b.append(node('b',f.kind === 'snapshot' ? (f.side === 'T' ? 'T' : f.side === 'CT' ? 'CT' : '•') : icons[f.kind], f.side === 'T' ? 't' : ''),
              node('span',f.box_name?f.box_name+' · '+f.id:f.id), node('em',hint));
-    b.title = f.expr || f.place || f.id;
+    b.title = t(f.kind)+' · '+(f.expr || f.place || f.id);
     b.onclick = () => { index = i; editor(); preview(); };
     return b;
   }));
@@ -217,13 +219,45 @@ function render() {
   $('cutoff').value = template.cutoff;
   editor();
 }
+function addExamples(examples) {
+  if(template.fields.length+examples.length>64)return;
+  const first=template.fields.length;
+  for(const item of examples){
+    const copy=structuredClone(item);
+    let suffix=2;
+    while(template.fields.some(col=>col.id===copy.id))copy.id=item.id+'_'+suffix++;
+    template.fields.push(copy);
+  }
+  if(examples.length>1)template.cutoff=Math.max(30,template.cutoff);
+  $('cutoff').value=template.cutoff;
+  index=first;
+  $('fieldGuide').open=false;
+  dirty(); editor();
+  $('list').children[index].scrollIntoView({block:'nearest'});
+  $('name').select();
+}
 function editor() {
   list();
   const f = field();
   $('name').value = f.id;
   opts('kind', kinds, f.kind);
-  for (const key of kinds) $(key).hidden = key !== f.kind;
-  if (f.kind === 'snapshot') {
+  const shortcuts=node('optgroup','');
+  shortcuts.label=t('shortcuts');
+  shortcuts.append(new Option(t('trade'),'trade'));
+  $('kind').append(shortcuts);
+  $('kind').value=f.kind;
+  const tags=labelChoices();
+  coachGuide(template,tags[0],t,addExamples);
+  coachEditor(f,template,tags,template.fields.filter(validBox),t,refresh=>{
+    dirty();
+    if(refresh)editor();
+    else { list();explain(template,index,t,reserved); }
+  });
+  const isSnap=['snapshot','trigger'].includes(f.kind);
+  $('snapshot').hidden=!isSnap;
+  $('at').parentElement.hidden=f.kind==='trigger';
+  for (const key of ['formula','trade']) $(key).hidden = key !== f.kind;
+  if (isSnap) {
     $('at').value = f.at;
     opts('side',['any','CT','T'],f.side);
     opts('life',['alive','dead','any'],f.life);
@@ -260,7 +294,7 @@ function editor() {
       };
       return b;
     }));
-  } else $('window').value = f.window;
+  } else if(f.kind==='trade')$('window').value = f.window;
   explain(template,index,t,reserved);
   draw();
 }
@@ -289,8 +323,9 @@ $('remove').onclick = () => {
 };
 $('kind').onchange = () => {
   const kind = $('kind').value;
-  const config = kind === 'snapshot' ? {at:template.cutoff} : kind === 'formula' ? {expr:''} : {window:5};
-  template.fields[index] = {id:field().id,kind,...config};
+  const config = kind === 'snapshot' ? {at:template.cutoff} : kind === 'formula' ? {expr:''} :
+    kind==='trade'?{window:5}:exampleField(kind,labelChoices()[0]);
+  template.fields[index] = {...config,id:field().id,kind};
   dirty(); editor();
 };
 $('area').onchange = () => {
@@ -455,6 +490,7 @@ canvas.onpointerleave = () => $('cursor').textContent = '';
 
 function preview() {
   const dataset=template?.dataset;
+  review(template && !dataset ? field() : null,results[0],t);
   const inputs=template && !dataset && openingGear(template,index);
   const example=inputs && results[0]?.tables.features.find(row=>
     [...inputs,field().id].every(key=>Number.isFinite(row[key])));
@@ -568,8 +604,7 @@ async function run() {
     dots = results[0]?.dots || {};
     demoTags=new Set(results.flatMap(r=>r.place_names || []));
     items=[...new Set(results.flatMap(r=>r.inventory||[]))].sort();
-    snapshotOptions();
-    draw();
+    editor();
   } catch(e) { error(e); issues.push(e.message || t('bad')); }
   finally {
     lock(false);
@@ -585,6 +620,7 @@ function download(blob,name) {
   setTimeout(()=>URL.revokeObjectURL(url),10000);
 }
 $('run').onclick = run;
+$('reviewRun').onclick = run;
 $('download').onclick = async () => {
   const format = $('format').value, name = table+'.'+format;
   try { download(await post('/download',{template,format,table,ids:results.map(r=>r.id)},true),name); }
@@ -648,7 +684,7 @@ $('json').onchange = async e => {
   const file = e.target.files[0]; e.target.value='';
   if(!file) return;
   try {
-    if(file.size>32768) throw new Error(t('bad')+' (32 KiB)');
+    if(file.size>131072) throw new Error(t('bad')+' (128 KiB)');
     await useTemplate(JSON.parse(await file.text()));
   } catch(err) { error(err); }
 };

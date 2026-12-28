@@ -129,6 +129,22 @@ def anonymize_deaths(rows):
     return events
 
 
+def trade_timeline(kills):
+    """Reuse a cached detail table without another demo pass or real identities."""
+    teams = {"CT": 3, "T": 2}
+    return anonymize_deaths(
+        {
+            "tick": row["tick"],
+            "attacker_team_num": teams.get(row.get("side")),
+            "user_team_num": teams.get(row.get("victim_side")),
+            "attacker_steamid": row.get("player_id"),
+            "user_steamid": row.get("victim_id"),
+            "weapon": row.get("weapon"),
+        }
+        for row in kills
+    )
+
+
 def parser_for(path):
     try:
         from demoparser2 import DemoParser
@@ -156,6 +172,8 @@ def target(r, f):
 
 
 def needed(data, doc):
+    from .coach import dynamic_ticks
+
     ticks = set()
     for f in doc["fields"]:
         if f["kind"] == "snapshot":
@@ -165,7 +183,14 @@ def needed(data, doc):
                 if r["end"] and target(r, f) < r["end"]
             )
     deaths = "deaths" not in data and any(f["kind"] == "trade" for f in doc["fields"])
-    return sorted(t for t in ticks if str(t) not in data["frames"]), deaths
+    missing_ticks = {t for t in ticks if str(t) not in data["frames"]}
+    for tick, needs_ids in dynamic_ticks(data, doc):
+        players = data["frames"].get(str(tick))
+        if players is None or (
+            needs_ids and any("player_id" not in p for p in players)
+        ):
+            missing_ticks.add(tick)
+    return sorted(missing_ticks), deaths
 
 
 def silent(stage, count=None):
@@ -188,6 +213,8 @@ def demo_places(parser):
 
 
 def extend(data, parser, ticks, deaths, progress=silent):
+    from .events import alias
+
     if ticks:  # demoparser2 treats an empty list as ALL ticks.
         progress("snapshots", len(ticks))
         rows = parser.parse_ticks(BASE + ["inventory"], ticks=ticks).to_dict("records")
@@ -197,6 +224,7 @@ def extend(data, parser, ticks, deaths, progress=silent):
             if key not in frames or row.get("team_num") not in (2, 3):
                 continue
             p = {k: None if missing(row.get(k)) else row[k] for k in BASE}
+            p["player_id"] = alias(data["demo"], row.get("steamid"))
             items = row.get("inventory")
             p["inventory"] = None if missing(items) else list(items)
             frames[key].append(p)
@@ -272,16 +300,23 @@ def source(
         check(
             doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"]
         )
-        kind = doc.get("dataset")
-        if kind:
-            from . import tracking
-            from .events import NAME_FIELDS, extract, read_roster
+        from . import coach, tracking
+        from .events import NAME_FIELDS, extract, read_roster
 
+        kind = doc.get("dataset")
+        requests = (
+            [doc]
+            if kind
+            else [{"dataset": source} for source in coach.dependencies(doc)]
+        )
+        changed = False
+        for request in requests:
+            source_kind = request["dataset"]
             tables = data.setdefault("datasets", {})
-            key = tracking.key(doc)
+            key = tracking.key(request)
             # Older versions cached an empty table when grenade_thrown was absent.
             stale = (
-                kind == "grenades"
+                source_kind == "grenades"
                 and tables.get(key) == []
                 and not data.get("projectiles_checked")
             )
@@ -289,20 +324,21 @@ def source(
             if fresh:
                 if path is None:
                     raise NeedsDemo(NEED_SOURCE)
-                progress("extracting")
+                progress("extracting" if kind else "coach_" + source_kind)
                 parser = parser or factory(path)
                 tables[key] = (
-                    tracking.extract(parser, data, doc, progress=progress)
-                    if kind in tracking.FIELDS
-                    else extract(parser, data, kind, progress=progress)
+                    tracking.extract(parser, data, request, progress=progress)
+                    if source_kind in tracking.FIELDS
+                    else extract(parser, data, source_kind, progress=progress)
                 )
-                if kind == "grenades":
+                if source_kind == "grenades":
                     data["projectiles_checked"] = True
-            elif kind == "grenades":
+            elif source_kind == "grenades":
                 for row in tables[key]:
                     row.setdefault("throw_source", "grenade_thrown")
-            changed = fresh
-            stats = {"ticks": 0, "fresh": fresh}
+            changed |= fresh
+        if kind:
+            stats = {"ticks": 0, "fresh": changed}
             names = None
             needs_names = not NAME_FIELDS.keys().isdisjoint(doc["columns"])
             if rosters is not None or needs_names:
@@ -318,6 +354,9 @@ def source(
                         names = read_roster(parser or factory(path), digest)
         else:
             ticks, deaths = needed(data, doc)
+            if deaths and "kills" in data.get("datasets", {}):
+                data["deaths"] = trade_timeline(data["datasets"]["kills"])
+                deaths = False
             need_places = index_places and "place_names" not in data
             if ticks or deaths or need_places:
                 if path is None:
@@ -327,7 +366,7 @@ def source(
                 if need_places:
                     progress("indexPlaces")
                     data["place_names"] = demo_places(parser)
-            changed = bool(parser or ticks or deaths)
+            changed |= bool(parser or ticks or deaths)
             stats = {"ticks": len(ticks), "deaths": deaths}
         if changed:
             progress("verify")

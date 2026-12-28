@@ -4,11 +4,13 @@ const steps = 6;
 const phases = {
   validating:1, checking:1, reading:1,
   fingerprint:2, waiting:2, cache:2,
-  timeline:3,
+  timeline:3, coach_bomb:4, coach_movement:4, coach_damage:4, coach_kills:4, coach_grenades:4,
   snapshots:4, trades:4, extracting:4, payments:4, projectiles:4, releasePositions:4, roster:4, indexPlaces:4,
   verify:5, saving:5, building:6
 };
 export const progressLabels = {
+  coach_bomb:['Reading bomb actions','正在读取雷包事件'],coach_movement:['Sampling live positions every 0.25 s','正在每 0.25 秒采样存活选手位置'],
+  coach_damage:['Reading damage events','正在读取伤害事件'],coach_kills:['Reading kills','正在读取击杀事件'],coach_grenades:['Reading grenade throws','正在读取道具出手事件'],
   indexPlaces:['Collecting place labels across the demo (first run)','正在汇总整份录像的区域标签（首次读取）'],
   roster:['Reading player nicknames','正在读取队员昵称'],
   timeSpent:['Elapsed','已用时间'], dismiss:['Dismiss','收起'],processing:['Demo','当前录像'], step:['Step','步骤'],

@@ -153,6 +153,8 @@ def validate_snapshot(f):
 
 
 def validate(doc):
+    from . import coach
+
     check(
         isinstance(doc, dict)
         and set(doc) == {"version", "map", "cutoff", "fields"}
@@ -185,6 +187,8 @@ def validate(doc):
         kind = f.get("kind")
         if kind == "snapshot":
             validate_snapshot(f)
+        elif kind in coach.KINDS:
+            coach.validate_field(f)
         elif kind == "formula":
             check(set(f) == {"id", "kind", "expr"}, "Invalid formula / 公式无效")
             formulas[key] = expression(f["expr"], seen)
