@@ -1,4 +1,14 @@
-# CS2 Feature Builder v1.2 · 本地试用 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 2 / Local preview
+
+## 查看解析进度
+
+选择录像后，进度条显示在文件名和地图设置的下方。下滚时它会停在页面顶部。可以看到正在处理第几份录像、当前文件名、处理步骤和本批次已用时间。
+
+![解析中的合成示例](progress.zh-CN.png)
+
+每份录像依次经过本机读取、校验及检查缓存、识别正式回合、提取数据、复核及保存缓存、生成预览。读取文件时显示实际传输百分比。后续进度按步骤推进，缓存命中时跳过已有步骤。底层解析没有逐 tick 百分比，耗时较长的步骤中，计时会继续更新。进度条不预测剩余时间。
+
+批量处理时，个别文件失败会继续处理后续文件。结束后检查成功和失败数量，具体原因列在预览表上方。可点「收起」关闭提示。
 
 ## 先试这三个问题
 
@@ -25,6 +35,10 @@
 ## Try it in English
 
 Run `CS2-Feature-Builder.exe` with the entire extracted folder intact. Keep the console open. Click **EN** to use English. Stop the server with Ctrl+C. This is a local preview. The public v1.1 package does not include these five tables.
+
+![Parsing a synthetic demo](progress.png)
+
+The pinned progress bar shows the current file, batch position, stage and elapsed time. Local file transfer shows the actual byte percentage. The bar then advances by processing stage. Cached steps can be skipped. A single parser call may take a while and does not report a tick percentage. Check the completion summary and any file errors above the results.
 
 - **Region visits** · Import [visits.json](examples/visits.json) and run the preview. Nine observed CT stays start at Ramp by 20 seconds across the six synthetic rounds. Filter to round 1 to see P01 at 7.5 s and P02 at 8 s. Use a game label or reuse a box drawn in Round features. The time filter applies to entry. Gaps and deaths interrupt observation, leaving exit and duration blank. The final sampling interval is capped at round end.
 - **Bomb** and **Movement** · In round 1, P06 drops the bomb at 8 s and P07 picks it up at 9 s. Filter movement by P07. Live positions are sampled every 0.25 s and reused for both movement and visits. Short crossings may be missed. XY speed measures straight-line displacement per second. Bomb positions refer to players. A/B is inferred from site labels. Only recorded actions through round end appear.

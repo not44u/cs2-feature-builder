@@ -15,7 +15,21 @@ from .recipe import check
 
 
 class Request(BaseHTTPRequestHandler):
+    # An opt-in stream uses the same connection and never stores jobs or file names.
+    streaming = False
+
+    def stream_line(self, message):
+        self.wfile.write(json.dumps(message, ensure_ascii=False).encode() + b"\n")
+        self.wfile.flush()
+
+    def progress(self, stage, count=None):
+        if self.streaming:
+            self.stream_line({"stage": stage, "count": count})
+
     def send_body(self, code, data, mime="application/json"):
+        if self.streaming:
+            # Headers have already been sent. Keep late failures explicit.
+            return self.stream_line({"status": code, "result": data})
         body = (
             data
             if isinstance(data, bytes)
@@ -48,6 +62,7 @@ class Request(BaseHTTPRequestHandler):
             "/builder.css": ("builder.css", "text/css"),
             "/builder.js": ("builder.js", "text/javascript"),
             "/events.js": ("events.js", "text/javascript"),
+            "/progress.js": ("progress.js", "text/javascript"),
             "/nuke.json": (EXAMPLE, "application/json"),
             "/strings.js": ("strings.js", "text/javascript"),
         }
@@ -76,7 +91,16 @@ class Request(BaseHTTPRequestHandler):
                     check(chunk, "Incomplete transfer / 录像传输中断")
                     out.write(chunk)
                     remaining -= len(chunk)
-            return doc, source(doc, path)
+            if self.headers.get("Accept") == "application/x-ndjson":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.close_connection = True
+                self.streaming = True
+            return doc, source(doc, path, progress=self.progress)
 
     @staticmethod
     def cached(doc, key):
@@ -129,6 +153,7 @@ class Request(BaseHTTPRequestHandler):
                         200, encode(rows, fmt, doc.get("columns")), FORMATS[fmt]
                     )
                 data, stats = self.cached(doc, payload["id"])
+            self.progress("building")
             output = results(doc, data)
             if "dataset" in doc:
                 kind = doc["dataset"]
@@ -155,6 +180,10 @@ class Request(BaseHTTPRequestHandler):
                 "reads": stats,
                 "dots": positions(data, doc),
             }
+        except ConnectionError:
+            if self.streaming:
+                return
+            raise
         except NeedsDemo as err:
             return self.send_body(409, {"error": str(err)})
         except (ValueError, KeyError, TypeError, RecursionError, RuntimeError) as err:

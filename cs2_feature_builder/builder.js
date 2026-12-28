@@ -1,9 +1,11 @@
 import {initialLanguage, preferenceKey} from './strings.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 
+import {progressLabels, progressPanel, extractFile} from './progress.js';
+
 const $ = id => document.getElementById(id);
 const words = {
-  ...labels,
+  ...labels, ...progressLabels,
   builder:['Build a round dataset','构建逐回合数据集'],
   intro:['Build one row per round from local CS2 demos.','从本地 CS2 录像提取特征，每回合一行。'],
   sample:['Nuke example','Nuke 示例'], choose:['＋ Choose .dem files','＋ 选择录像（可多选）'],
@@ -46,6 +48,7 @@ const words = {
 };
 let lang = initialLanguage();
 const t = key => words[key]?.[lang === 'en' ? 0 : 1] ?? key;
+const progress=progressPanel(t);
 const kinds = ['snapshot','formula','trade'];
 const tables = ['features','later','timing','outcomes'];
 const names = ['X min','X max','Y min','Y max','Z min','Z max'];
@@ -53,7 +56,7 @@ const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
 let catalog = {}, suggestions = {};
 const drafts = new Map();
-let dots = {}, running = false, revision = 0;
+let dots = {}, running = false, revision = 0, busyIndex = 0;
 const known = new WeakMap();
 const storage = 'cs2fb.templates.v1';
 let saved = new Map();
@@ -79,7 +82,7 @@ function languages() {
   $('zh').setAttribute('aria-pressed',lang !== 'en');
   $('name').title = t('tip');
   $('saved').replaceChildren(new Option(t('templates'),''), ...Array.from(saved.keys(), x => new Option(x, x)));
-  if (template) { render(); preview(); }
+  if (template) { render(); preview(); progress.render(); }
 }
 for (const l of ['en','zh']) $(l).onclick = () => {
   lang = l === 'en' ? l : 'zh-CN';
@@ -177,6 +180,7 @@ function editor() {
   draw();
 }
 function dirty() {
+  if(!running)progress.hide();
   revision++; results = []; $('errors').textContent = ''; preview();
 }
 function newId() {
@@ -302,7 +306,7 @@ function preview() {
   $('download').disabled = !results.length || running;
   $('help').textContent = t(table+'Help');
   $('preview').replaceChildren();
-  $('status').textContent = t(running?'busy':'dirty');
+  $('status').textContent = running ? t('busy')+(files.length?' '+busyIndex+' / '+files.length:'') : t('dirty');
   $('note').textContent = t('note');
   if(!results.length) return;
   const count = results.reduce((n,r)=>n+(dataset?r.count:r.tables.features.length),0);
@@ -335,9 +339,8 @@ function preview() {
   $('preview').append(grid);
 }
 async function post(url, payload, binary=false) {
-  const raw = payload instanceof Blob;
-  const response = await fetch(url,{method:'POST', headers:{'Content-Type':raw?'application/octet-stream':'application/json'},
-    body:raw?payload:JSON.stringify(payload)});
+  const response = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)});
   if(!response.ok) {
     const err = new Error((await response.json()).error || t('bad'));
     err.status = response.status; throw err;
@@ -352,7 +355,7 @@ async function read(file) {
   const data = new TextEncoder().encode(JSON.stringify(template));
   const size = new DataView(new ArrayBuffer(4));
   size.setUint32(0,data.byteLength);
-  const result = await post('/extract',new Blob([size,data,file]));
+  const result = await extractFile(new Blob([size,data,file]),file.size,progress,t);
   known.set(file,result.id);
   return result;
 }
@@ -363,15 +366,21 @@ async function run() {
   for(const id of ['datasets','sourceControls','eventEditor','roundEditor','fileControls']) $(id).inert=true;
   const version = ++revision;
   results = []; $('errors').textContent = ''; $('run').disabled = true;
+  busyIndex=1;
   preview();
   const pending = files.length ? files : [null];
   const issues = [];
+  let succeeded=0;
+  progress.start(files,template.dataset || "rounds");
   try {
     await post('/validate',{template});
     for(const [i,file] of pending.entries()) {
-      $('status').textContent = t('busy')+' '+(i+1)+' / '+pending.length;
+      progress.next(i);
+      busyIndex=i+1;
+      $('status').textContent = t('busy')+' '+busyIndex+' / '+pending.length;
       try {
         const output = await read(file);
+        succeeded++;
         if(!results.some(x=>x.id===output.id)) results.push(output);
       } catch(e) { issues.push((file?file.name+' · ':'')+e.message); }
       if(revision !== version) { results = []; return; }
@@ -388,11 +397,13 @@ async function run() {
     choices('places',['Ramp','Outside','BombsiteA','BombsiteB','Lobby','Garage','Secret','Silo','Heaven','Trophy','Vents',
       ...Object.values(dots).flat().map(p=>p[4]).filter(Boolean)]);
     draw();
-  } catch(e) { error(e); }
+  } catch(e) { error(e); issues.push(e.message || t('bad')); }
   finally {
     running = false; $('run').disabled = false;
     for(const id of ['datasets','sourceControls','eventEditor','roundEditor','fileControls']) $(id).inert=false;
     preview();
+    const rows=results.reduce((n,r)=>n+(template.dataset?r.count:r.tables.features.length),0);
+    progress.finish(succeeded,issues,rows);
   }
 }
 function download(blob,name) {

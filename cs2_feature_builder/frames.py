@@ -168,8 +168,13 @@ def needed(data, doc):
     return sorted(t for t in ticks if str(t) not in data["frames"]), deaths
 
 
-def extend(data, parser, ticks, deaths):
+def silent(stage, count=None):
+    """CLI callers don't need live progress."""
+
+
+def extend(data, parser, ticks, deaths, progress=silent):
     if ticks:  # demoparser2 treats an empty list as ALL ticks.
+        progress("snapshots", len(ticks))
         rows = parser.parse_ticks(BASE + ["inventory"], ticks=ticks).to_dict("records")
         frames = {str(t): [] for t in ticks}
         for row in rows:
@@ -182,6 +187,7 @@ def extend(data, parser, ticks, deaths):
             frames[key].append(p)
         data["frames"].update(frames)
     if deaths:
+        progress("trades")
         df = parser.parse_event(
             "player_death", player=["team_num"], other=["is_warmup_period"]
         )
@@ -214,22 +220,29 @@ def read(path, digest):
     return None
 
 
-def source(doc, path=None, digest=None, cache=CACHE, factory=parser_for):
+def source(
+    doc, path=None, digest=None, cache=CACHE, factory=parser_for, progress=silent
+):
     if path is not None:
         path = Path(path)
         if path.name.endswith(SUFFIX):
             digest, cache, path = path.name.removesuffix(SUFFIX), path.parent, None
         else:
             check(path.suffix.lower() == ".dem" and path.is_file(), NEED_SOURCE)
+            progress("fingerprint")
             digest = sha256(path)
     check(isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest), NEED_SOURCE)
     file = cache / (digest + SUFFIX)
+    if LOCK.locked():
+        progress("waiting")
     with LOCK:
+        progress("cache")
         data = read(file, digest)
         parser = None
         if data is None:
             if path is None:
                 raise NeedsDemo(NEED_SOURCE)
+            progress("timeline")
             parser = factory(path)
             data = dict(timeline(parser), demo=digest, version=VERSION)
         check(
@@ -246,21 +259,26 @@ def source(doc, path=None, digest=None, cache=CACHE, factory=parser_for):
             if fresh:
                 if path is None:
                     raise NeedsDemo(NEED_SOURCE)
+                progress("extracting")
                 reader = parser or factory(path)
                 tables[key] = (
-                    tracking.extract(reader, data, doc)
+                    tracking.extract(reader, data, doc, progress=progress)
                     if kind in tracking.FIELDS
                     else extract(reader, data, kind)
                 )
-                check(sha256(path) == digest, "Demo changed / 文件在解析期间已更改")
-                save(file, data)
-            return data, {"ticks": 0, "fresh": fresh}
-        ticks, deaths = needed(data, doc)
-        if ticks or deaths:
-            if path is None:
-                raise NeedsDemo(NEED_SOURCE)
-            extend(data, parser or factory(path), ticks, deaths)
-        if parser or ticks or deaths:
+            changed = fresh
+            stats = {"ticks": 0, "fresh": fresh}
+        else:
+            ticks, deaths = needed(data, doc)
+            if ticks or deaths:
+                if path is None:
+                    raise NeedsDemo(NEED_SOURCE)
+                extend(data, parser or factory(path), ticks, deaths, progress)
+            changed = bool(parser or ticks or deaths)
+            stats = {"ticks": len(ticks), "deaths": deaths}
+        if changed:
+            progress("verify")
             check(sha256(path) == digest, "Demo changed / 文件在解析期间已更改")
+            progress("saving")
             save(file, data)
-        return data, {"ticks": len(ticks), "deaths": deaths}
+        return data, stats

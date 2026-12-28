@@ -3,7 +3,7 @@
 import math
 from collections import defaultdict
 
-from .frames import RATE
+from .frames import RATE, silent
 from .recipe import check, number
 
 STEP = RATE // 4
@@ -501,7 +501,7 @@ def reconcile(rows, balances):
             )
 
 
-def extract(parser, data, doc):
+def extract(parser, data, doc, progress=silent):
     from .events import PROPS
 
     kind = doc["dataset"]
@@ -520,6 +520,7 @@ def extract(parser, data, doc):
         from .events import alias, val
 
         ticks = sorted({t for r in out for t in (r["tick"] - 1, r["tick"]) if t >= 0})
+        progress("payments", len(ticks))
         values = parser.parse_ticks(["balance"], ticks=ticks)
         balances = {
             (alias(data["demo"], r.get("steamid")), r["tick"]): val(r, "balance")

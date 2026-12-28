@@ -35,6 +35,17 @@
       <button id="share" data-t="share"></button>
     </div>
   </div>
+  <section id="parsePanel" hidden>
+    <div class="row progressLine">
+      <strong id="parseTitle"></strong>
+      <span id="parseFile"></span>
+      <span class="push muted" id="timeLabel" data-t="timeSpent"></span>
+      <time id="elapsed"></time>
+      <button type="button" hidden id="hideProgress" data-t="dismiss"></button>
+    </div>
+    <progress id="parseProgress" aria-labelledby="parseTitle parseStage" max="6" value="0"></progress>
+    <div class="row progressLine"><span id="parseStage" role="status"></span><span id="parseDetails" class="push muted"></span></div>
+  </section>
   <div id="eventEditor" hidden></div>
   <div class="workspace" id="roundEditor">
     <section class="panel fields">

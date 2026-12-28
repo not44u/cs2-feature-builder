@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 export const labels = {
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.2 preview','v1.2 本地预览'],
+  previewVersion:['v1.2 preview 2','v1.2 本地预览 2'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],
   movementHelp:['Living players sampled from freeze end. Speed is horizontal displacement per second between adjacent samples. Gaps stay blank.','从冻结结束开始采样存活选手。速度为相邻样本的水平位移除以时间，采样中断时留空。'],
   visitsHelp:['One observed stay per row. Filter by first observation. Samples are 0.25 s apart. A signal gap or death leaves the exit and duration blank.','每行一段连续停留，按首次观测时间筛选。每 0.25 秒采样，死亡或丢失观测时离开时间和时长留空。'],

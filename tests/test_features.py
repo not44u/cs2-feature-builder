@@ -236,13 +236,27 @@ class FrameTests(unittest.TestCase):
             path = home / "sample.dem"
             path.write_bytes(b"synthetic")
 
+            stages = []
+
             def load(p=path):
-                return frames.source(doc, p, cache=home, factory=factory)
+                stages.clear()
+                return frames.source(
+                    doc,
+                    p,
+                    cache=home,
+                    factory=factory,
+                    progress=lambda stage, *_: stages.append(stage),
+                )
 
             data, stats = load()
+            self.assertEqual(
+                stages,
+                ["fingerprint", "cache", "timeline", "snapshots", "verify", "saving"],
+            )
             self.assertEqual(stats, {"ticks": 1, "deaths": False})
             archive = next(home.glob("*" + frames.SUFFIX))
             self.assertEqual(load(archive)[0], data)
+            self.assertEqual(stages, ["cache"])
             doc["fields"][0]["agg"] = "sum"
             self.assertEqual(load()[1]["ticks"], 0)
             self.assertEqual(factory.call_count, 1)
@@ -253,6 +267,9 @@ class FrameTests(unittest.TestCase):
             self.assertEqual(parser.parse_ticks.call_args.kwargs["ticks"], [1060])
             doc["fields"].append({"id": "trade", "kind": "trade", "window": 4})
             self.assertEqual(load()[1], {"ticks": 0, "deaths": True})
+            self.assertEqual(
+                stages, ["fingerprint", "cache", "trades", "verify", "saving"]
+            )
             self.assertEqual(parser.parse_events.call_count, 1)
             frames.save(archive, dict(data, version="obsolete"))
             with self.assertRaises(frames.NeedsDemo):
