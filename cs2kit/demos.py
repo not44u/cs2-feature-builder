@@ -9,6 +9,7 @@ import math
 import os
 import re
 import tempfile
+import zlib
 from pathlib import Path
 
 EVENTS = {
@@ -85,6 +86,66 @@ def normalize(frames):
     return events
 
 
+def rows(path, digest=None):
+    """Stream a single export, checking its header and event count."""
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        meta = json.loads(stream.readline())
+        if (
+            not isinstance(meta, dict)
+            or meta.get("format") != FORMAT
+            or not re.fullmatch(r"[a-f0-9]{64}", str(meta.get("sha256", "")))
+            or (digest is not None and meta["sha256"] != digest)
+            or type(meta.get("events")) is not int
+            or meta["events"] <= 0
+        ):
+            raise ValueError("导出文件头无效")
+        count = 0
+        previous = -1
+        for line in stream:
+            row = json.loads(line)
+            if (
+                not isinstance(row, dict)
+                or row.get("event") not in EVENTS
+                or type(row.get("tick")) is not int
+                or row["tick"] < 0
+                or row["tick"] < previous
+            ):
+                raise ValueError("事件或 tick 顺序无效")
+            previous = row["tick"]
+            count += 1
+            yield row
+        if count != meta["events"]:
+            raise ValueError("事件数与文件头不一致")
+
+
+def summarize(events):
+    counts = dict.fromkeys(EVENTS, 0)
+    buys = {"kept_count": 0, "kept_cost": 0, "sold_count": 0, "unknown_count": 0}
+    headshots = 0
+    for row in events:
+        kind = row.get("event")
+        if kind not in counts:
+            raise ValueError("未知事件类型")
+        counts[kind] += 1
+        if kind == "player_death" and row.get("headshot") is True:
+            headshots += 1
+        if kind != "item_purchase":
+            continue
+        cost = row.get("cost")
+        if row.get("was_sold") is True:
+            buys["sold_count"] += 1
+        elif (
+            row.get("was_sold") is False
+            and type(cost) in (float, int)
+            and 0 <= cost < math.inf
+        ):
+            buys["kept_count"] += 1
+            buys["kept_cost"] += cost
+        else:
+            buys["unknown_count"] += 1
+    return {"events": counts, "headshots": headshots, "purchases": buys}
+
+
 def export(path, output, loader=read_demo):
     path, output = Path(path), Path(output)
     if path.suffix.lower() != ".dem" or not path.is_file():
@@ -94,12 +155,8 @@ def export(path, output, loader=read_demo):
     target = output / f"{digest}.{FORMAT}.jsonl.gz"
     if target.is_file():
         try:
-            with gzip.open(target, "rt", encoding="utf-8") as stream:
-                meta = json.loads(next(stream))
-                count = sum(1 for line in stream if json.loads(line)["event"] in EVENTS)
-            if meta == {"format": FORMAT, "sha256": digest, "events": count} and count:
-                return target, count, True
-        except (OSError, EOFError, ValueError, StopIteration, KeyError, TypeError):
+            return target, sum(1 for _ in rows(target, digest)), True
+        except (OSError, EOFError, ValueError, TypeError, zlib.error):
             pass
     events = normalize(loader(path))
     if sha256(path) != digest:
@@ -123,7 +180,15 @@ def example():
     return normalize(
         {
             "round_freeze_end": [{"tick": 100}],
-            "item_purchase": [{"tick": 60, "user_name": "Alpha", "weapon": "p250"}],
+            "item_purchase": [
+                {
+                    "tick": 60,
+                    "user_name": "Alpha",
+                    "weapon": "p250",
+                    "cost": 300,
+                    "was_sold": False,
+                }
+            ],
             "player_death": [
                 {
                     "tick": 157,

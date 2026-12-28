@@ -17,6 +17,52 @@ from .economy import (
 )
 
 
+def play_round(state, move):
+    require(isinstance(move, dict), "回合参数无效")
+    for side in ("ct", "t"):
+        mode = move[side]
+        require(mode in MODES, "无效购买方案")
+        state.buy_team(side, BuyPlan(mode))
+    outcome = move["result"]
+    require(outcome in ("ct", "t", "time", "defuse", "bomb"), "无效回合结果")
+    event = RoundEvent(
+        winner=outcome if outcome in ("ct", "t") else "",
+        bomb_planted=outcome in ("defuse", "bomb"),
+        defused=outcome == "defuse",
+        exploded=outcome == "bomb",
+        time_expired=outcome == "time",
+    )
+    return simulate_round(state, event, record=False)
+
+
+def compare_buys(state, move):
+    """Settle one hypothetical round per mode, tracking the squad across swaps."""
+    require(
+        isinstance(move, dict) and move.get("side") in ("ct", "t"), "请选择比较阵营"
+    )
+    if state.done:
+        return []
+    side = move["side"]
+    plans = []
+    for mode in MODES:
+        branch = state.clone()
+        squad = branch.team(side)
+        receipt = play_round(branch, {**move, side: mode})
+        paid = sum(row["spent"] for row in receipt.ledger if row["side"] == side)
+        plans.append(
+            {
+                "mode": mode,
+                "spent": paid,
+                "next_cash": None if branch.done else squad.total_cash(),
+                "kept": None
+                if branch.done
+                else sum(p.value(branch.rules) for p in squad.players),
+                "note": receipt.note,
+            }
+        )
+    return plans
+
+
 def calculate(payload):
     state = example_match()
     if payload.get("start") == "pistol":
@@ -36,21 +82,7 @@ def calculate(payload):
     require(isinstance(history, list) and len(history) <= 120, "回合列表无效")
     log = []
     for move in history:
-        require(isinstance(move, dict), "回合参数无效")
-        for side in ("ct", "t"):
-            mode = move[side]
-            require(mode in MODES[:4], "无效购买方案")
-            state.buy_team(side, BuyPlan(mode))
-        outcome = move["result"]
-        require(outcome in ("ct", "t", "time", "defuse", "bomb"), "无效回合结果")
-        event = RoundEvent(
-            winner=outcome if outcome in ("ct", "t") else "",
-            bomb_planted=outcome in ("defuse", "bomb"),
-            defused=outcome == "defuse",
-            exploded=outcome == "bomb",
-            time_expired=outcome == "time",
-        )
-        receipt = simulate_round(state, event)
+        receipt = play_round(state, move)
         log.append(
             {
                 "round": receipt.round_number,
@@ -59,7 +91,7 @@ def calculate(payload):
                 "note": receipt.note,
             }
         )
-    return {
+    output = {
         "teams": [
             {
                 "name": t.name,
@@ -78,6 +110,9 @@ def calculate(payload):
         "round": state.round_number,
         "sample": example(),
     }
+    if "compare" in payload:
+        output["comparison"] = compare_buys(state, payload["compare"])
+    return output
 
 
 class Request(BaseHTTPRequestHandler):

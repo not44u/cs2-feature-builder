@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+import zlib
 from pathlib import Path
 
 from . import demos
@@ -18,6 +19,9 @@ def main():
     demo.add_argument("path", nargs="?", type=Path)
     demo.add_argument("--example", action="store_true", help="仅显示合成示例")
     demo.add_argument("--out", default=Path("exports"), type=Path)
+    summary = commands.add_parser("summary", help="汇总已导出的事件、爆头和购买记录")
+    summary.add_argument("path", nargs="?", type=Path)
+    summary.add_argument("--example", action="store_true", help="汇总合成示例")
     args = parser.parse_args()
     if args.action == "economy":
         from .web import serve
@@ -26,9 +30,31 @@ def main():
     if args.example:
         if args.path:
             parser.error("--example 不能与录像路径混用")
-        for row in demos.example():
-            print(json.dumps(row, ensure_ascii=False))
+        if args.action == "summary":
+            print(json.dumps(demos.summarize(demos.example()), indent=2))
+        else:
+            for row in demos.example():
+                print(json.dumps(row, ensure_ascii=False))
         return 0
+    if args.action == "summary":
+        if not args.path:
+            parser.error("请提供导出文件、导出目录或 --example")
+        paths = (
+            sorted(args.path.rglob(f"*.{demos.FORMAT}.jsonl.gz"))
+            if args.path.is_dir()
+            else [args.path]
+        )
+        if not paths:
+            parser.error("未找到导出文件")
+        failed = False
+        for path in paths:
+            try:
+                stats = demos.summarize(demos.rows(path))
+                print(json.dumps({"file": path.name, **stats}, ensure_ascii=False))
+            except (OSError, ValueError, EOFError, TypeError, zlib.error) as error:
+                print(path.name, str(error), file=sys.stderr)
+                failed = True
+        return int(failed)
     if not args.path:
         parser.error("请提供 .dem 文件、目录或 --example")
     paths = [args.path]

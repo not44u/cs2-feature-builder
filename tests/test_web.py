@@ -4,6 +4,47 @@ from cs2kit.web import calculate
 
 
 class UiTests(unittest.TestCase):
+    def test_compare_does_not_spend_or_advance(self):
+        state = {"start": "mid", "rounds": []}
+        preview = {"side": "ct", "ct": "强起", "t": "全起", "result": "time"}
+        comparison = calculate({**state, "compare": preview})
+        plans = comparison.pop("comparison")
+        self.assertEqual(comparison, calculate(state))
+        self.assertEqual(
+            [row["mode"] for row in plans], ["放掉", "半起", "强起", "全起"]
+        )
+        self.assertEqual(plans[0]["spent"], 0)
+        self.assertGreater(plans[2]["kept"], plans[0]["kept"])
+        for plan in plans:
+            move = {**preview, "ct": plan["mode"]}
+            actual = calculate({**state, "rounds": [move]})
+            ledger = [row for row in actual["ledger"] if row["side"] == "ct"]
+            self.assertEqual(plan["spent"], sum(row["spent"] for row in ledger))
+            self.assertEqual(plan["next_cash"], sum(row["next"] for row in ledger))
+            self.assertEqual(plan["spent"] + plan["next_cash"], 27400)
+
+    def test_compare_tracks_team_at_side_switch_and_end(self):
+        move = {"ct": "放掉", "t": "放掉", "result": "t"}
+        rounds = [{**move, "result": "ct"}] * 6 + [move] * 5
+        comp = {"start": "pistol", "rounds": rounds, "compare": {**move, "side": "t"}}
+        for plan in calculate(comp)["comparison"]:
+            self.assertEqual((plan["next_cash"], plan["kept"]), (4000, 0))
+        final = {**comp, "start": "mid", "rounds": [move] * 3}
+        for plan in calculate(final)["comparison"]:
+            self.assertIsNone(plan["next_cash"])
+            self.assertIsNone(plan["kept"])
+        final["rounds"].append(move)
+        self.assertEqual(calculate(final)["comparison"], [])
+
+    def test_compare_validates_input(self):
+        for preview in (
+            "bad",
+            {"side": "bad"},
+            {"side": "ct", "t": "bad", "result": "t"},
+        ):
+            with self.assertRaises((ValueError, KeyError)):
+                calculate({"start": "mid", "compare": preview})
+
     def test_rounds_replayed_from_same_state(self):
         payload = {"start": "mid", "rounds": []}
         baseline = calculate(payload)
