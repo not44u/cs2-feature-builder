@@ -255,7 +255,13 @@ def source(
 
             tables = data.setdefault("datasets", {})
             key = tracking.key(doc)
-            fresh = key not in tables
+            # Older versions cached an empty table when grenade_thrown was absent.
+            stale = (
+                kind == "grenades"
+                and tables.get(key) == []
+                and not data.get("projectiles_checked")
+            )
+            fresh = key not in tables or stale
             if fresh:
                 if path is None:
                     raise NeedsDemo(NEED_SOURCE)
@@ -264,8 +270,13 @@ def source(
                 tables[key] = (
                     tracking.extract(reader, data, doc, progress=progress)
                     if kind in tracking.FIELDS
-                    else extract(reader, data, kind)
+                    else extract(reader, data, kind, progress=progress)
                 )
+                if kind == "grenades":
+                    data["projectiles_checked"] = True
+            elif kind == "grenades":
+                for row in tables[key]:
+                    row.setdefault("throw_source", "grenade_thrown")
             changed = fresh
             stats = {"ticks": 0, "fresh": fresh}
         else:

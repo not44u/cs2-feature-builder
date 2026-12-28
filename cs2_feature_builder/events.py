@@ -6,7 +6,7 @@ import re
 from collections import defaultdict
 
 from . import tracking
-from .frames import RATE, missing
+from .frames import RATE, missing, silent
 from .recipe import check, number
 
 COMMON = [
@@ -36,6 +36,7 @@ TARGET = [
     "hitgroup",
 ]
 EFFECT = [
+    "throw_source",
     "effect_s",
     "effect_x",
     "effect_y",
@@ -105,6 +106,7 @@ TYPES = {
             "relation",
             "assister_id",
             "effect_status",
+            "throw_source",
         ],
         "text",
     ),
@@ -140,8 +142,17 @@ END = {
     "decoy_detonate": "decoy",
 }
 FIRE = ("incgrenade", "molotov")
+PROJECTILES = {
+    "CMolotovProjectile": "fire",
+    "CIncendiaryGrenadeProjectile": "incgrenade",
+    "CSmokeGrenadeProjectile": "smokegrenade",
+    "CFlashbangProjectile": "flashbang",
+    "CHEGrenadeProjectile": "hegrenade",
+    "CDecoyProjectile": "decoy",
+    "CDecoyGrenadeProjectile": "decoy",
+}
 INPUTS = {
-    "grenades": ["grenade_thrown", *START, *END],
+    "grenades": ["grenade_thrown", "weapon_fire", *START, *END],
     "kills": ["player_death"],
     "damage": ["player_hurt"],
 }
@@ -394,7 +405,9 @@ def normalize(kind, frames, data):
         row = base(r, tick, f"{kind[0].upper()}{len(rows) + 1:05}")
         row.update(player(raw, "user_" if grenade else "attacker_", data["demo"]))
         row["weapon"] = text(raw.get("weapon"))
-        if not grenade:
+        if grenade:
+            row["throw_source"] = raw.get("throw_source", "grenade_thrown")
+        else:
             combat(row, raw, data["demo"], kind)
         rows.append(row)
     if grenade:
@@ -402,10 +415,73 @@ def normalize(kind, frames, data):
     return rows
 
 
-def extract(parser, data, kind):
+def projectile_starts(parser):
+    """Ignore inventory entities. Keep the first tick of each continuous projectile."""
+    df = parser.parse_grenades()
+    if df.empty:
+        return []
+    fields = ["grenade_entity_id", "grenade_type", "steamid", "tick"]
+    projectiles = df.loc[df["grenade_type"].isin(PROJECTILES), fields].copy()
+    del df
+    projectiles.sort_values(["grenade_entity_id", "tick"], inplace=True)
+    gap = projectiles.groupby(fields[:-1], dropna=False)["tick"].diff()
+    return projectiles[gap.isna() | (gap > 1)].to_dict("records")
+
+
+def recover_throws(parser, data, frames, progress):
+    """An attempted weapon_fire can be cancelled by death. Require a real spawn."""
+    progress("projectiles")
+    spawns = [
+        s for s in projectile_starts(parser) if live_round(data["rounds"], s["tick"])
+    ]
+    if not spawns:
+        return []
+    fire = defaultdict(list)
+    for raw in frames.get("weapon_fire", []):
+        weapon = (text(raw.get("weapon")) or "").removeprefix("weapon_")
+        owner = alias(data["demo"], raw.get("user_steamid"))
+        r = live_round(data["rounds"], raw["tick"])
+        if owner and r and weapon in FIRE and not raw.get("is_warmup_period"):
+            fire[owner, r["round"]].append((raw["tick"], weapon))
+    ticks = sorted({int(s["tick"]) for s in spawns})
+    progress("releasePositions", len(ticks))
+    players = parser.parse_ticks(PROPS, ticks=ticks)
+    actors = {
+        (alias(data["demo"], a.get("steamid")), a["tick"]): a
+        for a in players.to_dict("records")
+    }
+    throws = []
+    for s in spawns:
+        owner = alias(data["demo"], s.get("steamid"))
+        tick = int(s["tick"])
+        weapon = PROJECTILES[s["grenade_type"]]
+        if weapon == "fire":
+            r = live_round(data["rounds"], tick)
+            choices = [
+                w for t, w in fire[owner, r["round"]] if 0 <= tick - t <= RATE // 2
+            ]
+            if len(choices) == 1:
+                weapon = choices[0]
+        actor = actors.get((owner, tick), {}) if owner else {}
+        row = {
+            "tick": tick,
+            "weapon": weapon,
+            "throw_source": "projectile",
+            "user_steamid": s.get("steamid"),
+        }
+        row.update({"user_" + k: actor.get(k) for k in PROPS})
+        throws.append(row)
+    return throws
+
+
+def extract(parser, data, kind, progress=silent):
     parsed = parser.parse_events(INPUTS[kind], player=PROPS, other=["is_warmup_period"])
     frames = {name: df.to_dict("records") for name, df in parsed}
-    return normalize(kind, frames, data)
+    rows = normalize(kind, frames, data)
+    if kind == "grenades" and not rows:
+        frames["grenade_thrown"] = recover_throws(parser, data, frames, progress)
+        rows = normalize(kind, frames, data)
+    return rows
 
 
 def synthetic(data, kind):
@@ -438,6 +514,7 @@ def synthetic(data, kind):
                 z=-400,
             )
             if kind == "grenades":
+                row["throw_source"] = "synthetic"
                 if n == 3 and i == 1:
                     row["effect_status"] = "unmatched"
                 else:

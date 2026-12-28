@@ -43,4 +43,4 @@ py -3.10 -m venv .venv
 .\.venv\Scripts\python tools/build_windows.py
 ```
 
-The script rebuilds `dist/v1.2-preview.2/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview.2/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` and `python -m tests.browser_progress` from the repository root.
+The script rebuilds `dist/v1.2-preview.3/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview.3/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` and `python -m tests.browser_progress` from the repository root.

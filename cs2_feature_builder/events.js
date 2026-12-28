@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 export const labels = {
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.2 preview 2','v1.2 本地预览 2'],
+  previewVersion:['v1.2 preview 3','v1.2 本地预览 3'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],
   movementHelp:['Living players sampled from freeze end. Speed is horizontal displacement per second between adjacent samples. Gaps stay blank.','从冻结结束开始采样存活选手。速度为相邻样本的水平位移除以时间，采样中断时留空。'],
   visitsHelp:['One observed stay per row. Filter by first observation. Samples are 0.25 s apart. A signal gap or death leaves the exit and duration blank.','每行一段连续停留，按首次观测时间筛选。每 0.25 秒采样，死亡或丢失观测时离开时间和时长留空。'],
@@ -18,7 +18,7 @@ export const labels = {
   fromBox:['Use a box drawn in Round features','使用逐回合特征中画好的框'],
   visitTime:['Time filters apply to entry. Specify an exact game label or use XYZ bounds to separate floors.','按进入时间筛选。可输入精确的区域标签，或用三维框区分上下层。'],
   snapTime:['Seconds from freeze end, 0–300. Rounds already over are omitted.','冻结结束后 0–300 秒。跳过该时刻已结束的回合。'],
-  grenadesHelp:['One row per throw. Time and place refer to release. Effect columns use later events. Missing or ambiguous matches stay blank.','每行一次投掷。时间和位置取投掷时点，生效列来自后续事件，缺失或有歧义时留空。'],
+  grenadesHelp:['Time and position refer to the thrower at release. Demos without throw events use projectile spawns. Later effect positions stay blank when unknown.','时间和位置取自出手时的选手。缺少投掷事件时按道具首次飞出的时点还原。生效位置来自后续事件，无法确认时留空。'],
   killsHelp:['One row per death. Filters describe the attacker. Distance is between the players at the event, in world units.','每行一次死亡事件。按击杀者筛选，距离为事件发生时双方的三维距离，单位为游戏世界坐标。'],
   damageHelp:['One row per hurt event. Damage is the raw game value and may exceed remaining HP. Filters describe the attacker.','每行一次受伤事件。按攻击者筛选，游戏记录的原始伤害可能超过剩余血量。'],
   rowCount:['rows','条记录'], selected:['selected','已选'], filter:['Event filters','事件筛选'], output:['Export columns','导出字段'],
@@ -31,6 +31,7 @@ export const labels = {
   eventPlace:['Place label','位置标签'], playerId:['Player ID','选手 ID']
 };
 const columnNames = {
+  throw_source:['Throw source','投掷依据'],
   step_s:labels.step_s, delta_xy:['XY displacement','水平位移'],speed_xy:['XY speed','水平速度'],carries_bomb:['Carries C4','携带雷包'],health:['Health','生命值'],
   visit_no:['Visit number','第几次停留'],exit_s:['Exit (s)','离开秒数'],exit_reason:['End reason','结束原因'],action:labels.action,site_id:['Site ID','包点编号'],site:['Inferred site','推断包点'],has_kit:['Defuse kit','拆弹器'],
   alive:['Alive','存活'],balance:['Cash','现金'],equip_value:['Equipment value','装备价值'],team_equip:['Team equipment','本方装备总值'],equip_diff:['Equipment gap','双方装备差'],

@@ -1,4 +1,10 @@
-# CS2 Feature Builder v1.2 · 本地预览 2 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 3 / Local preview
+
+## 查看所有人的投掷位置
+
+点「道具投掷」，地图设为 `*` 或录像对应的地图，再选录像。点「只看燃烧类」，阵营、回合、选手、标签和时间留空，点「运行预览」。XYZ 为出手时选手位置。勾选生效 XYZ 可查看能明确关联的起火点。切换到另一份录像前请检查地图和筛选项。
+
+本版会复查旧版的空道具缓存。没有正式投掷事件的录像会额外读取投射物轨迹，并在出手时刻查询选手坐标。此过程可能需要更多内存，首次修复需有原始录像。
 
 ## 查看解析进度
 
@@ -33,6 +39,8 @@
 明细表用于复盘，不受逐回合特征的时间截止保护。请勿把后续离开时间、售出标记、投掷效果等信息用于预测过去。首读轨迹可能较慢，区域进出和不同步长会复用同一份缓存。更改装备快照时点可能需要原始录像。合成样例用于演示操作，不能替代真实比赛。
 
 ## Try it in English
+
+Select **Grenades** with map `*`, choose your demo and click **Fire only**. Leave other filters blank and run the preview. The preview rechecks older empty grenade caches against the original demo and can recover releases from projectile spawns when live throw events are absent. Recovery may need more memory.
 
 Run `CS2-Feature-Builder.exe` with the entire extracted folder intact. Keep the console open. Click **EN** to use English. Stop the server with Ctrl+C. This is a local preview. The public v1.1 package does not include these five tables.
 

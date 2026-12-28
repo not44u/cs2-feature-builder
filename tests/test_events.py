@@ -64,6 +64,141 @@ class EventTests(unittest.TestCase):
         self.assertEqual([r["effect_status"] for r in rows], ["ambiguous", "ambiguous"])
         self.assertNotEqual(rows[0]["event_id"], rows[1]["event_id"])
 
+    def test_projectile_fallback_uses_release_tick_not_weapon_fire(self):
+        # No grenade_thrown event. A second attempted throw never spawned.
+        def records(rows):
+            return Mock(to_dict=Mock(return_value=rows))
+
+        parser = Mock()
+        fire = {
+            "user_steamid": "123",
+            "tick": 10001,
+            "user_X": 1,
+            "weapon": "weapon_incgrenade",
+        }
+        parser.parse_events.return_value = [
+            (
+                "weapon_fire",
+                records(
+                    [fire, dict(fire, tick=10400), dict(fire, weapon="weapon_ak47")]
+                ),
+            ),
+            (
+                "inferno_startburn",
+                records([dict(fire, tick=10090, x=701, entityid=88)]),
+            ),
+        ]
+        actor = {
+            "steamid": "123",
+            "tick": 10008,
+            "team_num": 3,
+            "last_place_name": "Banana",
+            "X": 31,
+            "Y": 52,
+            "Z": -10,
+        }
+        parser.parse_ticks.return_value = records([actor])
+        spawn = {
+            "steamid": "123",
+            "tick": 10008,
+            "grenade_type": "CMolotovProjectile",
+            "grenade_entity_id": 88,
+        }
+        with unittest.mock.patch.object(
+            events, "projectile_starts", return_value=[spawn, dict(spawn, tick=9980)]
+        ):
+            rows = events.extract(parser, self.data, "grenades")
+        self.assertEqual(len(rows), 1)
+        r = rows[0]
+        self.assertEqual(
+            (r["tick"], r["weapon"], r["place"], r["x"], r["effect_x"]),
+            (10008, "incgrenade", "Banana", 31, 701),
+        )
+        self.assertEqual(r["throw_source"], "projectile")
+        self.assertEqual(parser.parse_ticks.call_args.kwargs["ticks"], [10008])
+
+    def test_native_grenades_do_not_trigger_second_count(self):
+        parser = Mock()
+        a = {"tick": 10010, "weapon": "molotov", "user_steamid": "123"}
+        parser.parse_events.return_value = [
+            ("grenade_thrown", Mock(to_dict=Mock(return_value=[a]))),
+            (
+                "weapon_fire",
+                Mock(to_dict=Mock(return_value=[dict(a, weapon="weapon_molotov")])),
+            ),
+        ]
+        rows = events.extract(parser, self.data, "grenades")
+        self.assertEqual([r["throw_source"] for r in rows], ["grenade_thrown"])
+        parser.parse_grenades.assert_not_called()
+
+    def test_projectile_segments_ignore_inventory_and_reused_id(self):
+        try:
+            import pandas as pd
+        except ImportError:
+            self.skipTest("pandas not installed")
+        parser = Mock()
+        parser.parse_grenades.return_value = pd.DataFrame(
+            {
+                "tick": [11, 10, 12, 33, 35, 35, 80],
+                "steamid": ["1"] * 6 + ["2"],
+                "grenade_entity_id": [42] * 7,
+                "grenade_type": ["CMolotovProjectile"] * 6 + ["CMolotovGrenade"],
+            }
+        )
+        self.assertEqual(
+            [s["tick"] for s in events.projectile_starts(parser)], [10, 33, 35]
+        )
+
+    def test_unknown_fire_subtype_and_missing_player_stay_unknown(self):
+        parser = Mock()
+        parser.parse_events.return_value = []
+        parser.parse_ticks.return_value.to_dict.return_value = []
+        spawn = {
+            "steamid": "123",
+            "tick": 10008,
+            "grenade_type": "CMolotovProjectile",
+            "grenade_entity_id": 88,
+        }
+        with unittest.mock.patch.object(
+            events, "projectile_starts", return_value=[spawn]
+        ):
+            self.data["datasets"]["grenades"] = events.extract(
+                parser, self.data, "grenades"
+            )
+        self.doc["filters"] = {"weapon": "fire"}
+        (row,) = events.project(self.doc, self.data)
+        self.assertEqual(row["weapon"], "fire")
+        self.assertIsNone(row["x"])
+        self.doc["filters"] = {"weapon": "molotov"}
+        self.assertFalse(events.project(self.doc, self.data))
+
+    def test_stale_empty_grenade_cache_requests_original_only_once(self):
+        with tempfile.TemporaryDirectory() as root:
+            cache = Path(root)
+            path = cache / "synthetic.dem"
+            path.write_bytes(b"synthetic")
+            digest = frames.sha256(path)
+            target = cache / (digest + frames.SUFFIX)
+            frames.save(
+                target,
+                {
+                    **self.data,
+                    "demo": digest,
+                    "version": frames.VERSION,
+                    "datasets": {"grenades": [], "damage": []},
+                },
+            )
+            with self.assertRaises(frames.NeedsDemo):
+                frames.source(self.doc, target)
+            with unittest.mock.patch.object(
+                events, "extract", return_value=[]
+            ) as extract:
+                frames.source(self.doc, path, cache=cache, factory=Mock())
+                data, stats = frames.source(self.doc, target)
+            self.assertIn("damage", data["datasets"])
+            self.assertFalse(stats["fresh"])
+            extract.assert_called_once()
+
     def test_combat_damage_and_pseudonyms(self):
         raw = {
             "tick": 10400,

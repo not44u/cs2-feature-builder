@@ -5,7 +5,7 @@ const phases = {
   validating:1, checking:1, reading:1,
   fingerprint:2, waiting:2, cache:2,
   timeline:3,
-  snapshots:4, trades:4, extracting:4, payments:4,
+  snapshots:4, trades:4, extracting:4, payments:4, projectiles:4, releasePositions:4,
   verify:5, saving:5, building:6
 };
 export const progressLabels = {
@@ -15,6 +15,8 @@ export const progressLabels = {
   waiting:['Waiting for another local task','等待本机其他解析任务完成'],cache:['Checking local cache','正在检查本地缓存'],
   timeline:['Identifying live rounds','正在识别正式回合'],snapshots:['Reading player snapshots','正在提取选手快照'],
   trades:['Reading kills and trades','正在提取击杀与补枪'],extracting:['Extracting','正在提取'],
+  projectiles:['Locating projectile spawns','正在从道具轨迹定位出手时刻'],
+  releasePositions:['Reading thrower positions','正在读取投掷者出手位置'],
   payments:['Checking cash changes','正在核对现金变化'],tickCount:['time points','个时间点'],
   verify:['Verifying demo contents','正在复核录像完整性'],saving:['Saving local cache','正在保存本地缓存'],
   building:['Building preview','正在生成预览'],nativeHint:['Large demos can take longer here','大文件在此步骤可能需要较长时间'],

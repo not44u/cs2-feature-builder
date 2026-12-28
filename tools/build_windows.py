@@ -10,8 +10,8 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist" / "v1.2-preview.2"
-NAME = "CS2-Feature-Builder-v1.2-preview.2-Windows-x64"
+DIST = ROOT / "dist" / "v1.2-preview.3"
+NAME = "CS2-Feature-Builder-v1.2-preview.3-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 
