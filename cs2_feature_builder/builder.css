@@ -58,3 +58,21 @@ tr:hover{background:#202d39}.active{color:var(--mint);background:#1b302f}.null{c
  .segment button,#tabs button{padding:5px 8px}#tabs{gap:3px}.hero .button{padding:9px 10px}
  #run{margin:0;width:100%}#bounds{grid-template-columns:1fr 1fr}
 }
+#datasets{gap:12px;padding:0 0 14px}
+#datasets button{color:#bacbd9;background:transparent;border-color:transparent;padding:7px 14px}
+#datasets button[aria-pressed=true]{background:#203a37;border-color:#397564;color:var(--mint)}
+#datasets button:hover{border-color:#397564}
+#eventEditor{display:grid;grid-template-columns:minmax(300px,0.85fr) 2fr;gap:14px}
+.eventInputs,.checks{display:grid;gap:14px;padding:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.eventInputs span{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
+.eventInputs select{width:100%}#eventEditor p{padding:0 16px 16px}
+#eventEditor .heading .push{color:var(--mint);font-size:13px}
+#eventEditor .heading h2+button{margin-left:auto;color:var(--orange)}
+.checks{grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:8px}
+.checks label{display:flex;align-items:center;gap:9px;border:1px solid var(--border);padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13px}
+.checks label:has(:checked){border-color:#36564f;background:#1a302e}
+.checks label:hover{border-color:var(--mint)}
+.checks input{accent-color:var(--mint);width:15px;height:15px}
+.checks code{display:block;color:var(--muted);font:11px/1.6 Consolas,monospace}
+@media(max-width:920px){#eventEditor{grid-template-columns:1fr}.eventInputs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.eventInputs{grid-template-columns:repeat(2,minmax(0,1fr))}#datasets{gap:5px}#datasets button{padding:6px 8px}.checks{padding:10px;grid-template-columns:repeat(2,minmax(0,1fr))}}

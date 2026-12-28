@@ -235,6 +235,19 @@ def source(doc, path=None, digest=None, cache=CACHE, factory=parser_for):
         check(
             doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"]
         )
+        kind = doc.get("dataset")
+        if kind:
+            from .events import extract
+
+            tables = data.setdefault("datasets", {})
+            fresh = kind not in tables
+            if fresh:
+                if path is None:
+                    raise NeedsDemo(NEED_SOURCE)
+                tables[kind] = extract(parser or factory(path), data, kind)
+                check(sha256(path) == digest, "Demo changed / 文件在解析期间已更改")
+                save(file, data)
+            return data, {"ticks": 0, "fresh": fresh}
         ticks, deaths = needed(data, doc)
         if ticks or deaths:
             if path is None:

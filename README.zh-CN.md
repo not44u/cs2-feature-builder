@@ -1,16 +1,36 @@
 # CS2 Feature Builder
 
-[English](README.md) · [Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.0.1/CS2-Feature-Builder-v1.0.1-Windows-x64.zip) · [v1.0.1 版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.0.1) · [示例模板](examples/nuke.json)
+[English](README.md) · [Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) · [v1.1 版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.1) · [示例模板](examples/nuke.json)
 
 **自由定义特征，从 CS2 录像中提取数据，构建自己的数据集。**
 
-每回合一行。 选择时间、区域、阵营和装备，组合条件、计算装备差或关联首杀与补枪。可预览并导出 CSV、Parquet 和 Excel。全程在本机运行，支持中英文切换。
+**还想分析哪些数据？** 欢迎[在 GitHub Issues 留言](https://github.com/not44u/cs2-feature-builder/issues/new?title=%E5%88%86%E6%9E%90%E5%BB%BA%E8%AE%AE%20-%20)。一句话说说你想通过录像弄清的问题就行，也可以列出想导出的字段。请勿上传私人录像或真实选手 ID。
+
+可按回合、投掷、击杀或伤害事件逐条导出。 选择时间、区域、阵营和装备，组合条件、计算装备差或关联首杀与补枪。可预览并导出 CSV、Parquet 和 Excel。全程在本机运行，支持中英文切换。
 
 ![用合成的 Nuke 回合演示特征构建器](builder.zh-CN.png)
 
+## 只看燃烧类道具
+
+点「道具投掷」→「只看燃烧类」，勾选投掷秒数、事件 ID、选手 ID、阵营、投掷区域及 XYZ，运行预览后导出。[燃烧类模板](examples/fire.json) 同时包含燃烧瓶和燃烧弹。「击杀」和「伤害」支持按攻击者筛选，可查看双方位置、武器和命中部位。切换数据集时分别保留编辑状态。
+
+![合成回合中的燃烧类道具筛选](grenades.zh-CN.png)
+
+```sh
+python -m cs2_feature_builder features --example --template examples/fire.json --out fire
+python -m cs2_feature_builder features ./matches --dataset grenades --weapon fire --side CT --to-s 30 --columns demo,round,time_s,event_id,player_id,place,x,y,z
+python -m cs2_feature_builder features ./matches --dataset kills --weapon ak47 --format parquet
+python -m cs2_feature_builder features ./matches --dataset damage --place Ramp --format xlsx
+```
+
+每种事件单独导出一张同名表。批量分析建议勾选 `demo` 和 `event_id`。事件 ID 在筛选前生成，同一录像内每种事件的编号唯一。同一份录像的匿名选手 ID 可跨表关联。时间范围为冻结结束后的秒数，包含起止时点。只统计冻结结束到已确认回合结束之间的事件。首次解析所选类别后，可直接利用缓存改筛选和勾选字段。
+
+- 道具来自 `grenade_thrown`。投掷位置和标签属于投掷者，生效坐标来自起火或引爆事件。只在同回合、同选手、同类道具且 3 秒内（烟和诱饵弹为 10 秒）唯一对应时关联。无法确定则留空。持续时间还须有相同实体 ID 的结束事件。若以投掷时刻为预测截止点，请排除后续生效字段。
+- 击杀表对应 `player_death`，包含攻击者不明的死亡。伤害表对应 `player_hurt`，保留游戏记录的原始伤害，可能超过剩余血量。距离为事件发生时双方的三维距离，单位为游戏世界坐标。缺失值留空。
+
 ## 先试 Nuke 铁板
 
-1. 完整解压 [Windows 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.0.1/CS2-Feature-Builder-v1.0.1-Windows-x64.zip)，双击 `CS2-Feature-Builder.exe` 或 `Start.cmd`，保留控制台窗口。无需另装 Python。程序未做数字签名，可用 PowerShell 运行 `Get-FileHash .\CS2-Feature-Builder-v1.0.1-Windows-x64.zip`，与 [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.0.1/SHA256SUMS.txt) 核对。
+1. 完整解压 [Windows 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip)，双击 `CS2-Feature-Builder.exe` 或 `Start.cmd`，保留控制台窗口。无需另装 Python。程序未做数字签名，可用 PowerShell 运行 `Get-FileHash .\CS2-Feature-Builder-v1.1-Windows-x64.zip`，与 [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/SHA256SUMS.txt) 核对。
 2. [特征构建器](http://127.0.0.1:18913/) 默认显示 6 个合成回合。第 1 局冻结结束 20 秒时，CT 铁板有 2 人，外场恰好 1 人。点 `setup` 查看条件 `ct_ramp >= 2 and ct_outside == 1`。第 2 局铁板有 0 名 CT，第 3 局已提前结束，人数留空。
 3. 选中 `ct_ramp` 后点「复制」，给新列改名。在右侧位置预览上拖出 XY 框，调整 Z 高度后点「运行预览」。比较三维框与标签统计的差异。新增公式时，可点击前面的列名插入引用。
 4. 在「地图」中填写实际地图名，混合地图用 `*`。点击「选择录像」，一次可选多个已解压的 `.dem`。查看错误提示和有效局数，选表及格式后点「导出当前表」。预览最多 200 行，导出包含所有成功解析的录像，内容相同的文件只计一次。
@@ -27,7 +47,7 @@ python -m cs2_feature_builder features --example --out sample-output
 python -m cs2_feature_builder features ./matches --template examples/nuke.json --format parquet --out round-output
 ```
 
-免安装版可把 `python -m cs2_feature_builder` 换成 `.\CS2-Feature-Builder.exe`。命令 `features` 可接多个文件或目录，递归查找录像，支持 `csv`、`parquet`、`xlsx`。每次会在 `--out` 下写入四张表，覆盖同名文件，建议分目录保存。单个文件出错时继续处理其他文件，最终返回非零退出码。
+免安装版可把 `python -m cs2_feature_builder` 换成 `.\CS2-Feature-Builder.exe`。命令 `features` 可接多个文件或目录，递归查找录像，支持 `csv`、`parquet`、`xlsx`。逐回合模式会在 `--out` 下写入四张表，覆盖同名文件，建议分目录保存。单个文件出错时继续处理其他文件，最终返回非零退出码。
 
 ## 字段与时间口径
 

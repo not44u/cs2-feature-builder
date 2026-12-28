@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "map": "*",
+  "dataset": "grenades",
+  "filters": {"weapon": "fire"},
+  "columns": ["demo", "round", "time_s", "player_id", "side", "weapon", "place", "event_id", "x", "y", "z", "effect_s", "effect_status"]
+}

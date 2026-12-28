@@ -68,7 +68,36 @@ def exercise(page, directory):
     expect(page).to_have_title("CS2 Feature Builder")
     page.reload()
     expect(page.locator("#saved option[value=Test]")).to_have_count(1)
+    expect(page.locator("tbody tr")).to_have_count(6)
     page.select_option("#saved", "Test")
+    expect(page.locator("#list button")).to_have_count(10)
+
+
+def event_checks(page, directory):
+    page.click("#dataset-grenades")
+    page.wait_for_selector("tbody tr")
+    page.select_option("#filter-weapon", "fire")
+    page.check("#col-effect_status")
+    page.uncheck("#col-y")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(12)
+    expect(page.locator("th").last).to_have_text("effect_status")
+    page.select_option("#filter-side", "CT")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(6)
+    with page.expect_download() as download:
+        page.click("#download")
+    path = directory / "grenades.csv"
+    download.value.save_as(path)
+    rows = path.read_text(encoding="utf-8-sig").splitlines()
+    assert "effect_status" in rows[0] and all("incgrenade" in line for line in rows[1:])
+    for kind in ("kills", "damage"):
+        page.click("#dataset-" + kind)
+        expect(page.locator("tbody tr")).to_have_count(12)
+    page.click("#dataset-grenades")
+    expect(page.locator("#filter-weapon")).to_have_value("fire")
+    page.wait_for_selector("tbody tr")
+    page.click("#dataset-rounds")
     expect(page.locator("#list button")).to_have_count(10)
 
 
@@ -88,6 +117,7 @@ if __name__ == "__main__":
             page.goto(f"http://127.0.0.1:{server.server_port}/")
             with tempfile.TemporaryDirectory() as tmp:
                 exercise(page, Path(tmp))
+                event_checks(page, Path(tmp))
             assert not errors, errors
         finally:
             browser.close()

@@ -17,6 +17,7 @@ __pycache__/
 *.csv
 *.json
 !examples/nuke.json
+!examples/fire.json
 *.xlsx
 *.spec
 *.jsonl

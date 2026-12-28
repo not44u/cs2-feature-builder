@@ -1,0 +1,470 @@
+"""Coach-facing event rows. Cache only normalized, pseudonymous data."""
+
+import hashlib
+import math
+import re
+from collections import defaultdict
+
+from .frames import RATE, missing
+from .recipe import check, number
+
+COMMON = [
+    "demo",
+    "map",
+    "round",
+    "event_id",
+    "time_s",
+    "tick",
+    "player_id",
+    "side",
+    "weapon",
+    "place",
+    "x",
+    "y",
+    "z",
+]
+TARGET = [
+    "victim_id",
+    "victim_side",
+    "victim_place",
+    "victim_x",
+    "victim_y",
+    "victim_z",
+    "distance_units",
+    "relation",
+    "hitgroup",
+]
+EFFECT = [
+    "effect_s",
+    "effect_x",
+    "effect_y",
+    "effect_z",
+    "end_s",
+    "duration_s",
+    "effect_status",
+]
+FIELDS = {
+    "grenades": COMMON + EFFECT,
+    "kills": COMMON
+    + TARGET
+    + ["headshot", "through_smoke", "penetrations", "noscope", "assister_id"],
+    "damage": COMMON + TARGET + ["dmg_health", "dmg_armor", "hp_after", "armor_after"],
+}
+DEFAULTS = {
+    "grenades": [
+        "round",
+        "time_s",
+        "player_id",
+        "side",
+        "weapon",
+        "place",
+        "event_id",
+        "x",
+        "y",
+        "z",
+    ],
+    "kills": [
+        "round",
+        "time_s",
+        "player_id",
+        "side",
+        "weapon",
+        "place",
+        "victim_id",
+        "victim_place",
+        "headshot",
+        "distance_units",
+    ],
+    "damage": [
+        "round",
+        "time_s",
+        "player_id",
+        "side",
+        "weapon",
+        "place",
+        "victim_id",
+        "dmg_health",
+        "hp_after",
+        "hitgroup",
+    ],
+}
+TYPES = {
+    **dict.fromkeys(
+        [
+            "demo",
+            "map",
+            "event_id",
+            "player_id",
+            "side",
+            "weapon",
+            "place",
+            "victim_id",
+            "victim_side",
+            "victim_place",
+            "relation",
+            "assister_id",
+            "effect_status",
+        ],
+        "text",
+    ),
+    "hitgroup": "text",
+    **dict.fromkeys(
+        [
+            "round",
+            "tick",
+            "penetrations",
+            "dmg_health",
+            "dmg_armor",
+            "hp_after",
+            "armor_after",
+        ],
+        "int",
+    ),
+    **dict.fromkeys(["headshot", "through_smoke", "noscope"], "bool"),
+}
+PROPS = ["X", "Y", "Z", "team_num", "last_place_name"]
+START = {
+    "inferno_startburn": "fire",
+    "smokegrenade_detonate": "smokegrenade",
+    "flashbang_detonate": "flashbang",
+    "hegrenade_detonate": "hegrenade",
+    "decoy_started": "decoy",
+}
+END = {
+    "inferno_expire": "fire",
+    "smokegrenade_expired": "smokegrenade",
+    "decoy_detonate": "decoy",
+}
+FIRE = ("incgrenade", "molotov")
+INPUTS = {
+    "grenades": ["grenade_thrown", *START, *END],
+    "kills": ["player_death"],
+    "damage": ["player_hurt"],
+}
+
+
+def template(kind):
+    return {
+        "version": 1,
+        "map": "*",
+        "dataset": kind,
+        "filters": {},
+        "columns": DEFAULTS[kind].copy(),
+    }
+
+
+def validate(doc):
+    check(
+        isinstance(doc, dict)
+        and set(doc) == {"version", "map", "dataset", "filters", "columns"}
+        and type(doc["version"]) is int
+        and doc["version"] == 1,
+        "Invalid event template / 事件模板无效",
+    )
+    kind, filters, columns = doc["dataset"], doc["filters"], doc["columns"]
+    check(isinstance(kind, str) and kind in FIELDS, "Unknown dataset / 未知数据集")
+    check(
+        isinstance(doc["map"], str) and re.fullmatch(r"\*|[a-z0-9_]{1,64}", doc["map"]),
+        "Invalid map / 地图无效",
+    )
+    check(
+        isinstance(columns, list)
+        and 1 <= len(columns) <= len(FIELDS[kind])
+        and all(isinstance(k, str) and k in FIELDS[kind] for k in columns)
+        and len(set(columns)) == len(columns),
+        "Select unique columns / 至少选择一个列名且不能重复",
+    )
+    check(
+        isinstance(filters, dict)
+        and filters.keys()
+        <= {"side", "player_id", "weapon", "place", "from_s", "to_s"},
+        "Invalid filters / 筛选条件无效",
+    )
+    check(filters.get("side", "any") in ("CT", "T", "any"), "Invalid side / 阵营无效")
+    if kind == "grenades":
+        check(
+            filters.get("weapon", "") in ("", *FIRE, *START.values()),
+            "Invalid grenade type / 道具类型无效",
+        )
+    for key in ("player_id", "weapon", "place"):
+        val = filters.get(key, "")
+        check(
+            isinstance(val, str)
+            and len(val) <= 64
+            and val.strip() == val
+            and (not val or val.isprintable()),
+            "Invalid / 无效 " + key,
+        )
+    low, high = filters.get("from_s", 0), filters.get("to_s", 3600)
+    check(
+        number(low, 0, 3600) and number(high, low, 3600),
+        "Check time range / 检查起止秒数",
+    )
+
+
+def project(doc, data):
+    validate(doc)
+    check(doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"])
+    kind, f = doc["dataset"], doc["filters"]
+    rows = []
+    for row in data["datasets"][kind]:
+        if not f.get("from_s", 0) <= row["time_s"] <= f.get("to_s", math.inf):
+            continue
+        if f.get("side", "any") not in ("any", row["side"]):
+            continue
+        if any(f.get(key) and f[key] != row[key] for key in ("player_id", "place")):
+            continue
+        w = f.get("weapon", "").lower()
+        if (
+            w
+            and w != (row["weapon"] or "").lower()
+            and not (w == "fire" and kind == "grenades" and row["weapon"] in FIRE)
+        ):
+            continue
+        full = dict(row, demo=data["demo"], map=data["map"])
+        rows.append({col: full.get(col) for col in doc["columns"]})
+    return rows
+
+
+def text(value):
+    # Only game labels and weapon names, never arbitrary user strings.
+    if isinstance(value, str) and re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9 _./'-]{0,63}", value
+    ):
+        return value
+    return None
+
+
+def alias(digest, value):
+    if missing(value) or str(value) in ("", "0", "0.0"):
+        return None
+    return "P" + hashlib.sha256(f"{digest}:{value}".encode()).hexdigest()[:10].upper()
+
+
+def val(raw, key):
+    v = raw.get(key)
+    return None if missing(v) else v
+
+
+def point(raw, prefix=""):
+    return [val(raw, prefix + axis) for axis in ("XYZ" if prefix else "xyz")]
+
+
+def player(raw, prefix, digest, target=False):
+    root = "victim_" if target else ""
+    return {
+        "victim_id" if target else "player_id": alias(
+            digest, raw.get(prefix + "steamid")
+        ),
+        root + "side": {2: "T", 3: "CT"}.get(raw.get(prefix + "team_num")),
+        root + "place": text(raw.get(prefix + "last_place_name")),
+        **dict(zip((root + a for a in "xyz"), point(raw, prefix))),
+    }
+
+
+def live_round(rounds, tick):
+    return next(
+        (r for r in rounds if r["end"] is not None and r["start"] <= tick <= r["end"]),
+        None,
+    )
+
+
+def base(r, tick, event_id):
+    return {
+        "round": r["round"],
+        "event_id": event_id,
+        "tick": tick,
+        "time_s": (tick - r["start"]) / RATE,
+    }
+
+
+def combat(row, raw, digest, kind):
+    row.update(player(raw, "user_", digest, True))
+    a, b = row["side"], row["victim_side"]
+    if not a or not b or not row["player_id"] or not row["victim_id"]:
+        relation = None
+    elif row["player_id"] == row["victim_id"]:
+        relation = "self"
+    else:
+        relation = "ally" if a == b else "enemy"
+    row.update(
+        relation=relation,
+        hitgroup=text(str(raw["hitgroup"]))
+        if val(raw, "hitgroup") is not None
+        else None,
+    )
+    p, q = point(raw, "attacker_"), point(raw, "user_")
+    row["distance_units"] = None if None in p + q else math.dist(p, q)
+    if kind == "kills":
+        row.update(
+            headshot=val(raw, "headshot"),
+            through_smoke=val(raw, "thrusmoke"),
+            noscope=val(raw, "noscope"),
+            penetrations=val(raw, "penetrated"),
+            assister_id=alias(digest, raw.get("assister_steamid")),
+        )
+    else:
+        row.update(
+            dmg_health=val(raw, "dmg_health"),
+            dmg_armor=val(raw, "dmg_armor"),
+            hp_after=val(raw, "health"),
+            armor_after=val(raw, "armor"),
+        )
+
+
+def effects(rows, frames, data):
+    """Associate within round, player and family. Never guess among overlapping launches."""
+    starts, ends = defaultdict(list), defaultdict(list)
+    rounds = {r["round"]: r for r in data["rounds"]}
+    for name, family in {**START, **END}.items():
+        for raw in frames.get(name, []):
+            r = live_round(data["rounds"], raw["tick"])
+            pid = alias(data["demo"], raw.get("user_steamid"))
+            if r and pid and not raw.get("is_warmup_period"):
+                key = (r["round"], pid, family)
+                (starts if name in START else ends)[key].append(raw)
+    groups = defaultdict(list)
+    for row in rows:
+        family = "fire" if row["weapon"] in FIRE else row["weapon"]
+        groups[row["round"], row["player_id"], family].append(row)
+        row["effect_status"] = "unmatched"
+    for key, throws in groups.items():
+        r = rounds[key[0]]
+        limit = (10 if key[2] in ("smokegrenade", "decoy") else 3) * RATE
+        candidates = [
+            [e for e in starts[key] if 0 <= e["tick"] - row["tick"] <= limit]
+            for row in throws
+        ]
+        for row, options in zip(throws, candidates):
+            if not options:
+                continue
+            if (
+                len(options) != 1
+                or sum(options[0] in group for group in candidates) != 1
+            ):
+                row["effect_status"] = "ambiguous"
+                continue
+            e = options[0]
+            row.update(
+                effect_s=(e["tick"] - r["start"]) / RATE, effect_status="matched"
+            )
+            row.update(dict(zip(("effect_x", "effect_y", "effect_z"), point(e))))
+            expiries = [
+                x
+                for x in ends[key]
+                if x["tick"] >= e["tick"]
+                and val(e, "entityid") is not None
+                and val(x, "entityid") == e["entityid"]
+            ]
+            if len(expiries) == 1:
+                tick = expiries[0]["tick"]
+                row.update(
+                    end_s=(tick - r["start"]) / RATE,
+                    duration_s=(tick - e["tick"]) / RATE,
+                )
+
+
+def normalize(kind, frames, data):
+    grenade = kind == "grenades"
+    rows = []
+    source = frames.get(INPUTS[kind][0], [])
+    for raw in sorted(source, key=lambda x: x["tick"]):
+        tick = int(raw["tick"])
+        r = live_round(data["rounds"], tick)
+        if not r or raw.get("is_warmup_period"):
+            continue
+        row = base(r, tick, f"{kind[0].upper()}{len(rows) + 1:05}")
+        row.update(player(raw, "user_" if grenade else "attacker_", data["demo"]))
+        row["weapon"] = text(raw.get("weapon"))
+        if not grenade:
+            combat(row, raw, data["demo"], kind)
+        rows.append(row)
+    if grenade:
+        effects(rows, frames, data)
+    return rows
+
+
+def extract(parser, data, kind):
+    parsed = parser.parse_events(INPUTS[kind], player=PROPS, other=["is_warmup_period"])
+    frames = {name: df.to_dict("records") for name, df in parsed}
+    return normalize(kind, frames, data)
+
+
+def synthetic(data, kind):
+    """Small, invented timeline, including an unconfirmed ignition."""
+    rows = []
+    for r in data["rounds"]:
+        n = r["round"]
+        if kind == "grenades":
+            items = [
+                ("incgrenade", "CT", "Ramp", 4),
+                ("molotov", "T", "Lobby", 7),
+                ("flashbang", "T", "Outside", 9),
+                ("smokegrenade", "T", "Silo", 12),
+                ("hegrenade", "CT", "Garage", 16),
+            ]
+        else:
+            items = [("ak47", "T", "Lobby", 9), ("m4a1", "CT", "Ramp", 11)]
+        for i, (weapon, side, place, at) in enumerate(items):
+            tick = r["start"] + at * RATE + n * 4
+            if tick >= r["end"]:
+                continue
+            row = base(r, tick, f"{kind[0].upper()}{len(rows) + 1:05}")
+            row.update(
+                weapon=weapon,
+                side=side,
+                player_id="P02" if side == "CT" else "P06",
+                place=place,
+                x=420 + n * 14,
+                y=-620 + i * 140,
+                z=-400,
+            )
+            if kind == "grenades":
+                if n == 3 and i == 1:
+                    row["effect_status"] = "unmatched"
+                else:
+                    s = row["time_s"] + 1.25
+                    row.update(
+                        effect_s=s,
+                        effect_x=600 + i * 45,
+                        effect_y=-720 + n * 11,
+                        effect_z=-400,
+                        effect_status="matched",
+                    )
+                    duration = (
+                        6
+                        if weapon in FIRE
+                        else 18
+                        if weapon == "smokegrenade"
+                        else None
+                    )
+                    if duration and s + duration <= (r["end"] - r["start"]) / RATE:
+                        row.update(end_s=s + duration, duration_s=duration)
+            else:
+                row.update(
+                    victim_id="P05" if side == "T" else "P06",
+                    victim_side="CT" if side == "T" else "T",
+                    victim_place="Ramp" if side == "T" else "Lobby",
+                    victim_x=650,
+                    victim_y=-530,
+                    victim_z=-400,
+                    distance_units=math.hypot(650 - row["x"], -530 - row["y"]),
+                    relation="enemy",
+                    hitgroup="head" if i == 0 else "chest",
+                )
+                if kind == "kills":
+                    row.update(
+                        headshot=i == 0,
+                        through_smoke=False,
+                        penetrations=0,
+                        noscope=False,
+                    )
+                else:
+                    row.update(
+                        dmg_health=100 if i == 0 else 32,
+                        dmg_armor=5,
+                        hp_after=0,
+                        armor_after=80,
+                    )
+            rows.append(row)
+    return rows

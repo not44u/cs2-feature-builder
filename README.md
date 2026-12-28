@@ -1,16 +1,36 @@
 # CS2 Feature Builder
 
-[简体中文](README.zh-CN.md) · [Windows x64 ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.0.1/CS2-Feature-Builder-v1.0.1-Windows-x64.zip) · [v1.0.1 and checksums](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.0.1) · [Example template](examples/nuke.json)
+[简体中文](README.zh-CN.md) · [Windows x64 ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) · [v1.1 and checksums](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.1) · [Example template](examples/nuke.json)
 
 **Define your own features. Extract them from CS2 demos. Build your own dataset.**
 
-Each row represents one round. Choose a time, filter players by side, life, location or equipment, then build new columns with formulas and opening-kill trades. Preview and export CSV, Parquet or Excel. The interface runs locally in English or Simplified Chinese.
+**Have an analysis idea?** [Leave a suggestion on GitHub Issues](https://github.com/not44u/cs2-feature-builder/issues/new?title=Analysis%20idea%20-%20). Tell us what you want to learn from a demo and which columns would help. A short question is enough. No private demos or player IDs needed.
+
+Choose one row per round, throw, kill or damage event. Choose a time, filter players by side, life, location or equipment, then build new columns with formulas and opening-kill trades. Preview and export CSV, Parquet or Excel. The interface runs locally in English or Simplified Chinese.
 
 ![Synthetic Nuke rounds in the English feature builder](builder.png)
 
+## Find every fire grenade
+
+Open **Grenades**, click **Fire only** and select the columns you want. Run the preview and export the table. The [fire template](examples/fire.json) includes both Molotovs and incendiaries. Use **Kills** and **Damage** for attacking-player filters, victim positions, weapon and hit group. Each tab keeps its own draft.
+
+![Fire grenade selection on synthetic rounds](grenades.png)
+
+```sh
+python -m cs2_feature_builder features --example --template examples/fire.json --out fire
+python -m cs2_feature_builder features ./matches --dataset grenades --weapon fire --side CT --to-s 30 --columns demo,round,time_s,event_id,player_id,place,x,y,z
+python -m cs2_feature_builder features ./matches --dataset kills --weapon ak47 --format parquet
+python -m cs2_feature_builder features ./matches --dataset damage --place Ramp --format xlsx
+```
+
+Event templates write one table named after the dataset. Select `demo` and `event_id` to join batch results. Event IDs are assigned before filtering and unique within one demo and dataset. Pseudonymous player IDs are shared between datasets in a single demo. Time filters include both endpoints in seconds after freeze. Only events from freeze end through a verified round end are included. The cache stores the selected event family on first use. You can change columns and filters without parsing again.
+
+- **Grenades** use `grenade_thrown`. Position and place describe the thrower. Optional effect coordinates describe ignition or detonation. Association requires one unambiguous same-round, same-player and same-family match within 3 seconds (10 for smoke and decoy). Missing or ambiguous effects stay blank. Durations require a matching expiry with the same entity ID. Effect fields are future observations relative to the throw.
+- **Kills** use `player_death`, including deaths without a known attacker. **Damage** uses `player_hurt`. Damage values are raw and may exceed remaining health. Distance is measured between actor and target in game units at event time. Unknown values stay blank.
+
 ## Try the Nuke example
 
-1. Extract the **entire** [Windows ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.0.1/CS2-Feature-Builder-v1.0.1-Windows-x64.zip) and run `CS2-Feature-Builder.exe` or `Start.cmd`. Keep the console open. No Python installation is needed. The portable executable is unsigned. Compare `Get-FileHash .\CS2-Feature-Builder-v1.0.1-Windows-x64.zip` with [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.0.1/SHA256SUMS.txt).
+1. Extract the **entire** [Windows ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) and run `CS2-Feature-Builder.exe` or `Start.cmd`. Keep the console open. No Python installation is needed. The portable executable is unsigned. Compare `Get-FileHash .\CS2-Feature-Builder-v1.1-Windows-x64.zip` with [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/SHA256SUMS.txt).
 2. The [builder](http://127.0.0.1:18913/) opens with six **invented** rounds. In round 1, two live CTs have the Ramp label and one has Outside. Select `setup` to see `ct_ramp >= 2 and ct_outside == 1`. Round 2 has zero CTs at Ramp. Round 3 ended before the snapshot, so the counts are blank.
 3. Select `ct_ramp`, choose **Duplicate** and give the copy a new column name. Drag across the position preview, set the Z range, then **Run preview**. Compare the original label with your box. For a formula, add a field, choose **Formula / rule** and click earlier column names.
 4. Choose one or more unpacked `.dem` files. Change **Map** first for another map, or use `*` for all maps. Review the status and any skipped files. Select a table and format, then **Export table**. Preview shows up to 200 rows. Export includes all successful, distinct demos.
@@ -27,7 +47,7 @@ python -m cs2_feature_builder features --example --out sample-output
 python -m cs2_feature_builder features ./matches --template examples/nuke.json --format parquet --out round-output
 ```
 
-The portable executable also accepts the same subcommands in place of `python -m cs2_feature_builder`. Pass one or more files or directories to `features`. It scans directories recursively and writes four files in `--out`, replacing matching names. Use a separate output directory per run. Choose `csv`, `parquet` or `xlsx`. Individual failures are reported and cause a nonzero exit even if other files succeed.
+The portable executable also accepts the same subcommands in place of `python -m cs2_feature_builder`. Pass one or more files or directories to `features`. In round mode it scans directories recursively and writes four files in `--out`, replacing matching names. Use a separate output directory per run. Choose `csv`, `parquet` or `xlsx`. Individual failures are reported and cause a nonzero exit even if other files succeed.
 
 ## Rules and timing
 

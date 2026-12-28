@@ -9,20 +9,21 @@
 </head>
 <body>
 <header><div class="wrap row">
-  <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 13V3h10m6 0h10v10M3 19v10h10m6 0h10V19M9 16h14m-7-7v14"/></svg>CS2 Feature Builder <small>v1.0.1</small></div>
+  <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 13V3h10m6 0h10v10M3 19v10h10m6 0h10V19M9 16h14m-7-7v14"/></svg>CS2 Feature Builder <small>v1.1</small></div>
   <div class="segment push"><button id="en">EN</button><button id="zh">中文</button></div>
 </div></header>
 <main class="wrap">
   <div class="row hero">
     <div><h1 data-t="builder"></h1><div class="muted" data-t="intro"></div></div>
-    <div class="row push">
+    <div class="row push" id="fileControls">
       <button id="example" data-t="sample"></button>
       <label class="button primary" tabindex="0" id="pick"><span data-t="choose"></span>
         <input type="file" accept=".dem" multiple hidden id="files">
       </label>
     </div>
   </div>
-  <div class="row source">
+  <nav class="row" id="datasets"></nav>
+  <div class="row source" id="sourceControls">
     <span id="source"></span>
     <label class="row"><span data-t="map"></span><input id="map" list="maps" autocomplete="off"></label>
     <datalist id="maps"></datalist>
@@ -34,7 +35,8 @@
       <button id="share" data-t="share"></button>
     </div>
   </div>
-  <div class="workspace">
+  <div id="eventEditor" hidden></div>
+  <div class="workspace" id="roundEditor">
     <section class="panel fields">
       <div class="row heading"><h2 data-t="fields"></h2><span id="count"></span><button id="add" class="push" data-t="add"></button></div>
       <div id="list"></div>

@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-NAME = "CS2-Feature-Builder-v1.0.1-Windows-x64"
+NAME = "CS2-Feature-Builder-v1.1-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 
@@ -93,11 +93,14 @@ def package():
         "licenses/demoparser2.txt",
         "licenses/demoparser2-components.txt",
         "examples/nuke.json",
+        "examples/fire.json",
         "README.md",
         "README.zh-CN.md",
         "README.en.md",
         "builder.png",
         "builder.zh-CN.png",
+        "grenades.png",
+        "grenades.zh-CN.png",
     ):
         target = APP / filename
         target.parent.mkdir(exist_ok=True)

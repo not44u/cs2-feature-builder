@@ -1,7 +1,9 @@
 import {initialLanguage, preferenceKey} from './strings.js';
+import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 
 const $ = id => document.getElementById(id);
 const words = {
+  ...labels,
   builder:['Build a round dataset','构建逐回合数据集'],
   intro:['Build one row per round from local CS2 demos.','从本地 CS2 录像提取特征，每回合一行。'],
   sample:['Nuke example','Nuke 示例'], choose:['＋ Choose .dem files','＋ 选择录像（可多选）'],
@@ -49,6 +51,8 @@ const tables = ['features','later','timing','outcomes'];
 const names = ['X min','X max','Y min','Y max','Z min','Z max'];
 const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
+let catalog = {}, suggestions = {};
+const drafts = new Map();
 let dots = {}, running = false, revision = 0;
 const known = new WeakMap();
 const storage = 'cs2fb.templates.v1';
@@ -106,9 +110,29 @@ function list() {
   }));
 }
 function render() {
+  const dataset=template.dataset;
+  $('datasets').replaceChildren(...['rounds',...Object.keys(catalog)].map(key=>{
+    const b=node('button',t(key)); b.id='dataset-'+key;
+    b.setAttribute('aria-pressed',key===(dataset || 'rounds'));
+    b.onclick=async()=>{
+      if(running || key===(dataset || 'rounds')) return;
+      drafts.set(dataset || 'rounds', template);
+      const next=drafts.get(key) || structuredClone(catalog[key].template);
+      activate(next);
+      await run();
+    };
+    return b;
+  }));
+  $('roundEditor').hidden=Boolean(dataset);
+  $('eventEditor').hidden=!dataset;
+  $('cutoff').parentElement.hidden=Boolean(dataset);
+  document.querySelector('h1').textContent=t(dataset?'eventTime':'builder');
+  document.querySelector('.hero .muted').textContent=t(dataset?'eventIntro':'intro');
   $('source').textContent = !files.length ? t('synthetic') : files.length === 1 ? files[0].name : files.length+' '+t('files');
   $('source').title = files.map(x=>x.name).join('\n');
-  $('map').value = template.map; $('cutoff').value = template.cutoff;
+  $('map').value = template.map;
+  if(dataset) return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions);
+  $('cutoff').value = template.cutoff;
   editor();
 }
 function editor() {
@@ -190,7 +214,8 @@ for (const id of ['name','map','cutoff','at','life','side','agg','metric','place
     else if (id.startsWith('axis')) field().box[Number(id.slice(-1))] = v;
     else field()[id === 'name' ? 'id' : id] = v;
     if (id === 'agg') $('metricLabel').hidden = v === 'count';
-    dirty(); list(); draw();
+    dirty();
+    if(!template.dataset) { list(); draw(); }
   };
 }
 
@@ -264,7 +289,8 @@ canvas.onlostpointercapture = () => anchor = null;
 canvas.onpointerleave = () => $('cursor').textContent = '';
 
 function preview() {
-  $('tabs').replaceChildren(...tables.map(key=>{
+  const dataset=template?.dataset;
+  $('tabs').replaceChildren(...(dataset?[dataset]:tables).map(key=>{
     const button = node('button',t(key));
     button.setAttribute('aria-pressed', key===table);
     button.onclick = () => { table = key; preview(); };
@@ -276,19 +302,25 @@ function preview() {
   $('status').textContent = t(running?'busy':'dirty');
   $('note').textContent = t('note');
   if(!results.length) return;
-  const count = results.reduce((n,r)=>n+r.tables.features.length,0);
-  const reads = results.reduce((n,r)=>n+r.reads.ticks,0);
-  $('status').textContent = count+' '+t('ready')+'  ·  '+template.fields.length+' '+t('columns')+(files.length?'  ·  '+reads+' '+t('reads'):'');
+  const count = results.reduce((n,r)=>n+(dataset?r.count:r.tables.features.length),0);
+  const reads = results.reduce((n,r)=>n+(dataset?Number(r.reads.fresh):r.reads.ticks),0);
+  $('status').textContent = count+' '+t(dataset?'rowCount':'ready')+'  ·  '+(dataset?template.columns:template.fields).length+' '+t('columns')+(files.length?'  ·  '+reads+' '+t(dataset?'fresh':'reads'):'');
   const rows = results.flatMap(r=>r.tables[table]);
-  const cols = Object.keys(rows[0]);
+  if(!rows.length) $('note').textContent=t('emptyResult');
+  const cols = dataset ? template.columns : Object.keys(rows[0]);
+  const active = dataset ? null : field().id;
   const grid = node('table',''), header = grid.createTHead().insertRow(), body = grid.createTBody();
-  for(const key of cols) header.append(node('th',key,key===field().id?'active':''));
+  for(const key of cols) {
+    const th=node('th',key,key===active?'active':'');
+    if(dataset) th.title=nameOf(key,dataset,lang);
+    header.append(th);
+  }
   for (const row of rows.slice(0,200)) {
     const tr = body.insertRow();
     for (const key of cols) {
       const raw = row[key];
       const value = key === 'demo' ? raw.slice(0,8) : typeof raw === 'number' ? +raw.toFixed(4) : raw;
-      const td = node('td',value ?? '—',raw === null?'null':key===field().id?'active':'');
+      const td = node('td',value ?? '—',raw === null?'null':key===active?'active':'');
       if(raw !== null) td.title = String(raw);
       tr.append(td);
     }
@@ -321,6 +353,7 @@ function error(e) { $('errors').textContent = e.message || t('bad'); }
 async function run() {
   if(running) return;
   running = true;
+  for(const id of ['datasets','sourceControls','eventEditor','roundEditor','fileControls']) $(id).inert=true;
   const version = ++revision;
   results = []; $('errors').textContent = ''; $('run').disabled = true;
   preview();
@@ -337,12 +370,23 @@ async function run() {
       if(revision !== version) { results = []; return; }
     }
     $('errors').textContent = issues.join('\n');
+    if(template.dataset) {
+      suggestions=Object.fromEntries(Object.keys(results[0]?.options || {}).map(k=>[
+        k,[...new Set(results.flatMap(r=>r.options[k]))].sort()
+      ]));
+      updateSuggestions(suggestions);
+      return;
+    }
     dots = results[0]?.dots || {};
     choices('places',['Ramp','Outside','BombsiteA','BombsiteB','Lobby','Garage','Secret','Silo','Heaven','Trophy','Vents',
       ...Object.values(dots).flat().map(p=>p[4]).filter(Boolean)]);
     draw();
   } catch(e) { error(e); }
-  finally { running = false; $('run').disabled = false; preview(); }
+  finally {
+    running = false; $('run').disabled = false;
+    for(const id of ['datasets','sourceControls','eventEditor','roundEditor','fileControls']) $(id).inert=false;
+    preview();
+  }
 }
 function download(blob,name) {
   const url = URL.createObjectURL(blob);
@@ -367,7 +411,7 @@ $('save').onclick = async () => {
   try {
     const copy = structuredClone(template);
     await post('/validate',{template:copy});
-    const title = prompt(t('title'),template.map+' · '+template.fields.length)?.trim();
+    const title = prompt(t('title'),template.map+' · '+t(template.dataset || 'rounds'))?.trim();
     if(!title || (saved.has(title) && !confirm(t('overwrite')))) return;
     const next = new Map(saved).set(title,copy);
     try { localStorage.setItem(storage,JSON.stringify([...next])); }
@@ -377,7 +421,12 @@ $('save').onclick = async () => {
 };
 async function useTemplate(doc) {
   await post('/validate',{template:doc});
-  template = structuredClone(doc); index=0; table='features'; dirty(); render();
+  if(template) drafts.set(template.dataset || 'rounds',template);
+  activate(structuredClone(doc));
+}
+function activate(doc) {
+  template=doc; index=0; table=doc.dataset || 'features'; suggestions={};
+  dirty(); render();
 }
 $('saved').onchange = async () => {
   try { if($('saved').value) await useTemplate(saved.get($('saved').value)); }
@@ -398,11 +447,14 @@ $('files').onchange = e => {
   const selected = [...e.target.files].filter(f=>/\.dem$/i.test(f.name));
   e.target.value='';
   if(!selected.length) return error(new Error(t('missing')));
-  files=selected; dots={}; dirty(); render(); run();
+  files=selected; dots={}; suggestions={}; dirty(); render(); run();
 };
 async function example() {
   if(template && !confirm(t('reset'))) return;
   files=[]; dots={};
+  if(!Object.keys(catalog).length) catalog=await (await fetch('/datasets.json')).json();
+  drafts.clear();
+  template=null;
   await useTemplate(await (await fetch('/nuke.json')).json());
   await run();
 }

@@ -6,9 +6,11 @@ import json
 import sys
 from pathlib import Path
 
+from . import events
 from .features import TABLES, compute, example_template, synthetic
 from .frames import CACHE, SUFFIX, source
-from .recipe import check, validate
+from .recipe import check
+from .recipe import validate as validate_rounds
 
 FORMATS = {
     "csv": "text/csv",
@@ -17,9 +19,37 @@ FORMATS = {
 }
 
 
-def encode(rows, fmt):
-    check(rows and fmt in FORMATS, "Empty table or invalid format / 空表或格式无效")
-    headers = list(rows[0])
+def validate(doc):
+    if isinstance(doc, dict) and "dataset" in doc:
+        return events.validate(doc)
+    return validate_rounds(doc)
+
+
+def tables(doc):
+    return (doc["dataset"],) if "dataset" in doc else TABLES
+
+
+def sample(doc):
+    if "dataset" not in doc:
+        return synthetic(doc)
+    kind = doc["dataset"]
+    data = synthetic({"fields": []})
+    data["datasets"] = {kind: events.synthetic(data, kind)}
+    return data
+
+
+def results(doc, data):
+    if "dataset" in doc:
+        return {doc["dataset"]: events.project(doc, data)}
+    return compute(doc, data)
+
+
+def encode(rows, fmt, columns=None):
+    check(
+        (rows or columns) and fmt in FORMATS,
+        "Empty table or invalid format / 空表或格式无效",
+    )
+    headers = columns or list(rows[0])
     if fmt == "csv":
         buf = io.StringIO(newline="")
         writer = csv.DictWriter(buf, fieldnames=headers)
@@ -39,6 +69,9 @@ def encode(rows, fmt):
             "status": pa.string(),
             "winner": pa.string(),
         }
+        if columns:
+            mapping = {"text": pa.string(), "int": pa.int64(), "bool": pa.bool_()}
+            types = {k: mapping[v] for k, v in events.TYPES.items()}
         schema = pa.schema([(key, types.get(key, pa.float64())) for key in headers])
         pq.write_table(pa.Table.from_pylist(rows, schema=schema), output)
     else:
@@ -50,7 +83,7 @@ def encode(rows, fmt):
             {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False},
         ) as book:
             sheet = book.add_worksheet("CS2")
-            sheet.freeze_panes(1, 3)
+            sheet.freeze_panes(1, min(3, len(headers) - 1))
             sheet.write_row(
                 0, 0, headers, book.add_format({"bold": True, "bg_color": "#CBF379"})
             )
@@ -58,7 +91,8 @@ def encode(rows, fmt):
                 sheet.write_row(i, 0, [row[h] for h in headers])
             for i, name in enumerate(headers):
                 sheet.set_column(i, i, max(15, len(name) + 3))
-            sheet.autofilter(0, 0, len(rows), len(headers) - 1)
+            if rows:
+                sheet.autofilter(0, 0, len(rows), len(headers) - 1)
     return output.getvalue()
 
 
@@ -79,10 +113,38 @@ def register(commands):
     p.add_argument("--out", type=Path, default=Path("exports"))
     p.add_argument("--cache", type=Path, default=CACHE)
     p.add_argument("--format", choices=FORMATS, default="csv")
+    p.add_argument("--dataset", choices=events.FIELDS)
+    p.add_argument(
+        "--columns", help="Comma-separated output columns / 英文逗号分隔列名"
+    )
+    for field in ("side", "player_id", "weapon", "place"):
+        p.add_argument("--" + field.replace("_", "-"))
+    p.add_argument("--from-s", type=float)
+    p.add_argument("--to-s", type=float)
+    p.add_argument("--map")
 
 
 def run(args):
-    doc = load_template(args.template)
+    check(
+        not (args.template and args.dataset),
+        "Choose --template or --dataset / 模板和数据集二选一",
+    )
+    doc = (
+        events.template(args.dataset) if args.dataset else load_template(args.template)
+    )
+    if args.map:
+        doc["map"] = args.map
+    filters = {
+        k: getattr(args, k)
+        for k in ("side", "player_id", "weapon", "place", "from_s", "to_s")
+        if getattr(args, k) is not None
+    }
+    if filters or args.columns is not None:
+        check("dataset" in doc, "Choose an event dataset / 请先选择事件数据集")
+        doc["filters"].update(filters)
+        if args.columns is not None:
+            doc["columns"] = [s.strip() for s in args.columns.split(",")]
+    validate(doc)
     check(
         bool(args.paths) != args.example, "Choose .dem / directory / cache OR --example"
     )
@@ -99,22 +161,23 @@ def run(args):
         else:
             files.append(path)
     check(files, f"Expected .dem or *{SUFFIX} / 未找到录像")
-    batch = {k: [] for k in TABLES}
+    batch = {k: [] for k in tables(doc)}
     seen = set()
     failed = False
     for path in files:
         try:
             if path is None:
-                data, reads = synthetic(doc), {}
+                data, reads = sample(doc), {}
             else:
                 data, reads = source(doc, path, cache=args.cache)
             if data["demo"] in seen:
                 continue
-            result = compute(doc, data)
+            result = results(doc, data)
             seen.add(data["demo"])
-            for table in TABLES:
-                batch[table].extend(result[table])
-            print(data["demo"], len(result["features"]), "rounds", reads)
+            for table, rows in batch.items():
+                rows.extend(result[table])
+            first = next(iter(result))
+            print(data["demo"], len(result[first]), doc.get("dataset", "rounds"), reads)
         except BaseException as exc:
             if (
                 not isinstance(exc, Exception)
@@ -126,5 +189,7 @@ def run(args):
     if seen:
         args.out.mkdir(parents=True, exist_ok=True)
         for table, rows in batch.items():
-            (args.out / f"{table}.{args.format}").write_bytes(encode(rows, args.format))
+            (args.out / f"{table}.{args.format}").write_bytes(
+                encode(rows, args.format, doc.get("columns"))
+            )
     return int(failed)

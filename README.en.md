@@ -15,7 +15,7 @@ Run these commands from the project root. The portable build accepts the same ar
 | Reuse a cached demo | `python -m cs2_feature_builder features <sha256>.cs2cache.gz --template examples/nuke.json --out tables` |
 | Show the installed version | `python -m cs2_feature_builder --version` |
 
-Replace `<sha256>.cs2cache.gz` with the actual path of a trusted cache. The default Nuke example uses snapshots at freeze end and 20 seconds later, plus opening-kill trades. If a time or event is missing, supply the original demo. Each successful run writes the four [round tables](README.md#rules-and-timing) and replaces matching filenames.
+Replace `<sha256>.cs2cache.gz` with the actual path of a trusted cache. The default Nuke example uses snapshots at freeze end and 20 seconds later, plus opening-kill trades. If a time or event is missing, supply the original demo. Event datasets use `--dataset grenades`, `kills` or `damage`. Filter using `--map`, `--side`, `--player-id`, `--weapon`, `--place`, `--from-s` and `--to-s`. Use `--columns` to pick a comma-separated list. Each round-mode run writes the four [round tables](README.md#rules-and-timing) and replaces matching filenames.
 
 ## Build the Windows package
 

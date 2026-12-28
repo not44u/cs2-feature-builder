@@ -7,10 +7,11 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .exports import FORMATS, encode
-from .features import EXAMPLE, TABLES, compute, positions, synthetic
+from . import events
+from .exports import FORMATS, encode, results, sample, tables, validate
+from .features import EXAMPLE, positions
 from .frames import NeedsDemo, source
-from .recipe import check, validate
+from .recipe import check
 
 
 class Request(BaseHTTPRequestHandler):
@@ -33,11 +34,20 @@ class Request(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == "/datasets.json":
+            return self.send_body(
+                200,
+                {
+                    key: {"template": events.template(key), "fields": fields}
+                    for key, fields in events.FIELDS.items()
+                },
+            )
         assets = {
             "/": ("builder.html", "text/html"),
             "/builder": ("builder.html", "text/html"),
             "/builder.css": ("builder.css", "text/css"),
             "/builder.js": ("builder.js", "text/javascript"),
+            "/events.js": ("events.js", "text/javascript"),
             "/nuke.json": (EXAMPLE, "application/json"),
             "/strings.js": ("strings.js", "text/javascript"),
         }
@@ -71,7 +81,7 @@ class Request(BaseHTTPRequestHandler):
     @staticmethod
     def cached(doc, key):
         if key == "sample":
-            return synthetic(doc), {"ticks": 0, "deaths": False}
+            return sample(doc), {"ticks": 0, "deaths": False}
         return source(doc, digest=key)
 
     def do_POST(self):
@@ -106,7 +116,7 @@ class Request(BaseHTTPRequestHandler):
                         payload["ids"],
                     )
                     check(
-                        table in TABLES
+                        table in tables(doc)
                         and fmt in FORMATS
                         and isinstance(ids, list)
                         and 1 <= len(ids) <= 2000,
@@ -114,11 +124,31 @@ class Request(BaseHTTPRequestHandler):
                     )
                     rows = []
                     for key in dict.fromkeys(ids):
-                        rows.extend(compute(doc, self.cached(doc, key)[0])[table])
-                    return self.send_body(200, encode(rows, fmt), FORMATS[fmt])
+                        rows.extend(results(doc, self.cached(doc, key)[0])[table])
+                    return self.send_body(
+                        200, encode(rows, fmt, doc.get("columns")), FORMATS[fmt]
+                    )
                 data, stats = self.cached(doc, payload["id"])
+            output = results(doc, data)
+            if "dataset" in doc:
+                kind = doc["dataset"]
+                rows = output[kind]
+                options = {
+                    k: sorted({r[k] for r in data["datasets"][kind] if r.get(k)})
+                    for k in ("weapon", "player_id", "place")
+                }
+                return self.send_body(
+                    200,
+                    {
+                        "tables": {kind: rows[:200]},
+                        "count": len(rows),
+                        "id": data["demo"],
+                        "reads": stats,
+                        "options": options,
+                    },
+                )
             result = {
-                "tables": compute(doc, data),
+                "tables": output,
                 "id": data["demo"],
                 "reads": stats,
                 "dots": positions(data, doc),
