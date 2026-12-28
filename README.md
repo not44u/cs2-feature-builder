@@ -16,6 +16,8 @@ This build also includes **Movement**, **Region visits**, **Bomb**, **Loadouts**
 
 ![CT arrivals at Ramp in the first 20 seconds of synthetic rounds](visits.png)
 
+In preview 4, choose a player by in-game name. Set both time limits or use the 0–15, 0–30 or 30–60 second buttons. Times are inclusive, relative to freeze end. New detail tabs display nicknames by default. Switch from name columns to ID columns before sharing anonymous tables. Names are read from the original demo into server memory. The on-disk cache and saved player filters use demo-specific aliases. Existing templates keep their own columns.
+
 ## Find every fire grenade
 
 Open **Grenades**, click **Fire only** and select the columns you want. Run the preview and export the table. The [fire template](examples/fire.json) includes both Molotovs and incendiaries. Use **Kills** and **Damage** for attacking-player filters, victim positions, weapon and hit group. Each tab keeps its own draft.

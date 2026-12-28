@@ -52,7 +52,10 @@ class Request(BaseHTTPRequestHandler):
             return self.send_body(
                 200,
                 {
-                    key: {"template": events.template(key), "fields": fields}
+                    key: {
+                        "template": events.template(key, nicknames=True),
+                        "fields": fields,
+                    }
                     for key, fields in events.FIELDS.items()
                 },
             )
@@ -100,13 +103,16 @@ class Request(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.close_connection = True
                 self.streaming = True
-            return doc, source(doc, path, progress=self.progress)
+            return doc, source(doc, path, progress=self.progress, rosters=self.rosters)
 
-    @staticmethod
-    def cached(doc, key):
+    @property
+    def rosters(self):
+        return self.server.__dict__.setdefault("rosters", {})
+
+    def cached(self, doc, key):
         if key == "sample":
             return sample(doc), {"ticks": 0, "deaths": False}
-        return source(doc, digest=key)
+        return source(doc, digest=key, rosters=self.rosters)
 
     def do_POST(self):
         if self.path not in ("/preview", "/download", "/validate", "/extract"):
@@ -172,6 +178,10 @@ class Request(BaseHTTPRequestHandler):
                         "id": data["demo"],
                         "reads": stats,
                         "options": options,
+                        "names": {
+                            pid: data.get("roster", {}).get(pid, pid)
+                            for pid in options["player_id"]
+                        },
                     },
                 )
             result = {

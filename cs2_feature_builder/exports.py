@@ -1,4 +1,4 @@
-"""Write one rectangular table per file. No player names or source paths."""
+"""Write one rectangular table per file, with optional in-game nicknames."""
 
 import csv
 import io
@@ -34,6 +34,7 @@ def sample(doc):
         return synthetic(doc)
     kind = doc["dataset"]
     data = synthetic({"fields": []})
+    data["roster"] = {f"P{i:02}": f"Player {i:02}" for i in range(1, 11)}
     data["datasets"] = {
         tracking.key(doc): tracking.synthetic(data, doc)
         if kind in tracking.FIELDS
@@ -58,7 +59,16 @@ def encode(rows, fmt, columns=None):
         buf = io.StringIO(newline="")
         writer = csv.DictWriter(buf, fieldnames=headers)
         writer.writeheader()
-        writer.writerows(rows)
+        name_columns = events.NAME_FIELDS.keys() & set(headers)
+        for row in rows:
+            safe = row.copy() if name_columns else row
+            for key in name_columns:
+                value = row.get(key)
+                if value and value.lstrip().startswith(
+                    ("=", "+", "-", "@", "＝", "＋", "－", "＠")
+                ):
+                    safe[key] = "'" + value
+            writer.writerow(safe)
         return buf.getvalue().encode("utf-8-sig")
     output = io.BytesIO()
     if fmt == "parquet":

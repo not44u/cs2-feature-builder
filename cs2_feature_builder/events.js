@@ -2,7 +2,9 @@
 const $ = id => document.getElementById(id);
 export const labels = {
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.2 preview 3','v1.2 本地预览 3'],
+  previewVersion:['v1.2 preview 4','v1.2 本地预览 4'],
+  timeRange:['Time range · seconds','时间范围（秒）'],allTime:['All times','全部时段'],
+  rosterHint:['Names come from the demo. Select ID columns instead to export anonymous data.','昵称取自录像，缺失时显示匿名编号。匿名导出请取消昵称列，改选 ID。'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],
   movementHelp:['Living players sampled from freeze end. Speed is horizontal displacement per second between adjacent samples. Gaps stay blank.','从冻结结束开始采样存活选手。速度为相邻样本的水平位移除以时间，采样中断时留空。'],
   visitsHelp:['One observed stay per row. Filter by first observation. Samples are 0.25 s apart. A signal gap or death leaves the exit and duration blank.','每行一段连续停留，按首次观测时间筛选。每 0.25 秒采样，死亡或丢失观测时离开时间和时长留空。'],
@@ -28,9 +30,10 @@ export const labels = {
   fresh:['new reads','份新解析'],emptyResult:['No matching records. Try wider filters.','无符合条件的记录，可放宽筛选条件。'],
   eventWeapon:['Weapon','武器'],eventType:['Grenade type','道具类型'],allFire:['Molotov + incendiary','燃烧瓶 + 燃烧弹'],
   molotov:['Molotov','燃烧瓶'],incgrenade:['Incendiary','燃烧弹'],hegrenade:['HE grenade','高爆手雷'],flashbang:['Flashbang','闪光弹'],smokegrenade:['Smoke','烟雾弹'],decoy:['Decoy','诱饵弹'],
-  eventPlace:['Place label','位置标签'], playerId:['Player ID','选手 ID']
+  eventPlace:['Place label','位置标签'], playerName:['Player','队员昵称']
 };
 const columnNames = {
+  player_name:['Player name','队员昵称'],victim_name:['Victim name','受害者昵称'],assister_name:['Assister name','助攻者昵称'],
   throw_source:['Throw source','投掷依据'],
   step_s:labels.step_s, delta_xy:['XY displacement','水平位移'],speed_xy:['XY speed','水平速度'],carries_bomb:['Carries C4','携带雷包'],health:['Health','生命值'],
   visit_no:['Visit number','第几次停留'],exit_s:['Exit (s)','离开秒数'],exit_reason:['End reason','结束原因'],action:labels.action,site_id:['Site ID','包点编号'],site:['Inferred site','推断包点'],has_kit:['Defuse kit','拆弹器'],
@@ -118,7 +121,11 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
   }
   control('side',t('side'),[['',t('any')],['CT','CT'],['T','T']]);
   control('round',nameOf('round',kind,lang));
-  control('player_id',t('playerId'));
+  const player=control('player_id',t('playerName'),[['',t('any')]]);
+  if(f.player_id){
+    player.add(new Option(f.player_id,f.player_id));
+    player.value=f.player_id;
+  }
   if(kind==='visits') {
     const mode=control('region',t('area'),[['label',t('tag')],['box',t('box')]]);
     mode.value=f.box?'box':'label';
@@ -143,7 +150,19 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
     }
   } else control('place',t('eventPlace'));
   if(kind!=='loadouts') {
-    control('from_s',t('from_s'));control('to_s',t('to_s'));
+    const range=el('div','','timeRange');
+    const presets=el('div','','row');
+    const from=control('from_s',t('from_s')),to=control('to_s',t('to_s'));
+    range.append(el('b',t('timeRange')),from.parentNode,to.parentNode,presets);
+    inputs.append(range);
+    for(const [a,b] of [[0,15],[0,30],[30,60],['','']]){
+      const button=action(b===''?t('allTime'):a+'–'+b+' s',()=>{
+        from.value=a; to.value=b;
+        from.oninput(); to.oninput();
+      });
+      button.id='range-'+(b===''?'all':a+'-'+b);
+      presets.append(button);
+    }
   }
   panel.append(el('p',t(frozen?'negativeTime':kind==='loadouts'?'snapTime':kind==='visits'?'visitTime':'zero')));
   const toolbar=el('div','','row heading'),count=el('span','','push');
@@ -161,10 +180,26 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
     c.onchange=()=>replace(c.checked?[...doc.columns,key]:doc.columns.filter(k=>k!==key));
     line.append(el('code',key));label.append(c,line);checks.append(label);
   }
-  columns.append(toolbar,checks);
+  columns.append(toolbar,checks,el('p',t('rosterHint')));
   sync(); updateSuggestions(choices);
 }
 export function updateSuggestions(choices) {
+  const player=$('filter-player_id');
+  if(player && choices.player_id){
+    const selected=player.value, names=choices.names || {};
+    const ids=[...new Set([...choices.player_id,...(selected?[selected]:[])])];
+    const counts=new Map();
+    for(const id of ids) counts.set(names[id],(counts.get(names[id])||0)+1);
+    const label=id=>names[id] || id;
+    const options=ids.sort((a,b)=>label(a).localeCompare(label(b))).map(id=>{
+      const name=label(id);
+      const option=new Option(name!==id && counts.get(name)>1?name+' · '+id:name,id);
+      option.title=id;
+      return option;
+    });
+    player.replaceChildren(player.options[0],...options);
+    player.value=selected;
+  }
   for(const [key,values] of Object.entries(choices)) {
     const list=$('options-'+key);
     if(list) list.replaceChildren(...values.map(x=>new Option(x,x)));

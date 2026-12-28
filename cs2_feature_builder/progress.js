@@ -5,10 +5,11 @@ const phases = {
   validating:1, checking:1, reading:1,
   fingerprint:2, waiting:2, cache:2,
   timeline:3,
-  snapshots:4, trades:4, extracting:4, payments:4, projectiles:4, releasePositions:4,
+  snapshots:4, trades:4, extracting:4, payments:4, projectiles:4, releasePositions:4, roster:4,
   verify:5, saving:5, building:6
 };
 export const progressLabels = {
+  roster:['Reading player nicknames','正在读取队员昵称'],
   timeSpent:['Elapsed','已用时间'], dismiss:['Dismiss','收起'],processing:['Demo','当前录像'], step:['Step','步骤'],
   validating:['Checking template','正在检查模板'],checking:['Checking saved data','正在检查已有数据'],
   reading:['Reading local file','正在读取本地文件'],fingerprint:['Identifying demo','正在校验录像文件'],

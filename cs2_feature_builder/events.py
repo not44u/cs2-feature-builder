@@ -128,6 +128,19 @@ TYPES = {
 FIELDS.update(tracking.FIELDS)
 DEFAULTS.update(tracking.DEFAULTS)
 TYPES.update(tracking.TYPES)
+NAME_FIELDS = {
+    "player_name": "player_id",
+    "victim_name": "victim_id",
+    "assister_name": "assister_id",
+}
+TYPES.update(dict.fromkeys(NAME_FIELDS, "text"))
+for kind, fields in list(FIELDS.items()):
+    # Several tables share their base columns. Enrich a copy for each table.
+    expanded = fields.copy()
+    for name, identifier in NAME_FIELDS.items():
+        if identifier in expanded:
+            expanded.insert(expanded.index(identifier), name)
+    FIELDS[kind] = expanded
 PROPS = ["X", "Y", "Z", "team_num", "last_place_name"]
 START = {
     "inferno_startburn": "fire",
@@ -158,13 +171,18 @@ INPUTS = {
 }
 
 
-def template(kind):
+def template(kind, *, nicknames=False):
+    display = (
+        {identifier: name for name, identifier in NAME_FIELDS.items()}
+        if nicknames
+        else {}
+    )
     return {
         "version": 1,
         "map": "*",
         "dataset": kind,
         "filters": {},
-        "columns": DEFAULTS[kind].copy(),
+        "columns": [display.get(k, k) for k in DEFAULTS[kind]],
     }
 
 
@@ -230,6 +248,8 @@ def project(doc, data):
     validate(doc)
     check(doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"])
     kind, f = doc["dataset"], doc["filters"]
+    names = data.get("roster", {})
+    requested = NAME_FIELDS.keys() & set(doc["columns"])
     rows = []
     for row in tracking.rows(doc, data):
         if "round" in f and f["round"] != row["round"]:
@@ -251,6 +271,9 @@ def project(doc, data):
         ):
             continue
         full = dict(row, demo=data["demo"], map=data["map"])
+        for name in requested:
+            pid = row.get(NAME_FIELDS[name])
+            full[name] = names.get(pid, pid)
         rows.append({col: full.get(col) for col in doc["columns"]})
     return rows
 
@@ -268,6 +291,23 @@ def alias(digest, value):
     if missing(value) or str(value) in ("", "0", "0.0"):
         return None
     return "P" + hashlib.sha256(f"{digest}:{value}".encode()).hexdigest()[:10].upper()
+
+
+def read_roster(parser, digest):
+    """Map demo-scoped aliases to in-game nicknames without retaining Steam IDs."""
+    try:
+        people = parser.parse_player_info().to_dict("records")
+    except (ValueError, RuntimeError, KeyError, TypeError, AttributeError):
+        return {}
+    roster = {}
+    for person in people:
+        pid = alias(digest, person.get("steamid"))
+        raw = person.get("name")
+        if pid and isinstance(raw, str):
+            nickname = "".join(c for c in raw if c.isprintable()).strip()[:96]
+            if nickname:
+                roster[pid] = nickname
+    return roster
 
 
 def val(raw, key):

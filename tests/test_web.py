@@ -83,7 +83,7 @@ class BuilderTests(unittest.TestCase):
             conn.close()
 
     def test_stream_and_legacy_preview_match(self):
-        def parse(doc, path, progress):
+        def parse(doc, path, progress, **kwargs):
             self.assertEqual(path.read_bytes(), b"demo")
             progress("timeline")
             progress("snapshots", 5)
@@ -99,7 +99,7 @@ class BuilderTests(unittest.TestCase):
         )
 
     def test_late_failure_is_not_success(self):
-        def parse(doc, path, progress):
+        def parse(doc, path, progress, **kwargs):
             progress("timeline")
             raise ValueError("Missing rounds")
 

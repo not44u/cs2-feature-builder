@@ -32,6 +32,8 @@ python -m cs2_feature_builder features --example --dataset purchases --item Flas
 
 Bomb actions are `pickup`, `drop`, `plant_start`, `plant_abort`, `plant`, `defuse_start`, `defuse_abort`, `defuse` and `explode`. Payment status can be `matched`, `no_debit`, `shared_tick`, `other` or `unknown`.
 
+The CLI still uses pseudonyms by default. Request `player_name`, `victim_name` or `assister_name` where available in `--columns`. Use the original demo for these columns. Missing names fall back to the demo-specific ID. CSV exports escape nicknames starting with spreadsheet formula markers.
+
 ## Build the Windows package
 
 In a fresh Windows x64 Python 3.10 environment with `PYTHONPATH` unset, run the following from the repository root.
@@ -43,4 +45,4 @@ py -3.10 -m venv .venv
 .\.venv\Scripts\python tools/build_windows.py
 ```
 
-The script rebuilds `dist/v1.2-preview.3/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview.3/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` and `python -m tests.browser_progress` from the repository root.
+The script rebuilds `dist/v1.2-preview.4/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview.4/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` and `python -m tests.browser_progress` from the repository root.

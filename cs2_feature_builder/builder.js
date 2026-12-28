@@ -390,6 +390,7 @@ async function run() {
       suggestions=Object.fromEntries(Object.keys(results[0]?.options || {}).map(k=>[
         k,[...new Set(results.flatMap(r=>r.options[k]))].sort()
       ]));
+      suggestions.names=Object.assign({},...results.map(r=>r.names));
       updateSuggestions(suggestions);
       return;
     }

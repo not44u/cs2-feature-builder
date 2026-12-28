@@ -245,6 +245,67 @@ class EventTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 exports.validate({**self.doc, **change})
 
+    def test_roster_from_original_keeps_disk_cache_and_template_anonymous(self):
+        with tempfile.TemporaryDirectory() as root:
+            cache = Path(root)
+            path = cache / "sample.dem"
+            path.write_bytes(b"sample")
+            digest = frames.sha256(path)
+            target = cache / (digest + frames.SUFFIX)
+            pid = events.alias(digest, "42")
+            self.data["datasets"]["grenades"][0]["player_id"] = pid
+            frames.save(
+                target, {**self.data, "demo": digest, "version": frames.VERSION}
+            )
+            original = target.read_bytes()
+            parser = Mock()
+            parser.parse_player_info.return_value.to_dict.return_value = [
+                {"steamid": "42", "name": "队员 Alpha"}
+            ]
+            factory = Mock(return_value=parser)
+            doc = events.template("grenades", nicknames=True)
+            doc["filters"] = {"player_id": pid, "from_s": 4.0625, "to_s": 4.0625}
+            rosters = {}
+            with self.assertRaises(frames.NeedsDemo):
+                frames.source(doc, target, rosters=rosters)
+            data, stats = frames.source(
+                doc, path, cache=cache, factory=factory, rosters=rosters
+            )
+            self.assertFalse(stats["fresh"])
+            self.assertEqual(target.read_bytes(), original)
+            self.assertNotIn("roster", frames.read(target, digest))
+            self.assertNotIn("Alpha", json.dumps(doc))
+            self.assertEqual(events.project(doc, data)[0]["player_name"], "队员 Alpha")
+            data, _ = frames.source(doc, target, rosters=rosters)
+            self.assertEqual(events.project(doc, data)[0]["player_name"], "队员 Alpha")
+            parser.parse_player_info.assert_called_once()
+            parser.parse_events.assert_not_called()
+
+    def test_names_in_combat_missing_names_and_safe_csv(self):
+        doc = events.template("kills", nicknames=True)
+        doc["columns"] = ["player_id", "player_name", "victim_name", "assister_name"]
+        data = exports.sample(doc)
+        row = data["datasets"]["kills"][0]
+        row["assister_id"] = "P09"
+        data["roster"] = {row["player_id"]: "=1+2", row["victim_id"]: "队员乙"}
+        shown = events.project(doc, data)[0]
+        self.assertEqual(shown["player_name"], "=1+2")
+        self.assertEqual(shown["victim_name"], "队员乙")
+        self.assertEqual(shown["assister_name"], "P09")
+        exported = exports.encode([shown], "csv", doc["columns"]).decode("utf-8-sig")
+        self.assertIn("'=1+2", exported)
+        self.assertEqual(shown["player_name"], "=1+2")
+
+    def test_nickname_selector_keeps_duplicate_names_separate(self):
+        doc = events.template("grenades", nicknames=True)
+        data = exports.sample(doc)
+        data["roster"] = {"P02": "Same", "P06": "Same"}
+        doc["filters"] = {"player_id": "P02", "weapon": "fire", "from_s": 0, "to_s": 15}
+        rows = events.project(doc, data)
+        self.assertEqual(len(rows), 6)
+        self.assertEqual({r["player_name"] for r in rows}, {"Same"})
+        self.assertEqual({r["side"] for r in rows}, {"CT"})
+
     def test_empty_and_full_exports(self):
         for kind, keys in events.FIELDS.items():
             doc = events.template(kind)

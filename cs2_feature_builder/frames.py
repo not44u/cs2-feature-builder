@@ -195,6 +195,8 @@ def extend(data, parser, ticks, deaths, progress=silent):
 
 
 def save(path, data):
+    # Never serialize a display roster, even when saving a previous preview result.
+    data = {key: value for key, value in data.items() if key != "roster"}
     raw = json.dumps(data, allow_nan=False, separators=(",", ":")).encode()
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
@@ -221,7 +223,13 @@ def read(path, digest):
 
 
 def source(
-    doc, path=None, digest=None, cache=CACHE, factory=parser_for, progress=silent
+    doc,
+    path=None,
+    digest=None,
+    cache=CACHE,
+    factory=parser_for,
+    progress=silent,
+    rosters=None,
 ):
     if path is not None:
         path = Path(path)
@@ -251,7 +259,7 @@ def source(
         kind = doc.get("dataset")
         if kind:
             from . import tracking
-            from .events import extract
+            from .events import NAME_FIELDS, extract, read_roster
 
             tables = data.setdefault("datasets", {})
             key = tracking.key(doc)
@@ -266,11 +274,11 @@ def source(
                 if path is None:
                     raise NeedsDemo(NEED_SOURCE)
                 progress("extracting")
-                reader = parser or factory(path)
+                parser = parser or factory(path)
                 tables[key] = (
-                    tracking.extract(reader, data, doc, progress=progress)
+                    tracking.extract(parser, data, doc, progress=progress)
                     if kind in tracking.FIELDS
-                    else extract(reader, data, kind, progress=progress)
+                    else extract(parser, data, kind, progress=progress)
                 )
                 if kind == "grenades":
                     data["projectiles_checked"] = True
@@ -279,6 +287,19 @@ def source(
                     row.setdefault("throw_source", "grenade_thrown")
             changed = fresh
             stats = {"ticks": 0, "fresh": fresh}
+            names = None
+            needs_names = not NAME_FIELDS.keys().isdisjoint(doc["columns"])
+            if rosters is not None or needs_names:
+                names = rosters.get(digest) if rosters is not None else None
+                if names is None:
+                    if path is None:
+                        if needs_names:
+                            raise NeedsDemo(
+                                "Choose the demo to read player names / 请重新选择原始录像读取队员昵称"
+                            )
+                    else:
+                        progress("roster")
+                        names = read_roster(parser or factory(path), digest)
         else:
             ticks, deaths = needed(data, doc)
             if ticks or deaths:
@@ -292,4 +313,9 @@ def source(
             check(sha256(path) == digest, "Demo changed / 文件在解析期间已更改")
             progress("saving")
             save(file, data)
+        # Nicknames only live in the current server process and selected exports.
+        if kind and names is not None:
+            if rosters is not None:
+                rosters[digest] = names
+            data["roster"] = names
         return data, stats
