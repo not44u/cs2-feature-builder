@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS2 Toolkit · 回合经济</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#101416;color:#eef2f2;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1080px,94%);margin:0 auto 60px} header,.flex,.teamHead,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid #354044;justify-content:space-between}
+strong{font-size:19px;letter-spacing:1px} small,footer,p{color:#a7b3b5} small{font-size:13px}h1{font-size:26px;margin:26px 0 7px} h2{font-size:18px;margin:0}
+button,select,input{font:inherit;color:inherit;background:#1a2226;padding:8px 13px;border:1px solid #414c50;border-radius:6px;max-width:100%}button,select{cursor:pointer}button:hover,select:hover{border-color:#b4d7da}
+button[aria-selected=true],#go{background:#d7f870;color:#152008;border-color:#d7f870;font-weight:650}button:disabled{opacity:.42;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}
+.team,.box{background:#192024;border:1px solid #343e42;border-radius:10px;padding:18px;overflow:auto}
+.team{border-top:3px solid var(--t)}.teamHead{justify-content:space-between;color:var(--t);font-size:18px;font-weight:650}
+.teamHead b{font-size:27px}.person{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;border-top:1px solid #303a3e;padding:8px 0}
+.person small{overflow-wrap:anywhere}input{width:96px;text-align:right;padding:4px 6px}
+#round{color:#d7f870}#error{color:#ffbba4}#log{margin-top:16px;color:#cad5d6}table{border-collapse:collapse;min-width:540px;width:100%;text-align:right}
+td,th{padding:7px;border-bottom:1px solid #333e43}th{color:#b5c3c6;font-weight:500}td:first-child,th:first-child{text-align:left}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d7f870}summary{cursor:pointer}details,footer{margin-top:18px}
+@media(max-width:680px){.grid{grid-template-columns:1fr}.team,.box{padding:12px}.flex{gap:8px}button,select{padding:7px 10px}h1{font-size:22px}}
+</style></head>
+<body><main><header><strong>CS2 / TOOLKIT</strong><nav><button id="eco" aria-selected="true">回合经济</button><button id="demo" aria-selected="false">Demo 导出</button></nav></header>
+<section id="game">
+<h1 id="round">回合经济</h1>
+<div class="flex"><select id="start" aria-label="初始局面"><option value="mid">7 ∶ 9 · 劣装防守</option><option value="pistol">0 ∶ 0 · 手枪局</option></select><button id="undo">撤销回合</button><button id="reset">重置</button><small>首回合可编辑每人现金，单位为游戏内美元。</small></div>
+<div class="grid" id="teams"></div>
+<div class="flex box"><label>CT <select id="ct"></select></label><label>T <select id="t"></select></label>
+<select id="result" aria-label="回合结果"><option value="ct">CT 歼灭</option><option value="t">T 歼灭</option><option value="defuse">CT 拆包</option><option value="bomb">T 引爆</option><option value="time">CT 守时</option></select><button id="go">结算回合 →</button></div>
+<div id="error" role="alert"></div><div id="log" aria-live="polite"></div><div id="ledger"></div>
+<footer>本地规则演练 · 网页按指定结果结算，默认胜方全员存活，超时双方全员保枪，不自动添加击杀奖励。逐人发枪、击杀与自选存活者可使用 Python 接口。刷新即清空。</footer></section>
+<section id="info" hidden><h1>从本地录像导出事件</h1><p>在项目根目录运行以下命令，把 matches 替换成你的 .dem 文件或目录。原始录像保留在本机。</p>
+<div class="box"><pre>python -m pip install -r requirements-demo.txt
+python -m cs2kit demo "matches" --out exports</pre></div>
+<h1>合成示例</h1><p>导出文件按 tick 排序，选手编号只在单个文件内有效。每个 .jsonl.gz 文件的第一行含文件摘要和事件数。</p><pre class="box" id="sample"></pre></section></main>
+<script>
+const $=id=>document.getElementById(id), money=n=>'$'+n.toLocaleString('en-US');
+let state={start:'mid',rounds:[]},busy=false;
+for(const side of ['ct','t']){
+ for(const mode of ['放掉','半起','强起','全起']) $(side).add(new Option(mode,mode));
+ $(side).value=side==='ct'?'强起':'全起';
+}
+function display(d){
+ $('round').textContent=d.done?'本图结束':'第 '+d.round+' 回合';
+ $('teams').innerHTML=d.teams.map((t,i)=>'<div class="team" style="--t:'+(i?'#ffae79':'#85ceff')+'"><div class="teamHead"><span>'+t.name+' · '+t.side+'</span><b>'+t.score+'</b></div>'+
+ t.players.map(p=>'<div class="person"><b>'+p.name+'</b><small>'+(p.gear.join(' · ')||'基础装备')+'</small>'+(state.rounds.length?'<b>'+money(p.cash)+'</b>':'<input aria-label="'+p.name+' 现金" type="number" min="0" max="16000" value="'+p.cash+'">')+'</div>').join('')+'</div>').join('');
+ $('go').disabled=d.done;$('undo').disabled=!d.log.length;
+ $('sample').textContent=d.sample.map(x=>JSON.stringify(x)).join('\n');
+ $('log').textContent=d.log.slice(-4).map(r=>'R'+r.round+' '+r.winner+' · '+r.reason+' '+r.note).join('　/　');
+ $('ledger').innerHTML=d.ledger.length?'<details open class="box"><summary>上一回合收支</summary><table><thead><tr><th>选手</th><th>开局</th><th>购买</th><th>收入</th><th>超上限</th><th>下回合</th></tr></thead><tbody>'+d.ledger.map(r=>'<tr><td>'+r.player+'</td>'+[r.start,r.spent,r.team+r.extra+r.plant+r.defuse+r.kills,r.capped,r.next].map(x=>'<td>'+money(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></details>':'';
+}
+async function load(next){
+ if(busy)return;busy=true;$('error').textContent='';$('start').disabled=true;
+ try{
+  const res=await fetch('/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(next)});
+  const d=await res.json();if(!res.ok)throw Error(d.error);
+  state=next;display(d);
+ }catch(e){$('error').textContent=e.message}
+ finally{busy=false;$('start').disabled=false;$('start').value=state.start}
+}
+$('go').onclick=()=>{
+ const amounts=Array.from(document.querySelectorAll('.person input'),x=>x.valueAsNumber);
+ load({...state,cash:state.rounds.length?state.cash:amounts,rounds:[...state.rounds,{ct:$('ct').value,t:$('t').value,result:$('result').value}]})
+};
+$('undo').onclick=()=>load({...state,rounds:state.rounds.slice(0,-1)});
+$('reset').onclick=$('start').onchange=()=>load({start:$('start').value,rounds:[]});
+for(const id of ['eco','demo']) $(id).onclick=()=>{ $('game').hidden=id!=='eco';$('info').hidden=id!=='demo';for(const tab of ['eco','demo']) $(tab).setAttribute('aria-selected',tab===id)};
+load(state);
+</script></body></html>
