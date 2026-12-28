@@ -13,7 +13,9 @@
 | 批量解析本地录像 | `python -m cs2kit demo matches --out exports` | 另装 [demoparser2](https://pypi.org/project/demoparser2/) |
 | 统计爆头、购买与退购 | `python -m cs2kit summary exports` | Python 标准库和已有导出文件 |
 
-![Azure 以 7 比 9 落后，CT 守时后四种方案的现金和保留装备对比](preview.png)
+**界面语言**　回合经济和 Demo 导出说明都支持简体中文和英文。首次打开时，中文浏览器默认显示简体中文，其他浏览器默认显示英文。点击右上角的 **中文** 或 **English** 即可切换，比分、已编辑的现金和购买方案都会保留。浏览器允许本地存储时，下次使用同一地址和端口打开会沿用你的选择。命令行帮助仍为中文。
+
+![Azure 以 7 比 9 落后，CT 守时后四种方案的现金和保留装备对比](preview.zh-CN.png)
 
 ## 适用场景
 

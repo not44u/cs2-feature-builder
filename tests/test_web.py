@@ -1,9 +1,44 @@
 import unittest
+from unittest.mock import Mock
 
-from cs2kit.web import calculate
+from cs2kit.web import Request, calculate
 
 
 class UiTests(unittest.TestCase):
+    def test_web_assets(self):
+        for path, mime in (
+            ("/", "text/html"),
+            ("/ui.js", "text/javascript"),
+            ("/strings.js", "text/javascript"),
+        ):
+            with self.subTest(path=path):
+                handler = Mock(path=path)
+                Request.do_GET(handler)
+                status, content, content_type = handler.send_body.call_args.args
+                self.assertEqual((status, content_type), (200, mime))
+                self.assertTrue(content.decode("utf-8").strip())
+        handler = Mock(path="/web.py")
+        Request.do_GET(handler)
+        handler.send_body.assert_called_once_with(404, {})
+
+    def test_language_independent_round_details(self):
+        a = {"ct": "放掉", "t": "放掉", "result": "ct"}
+        b = {**a, "result": "t"}
+        rounds = [a, b] * 12
+        state = calculate({"start": "pistol", "rounds": rounds})
+        self.assertEqual(state["log"][0]["result"], "ct")
+        self.assertIsNone(state["log"][0]["transition"])
+        self.assertEqual(state["log"][11]["transition"], {"kind": "swap", "cash": 800})
+        self.assertEqual(
+            state["log"][23]["transition"], {"kind": "overtime", "cash": 10000}
+        )
+        preview = calculate(
+            {"start": "mid", "rounds": [b] * 3, "compare": {**b, "side": "ct"}}
+        )
+        self.assertEqual(
+            preview["comparison"][0]["transition"], {"kind": "end", "winner": "Ember"}
+        )
+
     def test_compare_does_not_spend_or_advance(self):
         state = {"start": "mid", "rounds": []}
         preview = {"side": "ct", "ct": "强起", "t": "全起", "result": "time"}

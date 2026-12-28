@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CS2 Toolkit · 回合经济</title><link rel="icon" href="data:,">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CS2 Toolkit</title><link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box} body{margin:0;background:#101416;color:#eef2f2;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
 main{width:min(1080px,94%);margin:0 auto 60px} header,.flex,.teamHead,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header{padding:24px 0;border-bottom:1px solid #354044;justify-content:space-between}
 strong{font-size:19px;letter-spacing:1px} small,footer,p{color:#a7b3b5} small{font-size:13px}h1{font-size:26px;margin:26px 0 7px} h2{font-size:18px;margin:0}
 button,select,input{font:inherit;color:inherit;background:#1a2226;padding:8px 13px;border:1px solid #414c50;border-radius:6px;max-width:100%}button,select{cursor:pointer}button:hover,select:hover{border-color:#b4d7da}
-button[aria-selected=true],#go{background:#d7f870;color:#152008;border-color:#d7f870;font-weight:650}button:disabled{opacity:.42;cursor:default}
+nav button[aria-pressed=true],#go{background:#d7f870;color:#152008;border-color:#d7f870;font-weight:650}button:disabled{opacity:.42;cursor:default}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}
 .team,.box{background:#192024;border:1px solid #343e42;border-radius:10px;padding:18px;overflow:auto}
 .team{border-top:3px solid var(--t)}.teamHead{justify-content:space-between;color:var(--t);font-size:18px;font-weight:650}
@@ -18,6 +18,7 @@ td,th{padding:7px;border-bottom:1px solid #333e43}th{color:#b5c3c6;font-weight:5
 pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d7f870}summary{cursor:pointer}details,footer{margin-top:18px}
 @media(max-width:680px){.grid{grid-template-columns:1fr}.team,.box{padding:12px}.flex{gap:8px}button,select{padding:7px 10px}h1{font-size:22px}}
 .compare{margin-top:16px}.compare .flex{justify-content:space-between}
+#compare[aria-busy=true] :is(#plans,#hint){visibility:hidden}
 .plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
 .plan{padding:12px;text-align:left;background:#12191c;min-width:0}
 .plan>span{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
@@ -26,116 +27,110 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d7f870}summary{cursor:poi
 .plan .label{font-weight:650;margin-bottom:6px}.label small{color:#d7f870}
 .compare select{padding:3px 8px}#go{margin-left:auto}
 #error:not(:empty){margin-top:12px}#error:empty{display:none}
-@media(max-width:850px){.plans{grid-template-columns:1fr 1fr}.plan{padding:9px}.plan b{font-size:17px}}
+@media(max-width:990px){.plans{grid-template-columns:1fr 1fr}.plan{padding:9px}.plan b{font-size:17px}}
 @media(max-width:440px){.plan>span{font-size:13px}.plan small{font-size:12px}#go{margin:0}}
+@media(max-width:500px){
+ .presets{display:grid;grid-template-columns:1fr 1fr}
+ .presets select,.presets small{grid-column:1/-1}
+ .plan>span:nth-child(2){flex-direction:column;align-items:flex-start;gap:0;margin-bottom:4px}
+}
+@media(max-width:360px){
+ .plan>span:not(.label){flex-direction:column;align-items:flex-start;gap:0}
+}
+nav{margin-left:auto;gap:6px}
+.languages{display:inline-flex;border-radius:7px;background:#12191c;padding:3px;border:1px solid #354044}
+.languages button{border:none;background:transparent;color:#bac6ca;padding:5px 11px;font-size:14px}
+.languages button[aria-pressed=true]{background:#354247;color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d7f870;outline-offset:3px}
+#info h2{margin-top:26px}
+.actions label{display:flex;align-items:center;gap:8px}
+@media(max-width:710px){
+ header{padding:17px 0 12px;gap:14px}
+ nav{order:3;width:100%;margin-left:0}
+ nav button{flex:1}
+ .languages{margin-left:auto}
+ .actions{display:grid;grid-template-columns:1fr 1fr}
+ .actions select,.actions label{min-width:0}
+ .actions label select{flex:1}
+ .actions #result,.actions #go{grid-column:1/-1;width:100%;margin:0}
+}
+@media(max-width:400px){
+ strong{font-size:15px}
+ .languages button{padding:4px 9px}
+ .actions label{gap:4px}
+ .actions select{padding-inline:4px}
+ .plan>span{align-items:baseline}
+}
 </style></head>
-<body><main><header><strong>CS2 / TOOLKIT</strong><nav><button id="eco" aria-selected="true">回合经济</button><button id="demo" aria-selected="false">Demo 导出</button></nav></header>
+<body><main>
+<header>
+  <strong>CS2 / TOOLKIT</strong>
+  <nav data-label="navigation">
+    <button id="eco" aria-pressed="true" data-i18n="economy"></button>
+    <button id="demo" aria-pressed="false" data-i18n="demo"></button>
+  </nav>
+  <div class="languages" role="group" data-label="language">
+    <button data-lang="en" lang="en">English</button>
+    <button data-lang="zh-CN" lang="zh-CN">中文</button>
+  </div>
+</header>
 <section id="game">
-<h1 id="round">回合经济</h1>
-<div class="flex"><select id="start" aria-label="初始局面"><option value="mid">7 ∶ 9 · 劣装防守</option><option value="pistol">0 ∶ 0 · 手枪局</option></select><button id="undo">撤销回合</button><button id="reset">重置</button><small>首回合可编辑每人现金，单位为游戏内美元。</small></div>
-<div class="grid" id="teams"></div>
-<div class="flex box"><label>CT <select id="ct"></select></label><label>T <select id="t"></select></label>
-<select id="result" aria-label="回合结果"><option value="ct">CT 歼灭</option><option value="t">T 歼灭</option><option value="defuse">CT 拆包</option><option value="bomb">T 引爆</option><option value="time" selected>CT 守时</option></select><button id="go">结算回合 →</button></div>
-<section class="box compare" id="compare">
-<div class="flex"><h2>购买方案对比</h2><label>比较 <select id="side"><option value="ct">CT</option><option value="t">T</option></select></label></div>
-<small id="hint">固定对方购买和回合结果，点击方案可选用。</small>
-<div class="plans" id="plans" aria-live="polite"></div></section>
-<div id="error" role="alert"></div><div id="log" aria-live="polite"></div><div id="ledger"></div>
-<footer>本地规则演练 · 网页按指定结果结算，默认胜方全员存活，超时双方全员保枪，不自动添加击杀奖励。逐人发枪、击杀与自选存活者可使用 Python 接口。刷新即清空。</footer></section>
-<section id="info" hidden><h1>从本地录像导出事件</h1><p>在项目根目录运行以下命令，把 matches 替换成你的 .dem 文件或目录。原始录像保留在本机。</p>
-<div class="box"><pre>python -m pip install -r requirements-demo.txt
+  <h1 id="round" data-i18n="economy"></h1>
+  <div class="flex presets">
+    <select id="start" data-label="start">
+      <option value="mid" data-i18n="mid"></option>
+      <option value="pistol" data-i18n="pistol"></option>
+    </select>
+    <button id="undo" disabled data-i18n="undo"></button>
+    <button id="reset" data-i18n="reset"></button>
+    <small data-i18n="edit"></small>
+  </div>
+  <div class="grid" id="teams"></div>
+  <div class="flex box actions">
+    <label>CT <select id="ct" data-label="ctBuy"></select></label>
+    <label>T <select id="t" data-label="tBuy"></select></label>
+    <select id="result" data-label="outcome">
+      <option value="ct" data-i18n="ct"></option>
+      <option value="t" data-i18n="t"></option>
+      <option value="defuse" data-i18n="defuse"></option>
+      <option value="bomb" data-i18n="bomb"></option>
+      <option value="time" selected data-i18n="time"></option>
+    </select>
+    <button id="go" disabled data-i18n="settle"></button>
+  </div>
+  <section class="box compare" id="compare" hidden>
+    <div class="flex">
+      <h2 data-i18n="plans"></h2>
+      <label><span data-i18n="compare"></span> <select id="side"><option value="ct">CT</option><option value="t">T</option></select></label>
+    </div>
+    <small id="hint"></small>
+    <div class="plans" id="plans" aria-live="polite"></div>
+  </section>
+  <div id="error" role="alert"></div>
+  <div id="log" aria-live="polite"></div>
+  <details class="box" id="ledger" open hidden>
+    <summary data-i18n="ledger"></summary>
+    <table>
+      <thead><tr>
+        <th data-i18n="player"></th><th data-i18n="opening"></th>
+        <th data-i18n="purchases"></th><th data-i18n="income"></th>
+        <th data-i18n="capped"></th><th id="nextHeading"></th>
+      </tr></thead>
+      <tbody id="entries"></tbody>
+    </table>
+  </details>
+  <footer data-i18n="footer"></footer>
+</section>
+<section id="info" hidden>
+  <h1 data-i18n="export"></h1>
+  <p data-i18n="instructions"></p>
+  <div class="box"><pre>python -m pip install -r requirements-demo.txt
 python -m cs2kit demo "matches" --out exports
 python -m cs2kit summary exports</pre></div>
-<h1>合成示例</h1><p>导出文件按 tick 排序，选手编号只在单个文件内有效。每个 .jsonl.gz 文件的第一行含文件摘要和事件数。</p><pre class="box" id="sample"></pre></section></main>
-<script>
-const $=id=>document.getElementById(id), money=n=>'$'+n.toLocaleString('en-US');
-let state={start:'mid',rounds:[]},busy=false,request=0,timer;
-for(const side of ['ct','t']){
- for(const mode of ['放掉','半起','强起','全起']) $(side).add(new Option(mode,mode));
- $(side).value=side==='ct'?'强起':'全起';
-}
-function move(){
- return {ct:$('ct').value,t:$('t').value,result:$('result').value};
-}
-function current(){
- const amounts=Array.from(document.querySelectorAll('.person input'),x=>x.valueAsNumber);
- return state.rounds.length?state:{...state,cash:amounts};
-}
-function showPlans(plans){
- $('compare').hidden=!plans.length;
- $('plans').replaceChildren();
- if(!plans.length)return;
- $('hint').textContent=plans[0].note||'固定对方购买和回合结果，比较全队 5 人合计。点击方案可选用。';
- const side=$('side').value;
- for(const plan of plans){
-  const btn=document.createElement('button');
-  const selected=$(side).value===plan.mode;
-  btn.className='plan';
-  btn.setAttribute('aria-pressed',selected);
-  const line=(label,value,large=false)=>{
-   const row=document.createElement('span'),name=document.createElement('small');
-   name.textContent=label;
-   const amount=document.createElement(large?'b':'span');
-   amount.textContent=value===null?'—':money(value);
-   row.append(name,amount);btn.append(row);
-  };
-  const title=document.createElement('span');
-  title.className='label';title.textContent=plan.mode;
-  if(selected){const flag=document.createElement('small');flag.textContent='已选';title.append(flag)}
-  btn.append(title);
-  line('下回合现金',plan.next_cash,true);
-  line('本回合花费',plan.spent);
-  line('保留装备价值',plan.kept);
-  btn.onclick=()=>{if(!busy){$(side).value=plan.mode;showPlans(plans)}};
-  $('plans').append(btn);
- }
-}
-function display(d){
- $('round').textContent=d.done?'本图结束':'第 '+d.round+' 回合';
- $('teams').innerHTML=d.teams.map((t,i)=>'<div class="team" style="--t:'+(i?'#ffae79':'#85ceff')+'"><div class="teamHead"><span>'+t.name+' · '+t.side+'</span><b>'+t.score+'</b></div>'+
- t.players.map(p=>'<div class="person"><b>'+p.name+'</b><small>'+(p.gear.join(' · ')||'基础装备')+'</small>'+(state.rounds.length?'<b>'+money(p.cash)+'</b>':'<input aria-label="'+p.name+' 现金" type="number" min="0" max="16000" value="'+p.cash+'">')+'</div>').join('')+'</div>').join('');
- $('go').disabled=d.done;$('undo').disabled=!d.log.length;
- $('sample').textContent=d.sample.map(x=>JSON.stringify(x)).join('\n');
- $('log').textContent=d.log.slice(-4).map(r=>'R'+r.round+' '+r.winner+' · '+r.reason+' '+r.note).join('　/　');
- $('ledger').innerHTML=d.ledger.length?'<details open class="box"><summary>上一回合收支</summary><table><thead><tr><th>选手</th><th>开局</th><th>购买</th><th>收入</th><th>超上限</th><th>下回合</th></tr></thead><tbody>'+d.ledger.map(r=>'<tr><td>'+r.player+'</td>'+[r.start,r.spent,r.team+r.extra+r.plant+r.defuse+r.kills,r.capped,r.next].map(x=>'<td>'+money(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></details>':'';
-}
-async function load(next,preview=false){
- if(busy)return;
- clearTimeout(timer);
- const id=++request;
- busy=!preview;
- $('error').textContent='';
- if(busy)document.querySelectorAll('#game select,#game input').forEach(el=>el.disabled=true);
- try{
-  const payload={...next,compare:{...move(),side:$('side').value}};
-  const res=await fetch('/calculate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  const d=await res.json();
-  if(id!==request)return;
-  if(!res.ok)throw Error(d.error);
-  if(!preview){state=next;display(d)}
-  showPlans(d.comparison);
- }catch(e){
-  if(id===request){$('error').textContent=e.message;$('plans').replaceChildren()}
- }finally{
-  if(!preview){
-   busy=false;$('start').value=state.start;
-   document.querySelectorAll('#game select,#game input').forEach(el=>el.disabled=false);
-  }
- }
-}
-$('teams').oninput=()=>{
- ++request;clearTimeout(timer);$('plans').replaceChildren();
- timer=setTimeout(()=>load(current(),true),180);
-};
-for(const id of ['side','ct','t','result'])$(id).onchange=()=>{
- $('plans').replaceChildren();
- load(current(),true);
-};
-$('go').onclick=()=>{
- load({...current(),rounds:[...state.rounds,move()]})
-};
-$('undo').onclick=()=>load({...state,rounds:state.rounds.slice(0,-1)});
-$('reset').onclick=$('start').onchange=()=>load({start:$('start').value,rounds:[]});
-for(const id of ['eco','demo']) $(id).onclick=()=>{ $('game').hidden=id!=='eco';$('info').hidden=id!=='demo';for(const tab of ['eco','demo']) $(tab).setAttribute('aria-selected',tab===id)};
-load(state);
-</script></body></html>
+  <h2 data-i18n="sample"></h2>
+  <p data-i18n="format"></p>
+  <pre class="box" id="sample"></pre>
+</section>
+</main>
+<script type="module" src="/ui.js"></script>
+</body></html>

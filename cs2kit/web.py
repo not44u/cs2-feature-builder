@@ -35,6 +35,18 @@ def play_round(state, move):
     return simulate_round(state, event, record=False)
 
 
+def transition(state, receipt):
+    """Expose round boundaries without parsing translated display strings."""
+    if state.done:
+        return {"kind": "end", "winner": receipt.winning_team}
+    if receipt.note:
+        return {
+            "kind": "overtime" if state.overtime_round == 1 else "swap",
+            "cash": receipt.ledger[0]["next"],
+        }
+    return None
+
+
 def compare_buys(state, move):
     """Settle one hypothetical round per mode, tracking the squad across swaps."""
     require(
@@ -58,6 +70,7 @@ def compare_buys(state, move):
                 if branch.done
                 else sum(p.value(branch.rules) for p in squad.players),
                 "note": receipt.note,
+                "transition": transition(branch, receipt),
             }
         )
     return plans
@@ -87,8 +100,10 @@ def calculate(payload):
             {
                 "round": receipt.round_number,
                 "winner": receipt.winning_team,
+                "result": move["result"],
                 "reason": receipt.reason,
                 "note": receipt.note,
+                "transition": transition(state, receipt),
             }
         )
     output = {
@@ -130,11 +145,15 @@ class Request(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path != "/":
+        assets = {
+            "/": ("index.html", "text/html"),
+            "/strings.js": ("strings.js", "text/javascript"),
+            "/ui.js": ("ui.js", "text/javascript"),
+        }
+        if self.path not in assets:
             return self.send_body(404, {})
-        self.send_body(
-            200, Path(__file__).with_name("index.html").read_bytes(), "text/html"
-        )
+        name, mime = assets[self.path]
+        self.send_body(200, Path(__file__).with_name(name).read_bytes(), mime)
 
     def do_POST(self):
         if (

@@ -17,7 +17,9 @@
 | Casters and educators | How can I explain a round without launching the game? | Choose the pistol or 7–9 preset, edit the starting cash and show the audience what changes after a defuse or timeout. |
 | Developers | Can I build a report without parsing the same demo twice? | [Stream cached events](#read-a-batch-of-exports) into a Python script. Reuse an export when the original file content is unchanged. |
 
-**Requirements** · Python 3.10+ and a browser for the simulator. Only raw demo parsing needs an [optional dependency](requirements-demo.txt). The interface and command help are in Simplified Chinese. The [English control guide](README.en.md) translates the on-screen labels.
+**Requirements** · Python 3.10+ and a browser for the simulator. Only raw demo parsing needs an [optional dependency](requirements-demo.txt).
+
+**English / 简体中文** · Both the simulator and the demo export guide support English and Simplified Chinese. The first visit uses Chinese if your browser language is Chinese, and English otherwise. Select **English** or **中文** in the upper right to switch without resetting the score, edited cash or selected buys. The browser remembers your language for this local address when storage is available. Command-line help remains in Chinese. See the [English command reference](README.en.md#commands).
 
 The simulator calculates the consequences of the outcome you choose. It does not predict wins or load a replay into the simulator automatically.
 
@@ -38,16 +40,16 @@ On Windows you can also double-click `Start.cmd`. Substitute `python3` or `py -3
 ![Four CT buy plans for the same round at 7–9](preview.png)
 
 1. Keep the 7–9 preset. Azure starts this scenario on CT with $11,150 across five players. You can edit each player's starting cash.
-2. Select **CT 守时** (CT win on time), leave T on **全起** (full buy) and compare CT. Click **强起** (force buy) to select the plan without advancing the score.
-3. Click **结算回合** (settle) to advance and see each player's spending, income and cash for the next round.
-4. Click **撤销回合** (undo). Switch the outcome to **T 歼灭** (T eliminate CT) and compare the same purchases. Use **重置** (reset) to return to the preset.
+2. Select **CT win on time**, leave T on **Full buy** and compare CT. Click **Force buy** to select the plan without advancing the score.
+3. Click **Settle round** to advance and see each player's spending, income and cash for the next round.
+4. Click **Undo round**. Switch the outcome to **T win by elimination** and compare the same purchases. Use **Reset** to return to the preset.
 
 | CT plan | Spend | Gear kept on timeout | Next cash on timeout | Next cash if eliminated |
 | --- | ---: | ---: | ---: | ---: |
-| 放掉 · Eco | $0 | $0 | $27,400 | $23,150 |
-| 半起 · Half buy | $5,150 | $5,150 | $22,250 | $18,000 |
-| 强起 · Force buy | $10,850 | $10,850 | $16,550 | $12,300 |
-| 全起 · Full buy | $10,950 | $10,950 | $16,450 | $12,200 |
+| Eco | $0 | $0 | $27,400 | $23,150 |
+| Half buy | $5,150 | $5,150 | $22,250 | $18,000 |
+| Force buy | $10,850 | $10,850 | $16,550 | $12,300 |
+| Full buy | $10,950 | $10,950 | $16,450 | $12,200 |
 
 The four previews share one starting state and one outcome. Gear is valued at the configured purchase price. Each plan follows a shopping list and skips items the player cannot afford. A half buy spends at most half of a player's cash, capped at $1,500. The tool does not estimate the probability of winning a round.
 

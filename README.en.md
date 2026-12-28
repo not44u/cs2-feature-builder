@@ -2,29 +2,29 @@
 
 [Full English README](README.md) · [简体中文](README.zh-CN.md) · [Use cases](README.md#use-cases)
 
-The local simulator uses Chinese labels. Keep this page open beside the browser to follow the [7–9 exercise](README.md#try-a-round).
+Choose **English** or **中文** in the upper right of either tab. You can switch languages mid-round without losing your edits. The browser remembers the choice when local storage is available. Try the [7–9 exercise](README.md#try-a-round).
 
 ## Controls
 
-| In the browser | English | What it does |
+| Simplified Chinese | English | What it does |
 | --- | --- | --- |
 | 回合经济 / Demo 导出 | Round economy / Demo export | Switch between the simulator and the CLI examples. |
-| 手枪局 / 劣装防守 | Pistol round / Under-equipped CTs | Load a 0–0 or 7–9 starting position. Changing the preset resets the scenario. |
-| 购买方案对比 | Compare buys | Preview four plans for the selected side. Click a card to select it. |
+| 手枪局 / 劣装防守 | Pistol round / Low CT funds | Load a 0–0 or 7–9 starting position. Changing the preset resets the scenario. |
+| 购买方案对比 | Compare buy plans | Preview four plans for the selected side. Click a card to select it. |
 | 下回合现金 | Next-round cash | Team cash after the outcome, including any halftime reset. |
-| 本回合花费 | Round spend | Cost of new purchases this round. |
-| 保留装备价值 | Retained gear value | Equipment carried into the next round at configured shop prices. |
+| 本回合花费 | Spent | Cost of new purchases this round. |
+| 保留装备价值 | Gear kept | Equipment carried into the next round at configured shop prices. |
 | 结算回合 | Settle round | Apply the selected buys and result. |
 | 上一回合收支 | Last round ledger | Review the ten player balances and purchases. |
-| 撤销回合 / 重置 | Undo / Reset | Step back once or restart the preset. Refreshing also clears the session. |
+| 撤销回合 / 重置 | Undo round / Reset | Step back once or restart the preset. Refreshing also clears the session. |
 
 **Buy plans** · 放掉 = eco, 半起 = half buy, 强起 = force buy, 全起 = full buy.
 
-**Outcomes** · CT 歼灭 = CT eliminate T, T 歼灭 = T eliminate CT, CT 守时 = CT win on time, CT 拆包 = defuse, T 引爆 = detonation.
+**Outcomes** · CT 歼灭 = CT win by elimination, T 歼灭 = T win by elimination, CT 守时 = CT win on time, CT 拆包 = CT defuse, T 引爆 = T detonate the bomb.
 
 ## Commands
 
-Run these from the repository root with Python 3.10 or later.
+Run these from the repository root with Python 3.10 or later. Command-line help is in Simplified Chinese.
 
 | Task | Command |
 | --- | --- |
