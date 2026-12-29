@@ -10,9 +10,13 @@ Choose one row per round, throw, kill or damage event. Choose a time, filter pla
 
 ![Synthetic Inferno rounds in the English feature builder](builder.png)
 
-## Local v1.2 preview 8
+## Local v1.2 preview 9
 
-Open **Round features → How to add a field · Coach examples**. Select Inferno and add five examples, or import [the ten-column coach template](examples/coach.json). Run the preview. Click a new column to see its value, availability and missing reasons for each round of the first successful demo. The five-example button appends columns and raises the cutoff to at least 30 seconds. Save your draft before importing a replacement.
+Select a map, then choose **Basic** or **Coach** in the **Preset** dropdown. [All nine maps have both templates](MAPS.md). Click a formula or its table header to see the inputs and a worked example. On Inferno, `ct_banana_20s - t_banana_20s` is the difference in living player counts at Banana 20 seconds after freeze end. A result of +2 means two more CTs than Ts.
+
+![Worked player-count example](formula.png)
+
+Open **Round features → How to add a field · Coach examples**. Select Inferno and add five examples, or import [the ten-column coach template](examples/coach.json). Run the preview. Click a new column to see its value, availability and missing reasons for each round of the first successful demo. The five-example button appends columns and raises the cutoff to at least 30 seconds. Basic and Coach retain separate drafts. Imports go into a third slot.
 
 ![Fire grenades released from Banana by 30 seconds in synthetic rounds](coach.png)
 
@@ -24,7 +28,7 @@ Open any map, place, weapon, item or round dropdown to see the full list. The [f
 
 Choose `ct_banana_20s` and **Define a spot** to zoom in. Hover for the round and XYZ, then drag to add a column. Give the box a name and reuse its bounds within the template or in **Region visits**. Calibrate spots against the actual demo. No specific cover boundaries are built in.
 
-Choose a demo and the builder reads its map locally. [Inferno](examples/inferno.json) uses Banana, Middle, Apartments and BombsiteB. [Nuke](examples/nuke.json) keeps Ramp and Outside. Other maps start with whole-map counts and health. Mixed maps use the [general preset](examples/general.json). Each map keeps a separate draft until you reload. **Save** or **Export JSON** to keep it.
+Choose a demo and the builder reads its map locally. [Inferno](examples/inferno.json) uses Banana, Middle, Apartments and BombsiteB. [Nuke](examples/nuke.json) keeps Ramp and Outside. Unsupported maps start with whole-map counts and health. Mixed maps use the [general preset](examples/general.json). Each map keeps a separate draft until you reload. **Save** or **Export JSON** to keep it.
 
 Set **Map** to `de_inferno`, open **How to add a field** and choose **Add this snapshot**. Set **Feature cutoff** to 30 seconds and run the preview. The new column counts living Ts at Middle. Keep the cutoff at 20 seconds to see the same observation in **Later**. For one row per throw over a time range, open **Grenades**. Round formulas only use earlier columns within the same round.
 
@@ -75,7 +79,7 @@ The portable executable also accepts the same subcommands in place of `python -m
 
 ## Rules and timing
 
-The [v1 JSON template](examples/nuke.json) targets 64-tick competitive 5v5 CS2 demos. Use 1–64 unique column names starting with an ASCII letter followed by letters, digits or underscores, up to 40 characters. Preview 8 accepts templates up to 128 KiB. Use the same game version and coordinate system when comparing maps.
+The [v1 JSON template](examples/nuke.json) targets 64-tick competitive 5v5 CS2 demos. Use 1–64 unique column names starting with an ASCII letter followed by letters, digits or underscores, up to 40 characters. Preview 9 accepts templates up to 128 KiB. Use the same game version and coordinate system when comparing maps.
 
 | Field kind | Definition |
 | --- | --- |

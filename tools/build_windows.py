@@ -10,8 +10,14 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "dist" / "v1.2-preview.8"
-NAME = "CS2-Feature-Builder-v1.2-preview.8-Windows-x64"
+sys.path.insert(0, str(ROOT))
+from cs2_feature_builder.maps import BASIC, COACH
+
+ROUND_FILES = [
+    "examples/" + filename for filename in (*BASIC.values(), *COACH.values())
+]
+DIST = ROOT / "dist" / "v1.2-preview.9"
+NAME = "CS2-Feature-Builder-v1.2-preview.9-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 
@@ -36,9 +42,7 @@ def freeze():
             "--add-data=cs2_feature_builder/*.html:cs2_feature_builder",
             "--add-data=cs2_feature_builder/*.css:cs2_feature_builder",
             "--add-data=cs2_feature_builder/*.js:cs2_feature_builder",
-            "--add-data=examples/nuke.json:examples",
-            "--add-data=examples/inferno.json:examples",
-            "--add-data=examples/general.json:examples",
+            *(f"--add-data={name}:examples" for name in ROUND_FILES),
             "tools/portable.py",
         ],
         cwd=ROOT,
@@ -95,9 +99,10 @@ def package():
         "THIRD_PARTY.md",
         "licenses/demoparser2.txt",
         "licenses/demoparser2-components.txt",
-        "examples/nuke.json",
-        "examples/inferno.json",
-        "examples/general.json",
+        *ROUND_FILES,
+        "MAPS.md",
+        "formula.png",
+        "formula.zh-CN.png",
         "FIELDS.zh-CN.md",
         "examples/fire.json",
         "examples/loadouts.json",

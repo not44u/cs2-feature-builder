@@ -12,6 +12,7 @@ from . import events, tracking
 from .exports import FORMATS, encode, results, sample, tables, validate
 from .features import EXAMPLE, example_template, positions
 from .frames import NeedsDemo, parser_for, source
+from .maps import BASIC, COACH, PLACES
 from .recipe import RESERVED, check
 
 
@@ -53,10 +54,11 @@ class Request(BaseHTTPRequestHandler):
             return self.send_body(
                 200,
                 {
-                    "presets": {
-                        name: example_template(name)
-                        for name in ("de_nuke", "de_inferno", "*")
+                    "presets": {name: example_template(name) for name in BASIC},
+                    "coaches": {
+                        name: example_template(name, coach=True) for name in COACH
                     },
+                    "places": PLACES,
                     "reserved": sorted(RESERVED | set(keyword.kwlist)),
                 },
             )
@@ -78,6 +80,7 @@ class Request(BaseHTTPRequestHandler):
             "/builder.js": ("builder.js", "text/javascript"),
             "/events.js": ("events.js", "text/javascript"),
             "/progress.js": ("progress.js", "text/javascript"),
+            "/formulas.js": ("formulas.js", "text/javascript"),
             "/coach.js": ("coach.js", "text/javascript"),
             "/rounds.js": ("rounds.js", "text/javascript"),
             "/choices.js": ("choices.js", "text/javascript"),

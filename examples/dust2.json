@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "map": "de_dust2",
+  "cutoff": 20,
+  "fields": [
+    {"id": "ct_long_a_20s", "kind": "snapshot", "at": 20, "side": "CT", "place": "LongA"},
+    {"id": "t_long_a_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "LongA"},
+    {"id": "ct_mid_doors_20s", "kind": "snapshot", "at": 20, "side": "CT", "place": "MidDoors"},
+    {"id": "t_upper_tunnel_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "UpperTunnel"},
+    {"id": "t_long_doors_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "LongDoors"},
+    {"id": "long_a_diff_20s", "kind": "formula", "expr": "ct_long_a_20s - t_long_a_20s"},
+    {"id": "long_a_setup_20s", "kind": "formula", "expr": "ct_long_a_20s >= 2 and ct_mid_doors_20s >= 1"},
+    {"id": "trade_5s", "kind": "trade", "window": 5}
+  ]
+}

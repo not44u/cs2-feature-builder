@@ -50,7 +50,7 @@ class FeatureTests(unittest.TestCase):
             compute(self.doc, data)
 
     def test_general_preset_has_no_map_specific_filters(self):
-        for name in ["de_mirage", "de_dust2", "*", "custom_map"]:
+        for name in ["*", "custom_map"]:
             doc = example_template(name)
             self.assertEqual(doc["map"], name)
             self.assertTrue(

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "map": "de_ancient",
+  "cutoff": 20,
+  "fields": [
+    {"id": "ct_middle_20s", "kind": "snapshot", "at": 20, "side": "CT", "place": "Middle"},
+    {"id": "t_middle_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "Middle"},
+    {"id": "ct_side_entrance_20s", "kind": "snapshot", "at": 20, "side": "CT", "place": "SideEntrance"},
+    {"id": "t_main_hall_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "MainHall"},
+    {"id": "t_ramp_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "Ramp"},
+    {"id": "middle_diff_20s", "kind": "formula", "expr": "ct_middle_20s - t_middle_20s"},
+    {"id": "middle_setup_20s", "kind": "formula", "expr": "ct_middle_20s >= 2 and ct_side_entrance_20s >= 1"},
+    {"id": "trade_5s", "kind": "trade", "window": 5}
+  ]
+}

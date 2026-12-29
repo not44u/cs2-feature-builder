@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "map": "de_anubis",
+  "cutoff": 30,
+  "fields": [
+    {"id": "ct_canal_20s", "kind": "snapshot", "at": 20, "side": "CT", "place": "Canal"},
+    {"id": "canal_fire_30s", "kind": "interval", "from_s": 0, "to_s": 30, "on": {"event": "grenades", "weapon": "fire", "place": "Canal"}, "measure": "count"},
+    {"id": "ct_before_canal_hit", "kind": "trigger", "on": {"event": "damage", "location": "victim", "place": "Canal"}, "offset": -2, "side": "CT", "place": "Canal"},
+    {"id": "hit_to_kill_5s", "kind": "link", "on": {"event": "damage"}, "then": {"event": "kills"}, "window": 5, "match": "same_victim", "measure": "occurred"},
+    {"id": "first_death_support", "kind": "distance", "on": {"event": "kills"}, "measure": "nearest_ally"},
+    {"id": "ct_canal_entry", "kind": "region", "from_s": 0, "to_s": 30, "place": "Canal", "side": "CT", "measure": "entry_s"},
+    {"id": "ct_canal_person_s", "kind": "region", "from_s": 0, "to_s": 30, "place": "Canal", "side": "CT", "measure": "person_s"},
+    {"id": "ct_canal_returns", "kind": "region", "from_s": 0, "to_s": 30, "place": "Canal", "side": "CT", "measure": "returns"},
+    {"id": "fire_and_two_ct", "kind": "formula", "expr": "canal_fire_30s >= 1 and ct_canal_20s >= 2"},
+    {"id": "trade_5s", "kind": "trade", "window": 5}
+  ]
+}

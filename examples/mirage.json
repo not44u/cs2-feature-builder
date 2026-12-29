@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "map": "de_mirage",
+  "cutoff": 20,
+  "fields": [
+    {"id": "ct_middle_20s", "kind": "snapshot", "at": 20, "side": "CT", "place": "Middle"},
+    {"id": "t_middle_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "Middle"},
+    {"id": "ct_connector_20s", "kind": "snapshot", "at": 20, "side": "CT", "place": "Connector"},
+    {"id": "t_palace_interior_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "PalaceInterior"},
+    {"id": "t_apartments_20s", "kind": "snapshot", "at": 20, "side": "T", "place": "Apartments"},
+    {"id": "middle_diff_20s", "kind": "formula", "expr": "ct_middle_20s - t_middle_20s"},
+    {"id": "middle_setup_20s", "kind": "formula", "expr": "ct_middle_20s >= 2 and ct_connector_20s >= 1"},
+    {"id": "trade_5s", "kind": "trade", "window": 5}
+  ]
+}

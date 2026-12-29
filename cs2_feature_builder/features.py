@@ -1,38 +1,21 @@
 """Per-round features and observation times. The winner is never a formula input."""
 
-import json
-from pathlib import Path
-
 from . import coach, events, tracking
 from .frames import RATE, needed, target
+from .maps import EXAMPLES, example_template, sample_place
 from .recipe import check, evaluate, validate
 
 TABLES = ("features", "later", "timing", "outcomes")
-EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "nuke.json"
-
-
-def example_template(map_name="de_nuke"):
-    name = {"de_nuke": "nuke.json", "de_inferno": "inferno.json"}.get(
-        map_name, "general.json"
-    )
-    doc = json.loads(EXAMPLE.with_name(name).read_text(encoding="utf-8"))
-    doc["map"] = map_name
-    return doc
-
-
-def sample_place(map_name, tag):
-    """Assign invented labels only in the built-in fixtures."""
-    if map_name == "de_nuke":
-        return tag
-    if map_name == "de_inferno":
-        return {
-            "Ramp": "Banana",
-            "Outside": "Middle",
-            "Lobby": "BombsiteB",
-            "Silo": "SecondMid",
-            "Garage": "Apartments",
-        }.get(tag, tag)
-    return None
+__all__ = [
+    "EXAMPLE",
+    "TABLES",
+    "compute",
+    "example_template",
+    "positions",
+    "sample_rows",
+    "synthetic",
+]
+EXAMPLE = EXAMPLES / "nuke.json"
 
 
 def sample_position(n, i, s):
@@ -103,9 +86,7 @@ def synthetic(doc):
                     or tick < start + (opening + (delay if i == 10 else 0)) * RATE
                 )
                 place, x, y, z = sample_position(r["round"], i, (tick - start) / RATE)
-                label = sample_place(map_name, place)
-                if map_name == "de_inferno" and i == 9:
-                    label = "Apartments"
+                label = sample_place(map_name, place, f"P{i:02}")
                 rows.append(
                     {
                         "player_id": f"P{i:02}",
@@ -146,7 +127,11 @@ def sample_rows(data, doc, map_name):
     for row in rows:
         for key in ("place", "victim_place"):
             if key in row:
-                row[key] = sample_place(map_name, row[key])
+                row[key] = sample_place(
+                    map_name,
+                    row[key],
+                    row.get("player_id") if kind in ("movement", "loadouts") else None,
+                )
     return rows
 
 

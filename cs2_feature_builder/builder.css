@@ -139,3 +139,17 @@ tr:hover{background:#202d39}.active{color:var(--mint);background:#1b302f}.null{c
 #reviewGrid b{position:sticky;top:0;color:var(--muted);background:var(--card)}
 #reviewGrid .future{color:var(--orange)}
 @media(max-width:1050px){#review{grid-column:1/-1}}
+#formulaPanel .reviewBody{padding:16px;overflow-wrap:anywhere}
+#formulaMeaning,#formulaExample,#operandList b{color:var(--mint)}
+#list .formula small{display:block;color:#bca9ef;font:12px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;border:0;padding:0;overflow:hidden;text-overflow:ellipsis}
+#operandList{margin-top:12px;display:grid;gap:9px;max-height:335px;overflow:auto}
+.operand{background:#10191e;border-radius:7px;padding:10px 12px}
+.operand code{color:var(--blue);font-size:13px;overflow-wrap:anywhere;min-width:0}
+.operand p{margin:6px 0 0}
+#formulaNote{line-height:1.65;margin-top:12px}
+#formulaExample{line-height:1.6;border-top:1px solid var(--border);margin-top:14px;padding-top:12px;font-size:13px}
+#formulaExample div{font:16px/1.6 Consolas,"Microsoft YaHei",monospace;color:#edf6ff;margin-top:4px}
+#formulaExample .future{color:var(--orange)}
+#preview th[tabindex]{cursor:pointer;text-decoration:underline dotted #61869a;text-underline-offset:4px}
+#preview th[tabindex]:is(:hover,:focus){color:var(--mint)}
+@media(max-width:1040px){#formulaPanel{grid-column:1/-1}}

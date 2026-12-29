@@ -1,8 +1,11 @@
 import {coachSummary,coachKinds} from './coach.js';
+import {formulaMeaning} from './formulas.js';
 // Round drafts are scoped to a map. Built-in presets are never edited in place.
 export const roundLabels={
   guide:['How to add a field · Coach examples','新增字段指南 · 教练示例'],
   scope:['Separate drafts per map · Save to keep them after closing','各地图分别保留草稿，关闭前请保存'],
+  preset:['Preset','本图模板'], basic:['Basic','基础'], coach:['Coach','教练'], imported:['Imported','已载入'],
+  calcPlace:['At 20 s, are at least two CTs and no Ts in {place}?','第 20 秒，{place}是否至少有 2 名 CT 且没有 T？'],
   general:['General','通用'], detecting:['Identifying demo map…','正在识别录像地图…'],
   customMap:['Other map…','其他地图…'], customTag:['Other label…','其他标签…'],
   allTags:['Show all {count} place labels','展开全部 {count} 个标签'],
@@ -29,8 +32,6 @@ export const roundLabels={
   snapResult:['Set Feature cutoff to 30 s. The count is zero when no player matches. A round already over leaves a blank.','把「特征截止」设为 30 秒。符合的人数是结果，无人符合为 0，已结束的回合留空。'],
   guideFormulaTitle:['2 · Formula / rule','2 · 公式 / 条件组合'],
   calcQuestion:['Do earlier columns meet a condition?','已有列的数值是否满足指定条件？'],
-  calcBanana:['At 20 s, are there at least two CTs and no Ts on Banana?','第 20 秒，香蕉道是否至少有 2 名 CT 且没有 T？'],
-  calcRamp:['At 20 s, are there at least two CTs and no Ts at Ramp?','第 20 秒，铁板是否至少有 2 名 CT 且没有 T？'],
   calcAlive:['At 20 s, are at least four CTs and at most three Ts alive?','第 20 秒，是否至少 4 名 CT 存活且 T 最多剩 3 人？'],
   calcInput:['Choose Formula / rule. Name the column rule_match. Click earlier field names to insert them into Expression.','选「公式 / 条件组合」，列名填 rule_match。在「计算表达式」中点击下方列名插入，只能引用前面的列。'],
   calcRule:['Enter the expression below without a leading rule_match =. Use == for equality, and for both conditions, or for either.','照下方填写表达式，开头不要加 rule_match =。相等用 ==，同时满足用 and，满足其一用 or。'],
@@ -52,10 +53,12 @@ export const roundLabels={
   invalidMap:['Enter a map name such as de_inferno, or *.','请输入地图名，如 de_inferno，或输入 *。'],
   labelsMissing:['Enter the exact label. Run an all-region snapshot first for suggestions.','请填写精确标签。先运行全图快照，可以获得本图的标签建议。'],
 };
-const tags={
-  de_nuke:['Ramp','Outside','BombsiteA','BombsiteB','Lobby','Garage','Secret','Silo','Heaven','Trophy','Vents','Admin','CTSpawn','Catwalk','Control','Crane','Decon','Hell','Hut','HutRoof','LockerRoom','Mini','Observation','Rafters','Roof','Squeaky','TSpawn','Tunnels','Vending'],
-  de_inferno:['Banana','Middle','BombsiteB','BombsiteA','Apartments','SecondMid','TopofMid','TRamp','Arch','Pit','Quad','Ruins','Balcony','BackAlley','Bridge','CTSpawn','Library','LowerMid','TSpawn','Underpass','Upstairs','Kitchen']
-};
+let tags={};
+export const mapNames=[];
+export function loadPlaces(places) {
+  tags=places;
+  mapNames.splice(0,mapNames.length,'*',...Object.keys(tags));
+}
 export function placeLabels(map,dots,seen=[],custom=[]) {
   const builtins=Object.hasOwn(tags,map)?tags[map]:[];
   return [...new Set([...builtins,...seen,...Object.values(dots).flat().map(p=>p[4]),...custom].filter(Boolean))];
@@ -64,6 +67,8 @@ export function trySnapshot(map) {
   const common={kind:'snapshot',at:30,side:'T',life:'alive',agg:'count'};
   if(map==='de_inferno')return {...common,id:'t_mid_30s',place:'Middle'};
   if(map==='de_nuke')return {...common,id:'t_outside_30s',place:'Outside'};
+  const secondary=Object.hasOwn(tags,map)&&tags[map][1];
+  if(secondary) return {...common,id:'t_'+secondary.replace(/([a-z])([A-Z])/g,'$1_$2').toLowerCase()+'_30s',place:secondary};
   return {...common,id:'t_alive_30s'};
 }
 function formulaExample(doc) {
@@ -71,9 +76,10 @@ function formulaExample(doc) {
   const candidates=doc.fields.filter(f=>f.kind==='snapshot' && f.at===20 &&
     (f.agg||'count')==='count' && (f.life||'alive')==='alive' && !f.box && !f.weapon &&
     !f.min_value && (!f.gear || f.gear==='any'));
-  for(const [place,question] of [['Banana','calcBanana'],['Ramp','calcRamp'],[undefined,'calcAlive']]) {
+  for(const place of new Set(candidates.map(f=>f.place))) {
+    const question=place?'calcPlace':'calcAlive';
     const [ct,t]=['CT','T'].map(side=>candidates.find(f=>f.place===place && f.side===side));
-    if(ct && t)return {expr:place?ct.id+' >= 2 and '+t.id+' == 0':ct.id+' >= 4 and '+t.id+' <= 3',question};
+    if(ct && t)return {expr:place?ct.id+' >= 2 and '+t.id+' == 0':ct.id+' >= 4 and '+t.id+' <= 3',question,place};
   }
   return {expr:doc.fields[0].id+' >= 2',question:'calcQuestion'};
 }
@@ -82,6 +88,17 @@ export function tryFormula(doc) {
 }
 export function tryTrade() {return {id:'trade_3s',kind:'trade',window:3};}
 const placesZh={
+  Connector:'连接',Jungle:'丛林',Ladder:'梯子房',PalaceAlley:'宫殿外巷',PalaceInterior:'宫殿内',Scaffolding:'脚手架',
+  Shop:'超市',SideAlley:'侧巷',SnipersNest:'狙击位',Stairs:'楼梯',Truck:'卡车',House:'房屋',
+  ARamp:'A 斜坡',BDoors:'B 门',ExtendedA:'A 平台延伸段',Hole:'洞口',LongA:'A 大',LongDoors:'A 大门',
+  LowerTunnel:'下层隧道',MidDoors:'中门',OutsideLong:'大门外',OutsideTunnel:'隧道外',ShortStairs:'A 小楼梯',
+  Side:'侧边',TunnelStairs:'隧道楼梯',UnderA:'A 点下方',UpperTunnel:'上层隧道',
+  Alley:'小巷',MainHall:'主厅',SideEntrance:'侧门',SideHall:'侧厅',TSideLower:'T 方下层',TSideUpper:'T 方上层',
+  Tunnel:'隧道',Water:'水下',BackofB:'B 点后方',Bricks:'砖堆',CTSideUpper:'CT 方上层',Canal:'水道',
+  Fountain:'喷泉',Main:'主通道',Street:'街道',TStairs:'T 方楼梯',Walkway:'走道',
+  Dumpster:'垃圾箱',ElectricalBox:'电箱',Entrance:'入口',Ivy:'绿通',LongDog:'长廊',TMain:'匪口',
+  BackofA:'A 点后方',Construction:'工地',LowerPark:'公园下层',Pipe:'管道',Playground:'游乐场',
+  Restroom:'厕所',StorageRoom:'储物间',UpperPark:'公园上层',
   Banana:'香蕉道',Middle:'中路',BombsiteB:'B 包点',BombsiteA:'A 包点',Apartments:'公寓',Ramp:'铁板',Outside:'外场',
   SecondMid:'侧道',TopofMid:'中路顶端',TRamp:'T 斜坡',Arch:'拱门',Pit:'大坑',Quad:'四方',Ruins:'遗迹',Balcony:'阳台',
   BackAlley:'后巷',Bridge:'桥',CTSpawn:'CT 出生点',Library:'书房',LowerMid:'中路下段',TSpawn:'T 出生点',
@@ -90,11 +107,21 @@ const placesZh={
   Decon:'消毒间',Hell:'天堂下',Hut:'黄房',HutRoof:'黄房顶',LockerRoom:'更衣室',Mini:'小门',Observation:'观察室',
   Rafters:'房梁',Roof:'屋顶',Squeaky:'黄门',Tunnels:'地下通道',Vending:'自动售货机'
 };
+const localNames={
+  de_mirage:{Catwalk:'B 小',Connector:'拱门',SnipersNest:'中路窗口',PalaceInterior:'A 二楼',Apartments:'B 二楼',TRamp:'A 坡'},
+  de_dust2:{Catwalk:'A 小',UpperTunnel:'B 洞上层',LowerTunnel:'B 洞下层',Hole:'B 窗',Pit:'A 大坑'},
+  de_ancient:{Ramp:'斜坡',Outside:'外围',House:'小屋'},
+  de_overpass:{Connector:'连接通道',Water:'水区',Canal:'水渠'},
+  de_anubis:{Canal:'水道',Water:'水区',Main:'A 主道'}
+};
 export function placeName(label) {
-  return document.documentElement.lang==='zh-CN' && Object.hasOwn(placesZh,label)
-    ?placesZh[label]+' ('+label+')':label;
+  if(document.documentElement.lang!=='zh-CN'||!label)return label;
+  const map=document.getElementById('map').value;
+  const local=Object.hasOwn(localNames,map)?localNames[map]:{};
+  const translated=Object.hasOwn(local,label)?local[label]:
+    label==='Ramp'&&map!=='de_nuke'?'斜坡':Object.hasOwn(placesZh,label)?placesZh[label]:null;
+  return translated?translated+' ('+label+')':label;
 }
-export const mapNames=['*','de_nuke','de_inferno','de_mirage','de_dust2','de_ancient','de_anubis','de_train','de_overpass','de_vertigo'];
 export function canonicalMap(input) {
   const raw=input.trim().toLowerCase();
   return mapNames.includes('de_'+raw)?'de_'+raw:raw;
@@ -156,7 +183,7 @@ export function explain(doc,idx,t,reserved) {
       f.min_value?t('value')+' '+f.min_value:'',measure].filter(Boolean).join(' · ');
   } else if(f.kind==='trade')summary=t('trade')+' · '+(f.window??'?')+' s';
   else if(coachKinds.includes(f.kind))summary=coachSummary(f,t);
-  else summary=openingGear(doc,idx)?t('gearDifference'):f.expr||t('calcRule');
+  else summary=f.expr?formulaMeaning(doc,idx,t):t('calcRule');
   $('ruleSummary').textContent=summary;
   const sample=trySnapshot(doc.map);
   const formula=tryFormula(doc);
@@ -168,6 +195,7 @@ export function explain(doc,idx,t,reserved) {
   $('snapInput').textContent=t('snapInput').replace('{id}',sample.id);
   $('snapQuestion').textContent=t('snapQuestion').replace('{place}',placeName(sample.place)||t('all'));
   $('guideSnapshot').textContent=['30 s','T',t('alive'),placeName(sample.place)||t('all'),t('count')].join(' · ');
-  $('calcQuestion').textContent=t(formulaExample(doc).question);
+  const rule=formulaExample(doc);
+  $('calcQuestion').textContent=t(rule.question).replace('{place}',placeName(rule.place)||t('all'));
   $('guideFormula').textContent=formula.expr;
 }

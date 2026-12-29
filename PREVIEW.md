@@ -1,8 +1,16 @@
-# CS2 Feature Builder v1.2 · 本地预览 8 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 9 / Local preview
+
+## 切换本图模板和查看公式
+
+选一张地图，再用「本图模板」切换基础和教练。两套草稿分开保留，换图后会带上对应模式。九张图的区域和下载文件见[地图模板索引](MAPS.md)。混合批次或其他地图使用通用字段。
+
+选 Inferno 的基础模板，点左侧 `banana_diff_20s` 或表头的同名列。右侧「公式含义」会显示两个输入和实例。第 1 局第 20 秒，香蕉道存活 CT 为 2 人，存活 T 为 0 人，相减得到 2 人。若两边都是 1 人，差值同样为 0，所以要判断是否无人还得看原始人数。再点 `b_setup_20s`，查看两个条件如何得到 1 或 0。
+
+![人数差公式](formula.zh-CN.png)
 
 ## 先试一局香蕉道复盘
 
-1. 在解压目录中运行 `CS2-Feature-Builder.exe`，保持控制台打开。先用合成样例，点「导入」并选 [examples/coach.json](examples/coach.json)，然后点「运行预览」。这份模板供本地预览 8 使用，导入会替换本图的逐回合草稿。
+1. 在解压目录中运行 `CS2-Feature-Builder.exe`，保持控制台打开。先用合成样例，点「导入」并选 [examples/coach.json](examples/coach.json)，然后点「运行预览」。也可以直接选 Inferno 和「教练」。导入文件会替换本图的「已载入」草稿。
 2. 点 `banana_fire_30s`。第 1 局从香蕉道出手 1 颗火，第 3 局只打了 14 秒，计数留空。改成 CT 或 T 可以单独统计。看出手人、时间、ID 和 XYZ 时切换到「道具投掷」。
 3. 点 `ct_banana_entry` 看首次进入。第 1 局 CT 在 7.5 秒首次进入。两位队员先后进入，前 30 秒合计停留 44.5 人秒。点 `ct_banana_person_s` 对照。
 4. 点 `ct_before_banana_hit` 看首个符合条件的伤害发生前两秒。第 1 局在第 8 秒触发，所以取第 6 秒的站位，结果为 0。把特征截止改成 7 再运行，这一列就进了「截止后」。
@@ -34,7 +42,7 @@
 
 ## 切换地图和新增字段
 
-选择录像时自动读取本机文件头。[Inferno](examples/inferno.json) 预设香蕉道、中路、公寓、B 包点等字段。[Nuke](examples/nuke.json) 保留铁板、外场和装备差。其他单图使用该地图的全图字段，混合地图使用 [通用模板](examples/general.json)。读不到文件头时沿用当前选择，正式解析仍会校验地图。每张地图和每个页面的草稿分开保留，刷新或退出前请保存或导出 JSON。
+选择录像时自动读取本机文件头。[Inferno](examples/inferno.json) 预设香蕉道、中路、公寓、B 包点等字段。[Nuke](examples/nuke.json) 保留铁板、外场和装备差。未内置的地图默认用全图字段，混合地图使用 [通用模板](examples/general.json)。读不到文件头时沿用当前选择，正式解析仍会校验地图。每张地图和每个页面的草稿分开保留，刷新或退出前请保存或导出 JSON。
 
 把地图改为 `de_inferno`，展开「新增字段指南」并点「添加示例快照」。把「特征截止」调到 30 秒，运行预览后看最后一列 `t_mid_30s`。它统计第 30 秒还活着且位置标签为 `Middle` 的 T 方人数。[查看详细规则与示例](FIELDS.zh-CN.md)。
 
@@ -84,7 +92,9 @@
 
 ## Try it in English
 
-Import [examples/coach.json](examples/coach.json) in local preview 8 and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
+Select **Map → Inferno** and **Preset → Basic**. Click `banana_diff_20s` in the field list or results. The formula panel uses the selected filters to describe the difference in living CT and T player counts at Banana. The first round shows 2 − 0 = 2 players. A zero difference can also mean equal nonzero counts. See the [map index](MAPS.md) for all nine maps.
+
+Choose **Coach** or import [examples/coach.json](examples/coach.json) in local preview 9 and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
 
 ![Coach fields and availability](coach.png)
 
@@ -102,7 +112,7 @@ Select files to detect the map locally, or choose Inferno from **Map** to try th
 
 Select `ct_banana_20s` and **Define a spot**. Hover for the round and XYZ, then drag to create a separate column. Name the spot, check its Z range and save the template. The box is independent of the game label. Verify cover positions against a real demo. The synthetic coordinates are invented and there are no built-in cover boundaries.
 
-Nuke and Inferno have location presets. Other maps use whole-map counts and health. Mixed maps use the [general preset](examples/general.json). A customized wildcard round template can still run on one map. If the header probe fails, check the map manually. Drafts are separate for each map and tab. Save or export before refreshing. Loading a template replaces the matching draft. Resetting the example replaces round fields on the current map and clears the file selection.
+All nine listed maps have their own presets. Unknown maps use whole-map counts and health. Mixed maps use the [general preset](examples/general.json). A customized wildcard round template can still run on one map. If the header probe fails, check the map manually. Drafts are separate for each map and tab. Save or export before refreshing. Loading a round template replaces the Imported draft for the map. Resetting the example replaces round fields on the current map and clears the file selection.
 
 Choose a nickname, set the inclusive time range in seconds from freeze end and run the preview. The time shortcuts cover 0–15, 0–30 and 30–60 seconds. Existing templates retain their selected columns. To anonymize an export, deselect all name columns and use IDs. The demo-specific ID also serves as a fallback for missing names.
 

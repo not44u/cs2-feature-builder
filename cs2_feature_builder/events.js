@@ -1,10 +1,10 @@
 // The server supplies valid columns and default choices for each dataset.
 import {choiceMenu} from './choices.js';
-import {placeName} from './rounds.js';
+import {placeName,placeLabels} from './rounds.js';
 const $ = id => document.getElementById(id);
 export const labels = {
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.2 preview 8','v1.2 本地预览 8'],
+  previewVersion:['v1.2 preview 9','v1.2 本地预览 9'],
   timeRange:['Time range · seconds','时间范围（秒）'],allTime:['All times','全部时段'],
   rosterHint:['Names come from the demo. Select ID columns instead to export anonymous data.','昵称取自录像，缺失时显示匿名编号。匿名导出请取消昵称列，改选 ID。'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],
@@ -198,7 +198,7 @@ export function updateSuggestions(choices,doc,t,dirty) {
   for(const key of ['round','weapon','item','place']) {
     const input=$('filter-'+key);
     if(!input || (key==='weapon' && doc.dataset==='grenades')) continue;
-    const values=choices[key] || [];
+    const values=key==='place'?placeLabels(doc.map,{},choices.place||[]):choices[key] || [];
     const options=key==='round'?{numeric:true,hint:'roundHint'}:
       key==='place'?{format:placeName,hint:'noTag',custom:'customTag'}:{};
     choiceMenu(input,key==='round'?[...values].sort((a,b)=>a-b):values,doc.filters[key],t,value=>{

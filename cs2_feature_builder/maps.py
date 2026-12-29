@@ -1,0 +1,241 @@
+"""Built-in round templates and exact place labels. Keep the first five in fixture order."""
+
+import json
+from pathlib import Path
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+# First five correspond to the five locations used in the synthetic timeline.
+PLACES = {
+    "de_nuke": [
+        "Ramp",
+        "Outside",
+        "Lobby",
+        "Silo",
+        "Garage",
+        "BombsiteA",
+        "BombsiteB",
+        "Secret",
+        "Heaven",
+        "Trophy",
+        "Vents",
+        "Admin",
+        "CTSpawn",
+        "Catwalk",
+        "Control",
+        "Crane",
+        "Decon",
+        "Hell",
+        "Hut",
+        "HutRoof",
+        "LockerRoom",
+        "Mini",
+        "Observation",
+        "Rafters",
+        "Roof",
+        "Squeaky",
+        "TSpawn",
+        "Tunnels",
+        "Vending",
+    ],
+    "de_inferno": [
+        "Banana",
+        "Middle",
+        "BombsiteB",
+        "SecondMid",
+        "Apartments",
+        "BombsiteA",
+        "TopofMid",
+        "TRamp",
+        "Arch",
+        "Pit",
+        "Quad",
+        "Ruins",
+        "Balcony",
+        "BackAlley",
+        "Bridge",
+        "CTSpawn",
+        "Library",
+        "LowerMid",
+        "TSpawn",
+        "Underpass",
+        "Upstairs",
+        "Kitchen",
+    ],
+    "de_mirage": [
+        "Middle",
+        "PalaceInterior",
+        "Connector",
+        "BombsiteA",
+        "Apartments",
+        "BackAlley",
+        "BombsiteB",
+        "CTSpawn",
+        "Catwalk",
+        "House",
+        "Jungle",
+        "Ladder",
+        "PalaceAlley",
+        "Scaffolding",
+        "Shop",
+        "SideAlley",
+        "SnipersNest",
+        "Stairs",
+        "TRamp",
+        "TSpawn",
+        "TopofMid",
+        "Truck",
+        "Underpass",
+    ],
+    "de_dust2": [
+        "LongA",
+        "UpperTunnel",
+        "MidDoors",
+        "BombsiteA",
+        "LongDoors",
+        "ARamp",
+        "BDoors",
+        "BombsiteB",
+        "CTSpawn",
+        "Catwalk",
+        "ExtendedA",
+        "Hole",
+        "LowerTunnel",
+        "Middle",
+        "OutsideLong",
+        "OutsideTunnel",
+        "Pit",
+        "ShortStairs",
+        "Side",
+        "TRamp",
+        "TSpawn",
+        "TopofMid",
+        "TunnelStairs",
+        "UnderA",
+    ],
+    "de_ancient": [
+        "Middle",
+        "MainHall",
+        "SideEntrance",
+        "BombsiteB",
+        "Ramp",
+        "Alley",
+        "BombsiteA",
+        "CTSpawn",
+        "House",
+        "Outside",
+        "Ruins",
+        "SideHall",
+        "TSideLower",
+        "TSideUpper",
+        "TSpawn",
+        "TopofMid",
+        "Tunnel",
+        "Water",
+    ],
+    "de_anubis": [
+        "Canal",
+        "Bridge",
+        "Connector",
+        "BombsiteA",
+        "Main",
+        "Alley",
+        "BackofB",
+        "BombsiteB",
+        "Bricks",
+        "CTSideUpper",
+        "CTSpawn",
+        "Fountain",
+        "Heaven",
+        "LowerTunnel",
+        "MidDoors",
+        "Middle",
+        "OutsideLong",
+        "PalaceInterior",
+        "Ruins",
+        "SnipersNest",
+        "Street",
+        "TSideUpper",
+        "TSpawn",
+        "TStairs",
+        "Tunnel",
+        "TunnelStairs",
+        "Walkway",
+        "Water",
+    ],
+    "de_train": [
+        "Ivy",
+        "TMain",
+        "BombsiteA",
+        "Connector",
+        "Tunnels",
+        "Alley",
+        "BackofB",
+        "BombsiteB",
+        "CTSpawn",
+        "Dumpster",
+        "ElectricalBox",
+        "Entrance",
+        "LongDog",
+        "TSideUpper",
+        "TSpawn",
+        "TStairs",
+    ],
+    "de_overpass": [
+        "Connector",
+        "Fountain",
+        "LowerPark",
+        "BombsiteB",
+        "Canal",
+        "Alley",
+        "BackofA",
+        "BombsiteA",
+        "Bridge",
+        "Construction",
+        "Lobby",
+        "Pipe",
+        "Playground",
+        "Restroom",
+        "SideAlley",
+        "SnipersNest",
+        "Stairs",
+        "StorageRoom",
+        "TSpawn",
+        "TStairs",
+        "Tunnels",
+        "UnderA",
+        "UpperPark",
+        "Walkway",
+        "Water",
+    ],
+    "de_vertigo": ["BombsiteA", "Middle", "BombsiteB", "CTSpawn", "TSpawn"],
+}
+BASIC = {name: name[3:] + ".json" for name in PLACES}
+COACH = {name: "coach-" + filename for name, filename in BASIC.items()}
+BASIC["*"] = "general.json"
+
+
+def example_template(map_name="de_nuke", *, coach=False):
+    choices = COACH if coach else BASIC
+    filename = choices.get(map_name)
+    if not filename:
+        if coach:
+            raise ValueError("Select a supported map / 请先选择内置地图")
+        filename = BASIC["*"]
+    doc = json.loads((EXAMPLES / filename).read_text(encoding="utf-8"))
+    doc["map"] = map_name
+    return doc
+
+
+def sample_place(map_name, tag, player=None):
+    """Map fictional locations only. Real game labels are never rewritten."""
+    places = PLACES.get(map_name)
+    if not places:
+        return None
+    if tag == "Lobby" and player == "P09" and map_name not in ("de_nuke", "de_vertigo"):
+        return places[4]
+    aliases = {"Ramp": 0, "Outside": 1, "Lobby": 2, "Silo": 3, "Garage": 4}
+    if tag in aliases:
+        return places[aliases[tag]]
+    if tag == "CTSpawn" and map_name == "de_overpass":
+        return "BombsiteA"
+    return tag

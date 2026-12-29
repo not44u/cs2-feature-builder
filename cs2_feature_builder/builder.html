@@ -26,6 +26,7 @@
   <div class="row source" id="sourceControls">
     <span id="source"></span>
     <label class="row"><span data-t="map"></span><select id="map"></select></label>
+    <label class="row" id="presetLabel"><span data-t="preset"></span><select id="preset"></select></label>
     <label class="row"><span data-t="cutoff"></span><input id="cutoff" type="number" min="0" max="300" step="any"> s</label>
     <div class="push row">
       <select id="saved"></select>
@@ -136,6 +137,15 @@
       <div class="canvas"><canvas id="canvas" width="640" height="460"></canvas></div>
       <div class="row legend"><span class="ct">● CT</span><span class="t">● T</span><span id="cursor" class="push"></span></div>
       <p id="plotHint"></p>
+    </section>
+    <section class="panel" id="formulaPanel" hidden>
+      <div class="row heading"><h2 data-t="formulaTitle"></h2></div>
+      <div class="reviewBody">
+        <strong id="formulaMeaning"></strong>
+        <div id="operandList"></div>
+        <p id="formulaNote"></p>
+        <div id="formulaExample" hidden></div>
+      </div>
     </section>
     <section class="panel" id="review" hidden>
       <div class="row heading"><h2 data-t="roundDetail"></h2><button class="push" id="reviewRun" data-t="run"></button></div>

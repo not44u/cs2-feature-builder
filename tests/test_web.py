@@ -14,6 +14,7 @@ from unittest.mock import patch
 from cs2_feature_builder.__main__ import main
 from cs2_feature_builder.exports import sample
 from cs2_feature_builder.features import example_template
+from cs2_feature_builder.maps import BASIC, COACH, PLACES
 from cs2_feature_builder.web import Request
 
 
@@ -64,6 +65,8 @@ class BuilderTests(unittest.TestCase):
             "/nuke.json",
             "/progress.js",
             "/rounds.js",
+            "/formulas.js",
+            "/coach.js",
             "/choices.js",
         ):
             self.assertEqual(self.request(url)[0], 200)
@@ -74,7 +77,12 @@ class BuilderTests(unittest.TestCase):
         status, raw = self.request("/presets.json")
         self.assertEqual(status, 200)
         docs = json.loads(raw)
-        self.assertEqual(set(docs["presets"]), {"de_nuke", "de_inferno", "*"})
+        self.assertEqual(set(docs["presets"]), set(BASIC))
+        self.assertEqual(set(docs["coaches"]), set(COACH))
+        self.assertEqual(docs["places"], PLACES)
+        for name, doc in docs["coaches"].items():
+            self.assertEqual(doc, example_template(name, coach=True))
+            self.assertEqual(self.request("/validate", {"template": doc})[0], 200)
         for name, doc in docs["presets"].items():
             self.assertEqual(doc, example_template(name))
             self.assertEqual(self.request("/validate", {"template": doc})[0], 200)

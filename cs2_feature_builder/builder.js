@@ -1,14 +1,15 @@
+import {formulaLabels,formulaPanel,describeField,formulaMeaning,formulaTitle} from './formulas.js';
 import {coachLabels,coachKinds,coachEditor,coachGuide,exampleField,review} from './coach.js';
 import {initialLanguage, preferenceKey} from './strings.js';
 import {choiceMenu, other} from './choices.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 
 import {progressLabels, progressPanel, extractFile} from './progress.js';
-import {roundLabels, mapNames, canonicalMap, mapTitle, placeLabels, placeName, detectMap, explain, trySnapshot, tryFormula, tryTrade, openingGear} from './rounds.js';
+import {roundLabels, mapNames, loadPlaces, canonicalMap, mapTitle, placeLabels, placeName, detectMap, explain, trySnapshot, tryFormula, tryTrade, openingGear} from './rounds.js';
 
 const $ = id => document.getElementById(id);
 const words = {
-  ...labels, ...progressLabels, ...roundLabels, ...coachLabels,
+  ...labels, ...progressLabels, ...roundLabels, ...coachLabels, ...formulaLabels,
   customValue:['Other…','其他…'], chooseOne:['Choose…','请选择…'],
   exactValue:['Enter the exact item or weapon name (1–64 characters).','请输入完整的物品或武器名称，限 1–64 个字符。'],
   roundHint:['Enter a positive round number.','请输入正整数回合号。'],
@@ -59,16 +60,23 @@ const tables = ['features','later','timing','outcomes'];
 const names = ['X min','X max','Y min','Y max','Z min','Z max'];
 const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
-let catalog = {}, suggestions = {}, presets, reserved;
+let catalog = {}, suggestions = {}, presets, coaches, reserved;
+let preferred='basic';
+const importedActive=new Set();
+function modeFor(map) {
+  if(importedActive.has(map))return 'imported';
+  return Object.hasOwn(coaches,map)?preferred:'basic';
+}
 const drafts = new Map();
 const rememberedTags=new Map();
 let demoTags=new Set();
-const draftKey = (map,kind) => map+'|'+(kind || 'rounds');
+const draftKey = (map,kind) => map+'|'+(!kind || kind==='rounds'?'rounds:'+modeFor(map):kind);
 function draftFor(map,kind,carry=null) {
   const savedDraft=drafts.get(draftKey(map,kind));
   if(savedDraft) return savedDraft;
   const rounds=!kind || kind==='rounds';
-  const base=rounds ? (Object.hasOwn(presets,map)?presets[map]:presets['*']) : carry || catalog[kind].template;
+  const base=rounds ? (modeFor(map)==='coach'?coaches[map]:
+    Object.hasOwn(presets,map)?presets[map]:presets['*']) : carry || catalog[kind].template;
   const doc=structuredClone(base);
   doc.map=map;
   if(!rounds && carry && carry.map!=='*') {
@@ -184,7 +192,8 @@ function list() {
     const icons={interval:'Σ',trigger:'±t',distance:'↔',link:'→',region:'◎',formula:'ƒx',trade:'⇄'};
     b.append(node('b',f.kind === 'snapshot' ? (f.side === 'T' ? 'T' : f.side === 'CT' ? 'CT' : '•') : icons[f.kind], f.side === 'T' ? 't' : ''),
              node('span',f.box_name?f.box_name+' · '+f.id:f.id), node('em',hint));
-    b.title = t(f.kind)+' · '+(f.expr || f.place || f.id);
+    b.title = f.kind==='formula'?formulaMeaning(template,i,t):describeField(f,t);
+    if(f.kind==='formula') b.querySelector('span').append(node('small',formulaTitle(template,i,t)));
     b.onclick = () => { index = i; editor(); preview(); };
     return b;
   }));
@@ -212,6 +221,11 @@ function render() {
   $('source').textContent = !files.length ? t('synthetic')+' · '+title : files.length === 1 ? files[0].name : files.length+' '+t('files');
   $('source').title = files.map(x=>x.name).join('\n');
   mapOptions();
+  const modes=['basic'];
+  if(Object.hasOwn(coaches,template.map))modes.push('coach');
+  if(drafts.has(template.map+'|rounds:imported'))modes.push('imported');
+  $('presetLabel').hidden=Boolean(dataset)||modes.length<2;
+  opts('preset',modes,modeFor(template.map));
   if(dataset) {
     const boxes=(drafts.get(draftKey(template.map,'rounds'))?.fields || []).filter(validBox);
     return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes);
@@ -287,6 +301,7 @@ function editor() {
     $('expr').value = f.expr;
     $('refs').replaceChildren(...template.fields.slice(0,index).map(ref => {
       const b = node('button', ref.id);
+      b.title=describeField(ref,t);
       b.onclick = () => {
         const el = $('expr');
         el.setRangeText(ref.id, el.selectionStart, el.selectionEnd, 'end');
@@ -491,6 +506,7 @@ canvas.onpointerleave = () => $('cursor').textContent = '';
 function preview() {
   const dataset=template?.dataset;
   review(template && !dataset ? field() : null,results[0],t);
+  formulaPanel(template && !dataset?template:null,index,results[0],t);
   const inputs=template && !dataset && openingGear(template,index);
   const example=inputs && results[0]?.tables.features.find(row=>
     [...inputs,field().id].every(key=>Number.isFinite(row[key])));
@@ -523,6 +539,24 @@ function preview() {
   for(const key of cols) {
     const th=node('th',key,key===active?'active':'');
     if(dataset) th.title=nameOf(key,dataset,lang);
+    else if(['features','later'].includes(table)) {
+      const idx=template.fields.findIndex(f=>f.id===key);
+      if(idx>=0){
+        const col=template.fields[idx];
+        th.title=col.kind==='formula'?formulaMeaning(template,idx,t):describeField(col,t);
+        th.tabIndex=0;
+        const show=()=>{
+          if(running)return;
+          index=idx;
+          editor();
+          preview();
+          $('roundEditor').scrollIntoView({block:'start'});
+          $('list').children[index].scrollIntoView({block:'nearest'});
+        };
+        th.onclick=show;
+        th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}};
+      }
+    }
     header.append(th);
   }
   for (const row of rows.slice(0,200)) {
@@ -647,6 +681,7 @@ $('save').onclick = async () => {
 };
 async function useTemplate(doc) {
   await post('/validate',{template:doc});
+  if(!doc.dataset)importedActive.add(doc.map);
   activate(structuredClone(doc));
 }
 function activate(doc) {
@@ -674,6 +709,17 @@ function changeMap() {
   if(!files.length) run();
 }
 $('map').onchange=changeMap;
+$('preset').onchange=async()=>{
+  if(running || template.dataset)return;
+  const map=template.map, mode=$('preset').value;
+  if(mode==='imported')importedActive.add(map);
+  else {
+    importedActive.delete(map);
+    preferred=mode;
+  }
+  activate(draftFor(map,'rounds'));
+  await run();
+};
 $('saved').onchange = async () => {
   try { if($('saved').value) await useTemplate(saved.get($('saved').value)); }
   catch(e) { error(e); }
@@ -712,10 +758,13 @@ async function example() {
     lock(true);
     try {
       const get=async path=>(await fetch(path)).json();
-      [catalog,{presets,reserved}]=await Promise.all([get('/datasets.json'),get('/presets.json')]);
+      let places;
+      [catalog,{presets,coaches,places,reserved}]=await Promise.all([get('/datasets.json'),get('/presets.json')]);
+      loadPlaces(places);
     } finally { lock(false); }
   }
   const map=template?.map || 'de_nuke';
+  importedActive.delete(map);
   drafts.delete(draftKey(map,'rounds'));
   activate(draftFor(map,'rounds'));
   await run();
