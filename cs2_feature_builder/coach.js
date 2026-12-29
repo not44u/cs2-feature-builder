@@ -4,7 +4,12 @@ import {placeName} from './rounds.js';
 
 export const coachKinds=['interval','trigger','link','distance','region'];
 export const coachLabels={
-  interval:['Time range','时间区间统计'],trigger:['Triggered snapshot','事件触发快照'],
+  interval:['Time range','时间区间统计'],trigger:['Positions around an event','事件前后站位统计'],
+  optionalPlace:['Limit event location (optional)','限定事件地点（可选）'],
+  impact:['Attacker → victim','攻击者 → 受害者'],firstMatch:['First match','首次匹配'],
+  allLocations:['All locations','全图'],clearZone:['Clear location','取消地点限制'],
+  triggerPurpose:['Count or aggregate players around the first matching event in each round. For individual names, places and times use First events.',
+    '本列统计每回合首次匹配事件前后的选手人数或其他数值。要查每名队员的时间和位置，点下方明细。'],
   link:['Event sequence','事件关联'],distance:['Spatial relationship','空间关系'],region:['Region behavior','区域行为'],
   shortcuts:['Event shortcut','事件关联快捷项'],coachTitle:['Coach examples','教练示例'],
   coachAdd:['Add five examples · cutoff ≥ 30 s','添加五个示例 · 截止至少 30 秒'],
@@ -96,7 +101,7 @@ export function coachGuide(doc,place,t,add) {
   $('coachAdd').onclick=()=>add(examples);
 }
 
-export function coachEditor(f,doc,values,boxes,t,update) {
+export function coachEditor(f,doc,values,boxes,t,update,showFirst) {
   const root=$('coachSettings');
   root.replaceChildren();
   root.hidden=!coachKinds.includes(f.kind);
@@ -157,14 +162,32 @@ export function coachEditor(f,doc,values,boxes,t,update) {
     const options=f.kind==='distance'?['kills','damage']:['damage','kills','grenades','plant','defuse'];
     menu(obj,'event',options,'sourceEvent',key+'-event',value=>{
       if(!combat(value))delete obj.location;
+      if(value==='plant'||value==='defuse')delete obj.side;
       if(value!=='grenades')delete obj.weapon;
       if(f.measure==='damage_sum' && value!=='damage')f.measure='count';
       if(['same_pair','same_victim'].includes(f.match)&&!combat(value))f.match='any';
     });
-    menu(obj,'side',['any','CT','T'],isCombat?'attackerSide':'actorSide',key+'-side');
-    if(isCombat)menu(obj,'location',['actor','victim'],'location',key+'-location');
+    if(isCombat||obj.event==='grenades'||obj.side)menu(obj,'side',['any','CT','T'],isCombat?'attackerSide':'actorSide',key+'-side');
     if(obj.event==='grenades')menu(obj,'weapon',['','fire','molotov','incgrenade','smokegrenade','hegrenade','flashbang','decoy'],'eventType',key+'-weapon');
+    const outer=grid;
+    const location=text('details','','optionalZone'),active=Boolean(obj.place||obj.box);
+    location.id='coach-'+key+'-zone';
+    location.open=active;
+    location.append(text('summary',t('optionalPlace')+' · '+(active?zoneLabel(obj,t):t('allLocations'))));
+    grid=text('div','','grid');
+    location.append(grid);
+    outer.append(location);
+    if(active&&isCombat)menu(obj,'location',['actor','victim'],'location',key+'-location',null,true);
     zone(obj,key,obj.event==='grenades'?'throwPlace':'eventZone');
+    if(active){
+      const clear=text('button',t('clearZone'),'wide');
+      clear.onclick=()=>{
+        delete obj.box;delete obj.box_name;delete obj.place;delete obj.location;
+        update(true);
+      };
+      grid.append(clear);
+    }
+    grid=outer;
   }
   if(f.kind==='region'||f.kind==='interval') {
     group();
@@ -172,7 +195,17 @@ export function coachEditor(f,doc,values,boxes,t,update) {
     num(f,'from_s','from_s','from_s',0,300,step);
     num(f,'to_s','to_s','to_s',0,300,step);
   }
-  if(f.on)event('on');
+  if(f.kind==='trigger')root.append(text('p',t('triggerPurpose'),'triggerPurpose'));
+  if(f.on){
+    const source=f.on.event;
+    const task=source==='damage'?'enemy_hurt':source==='kills'?'death':
+      source==='grenades'?(f.on.weapon==='fire'?'fire_throw':'throw'):source;
+    const button=text('button',t('firstAcrossMap'),'firstLink');
+    button.id='viewFirst';
+    button.onclick=()=>showFirst(task,'player',true);
+    root.append(button);
+    event('on');
+  }
   switch(f.kind) {
     case 'interval':
       menu(f,'measure',['count','players','first_s',...(f.on.event==='damage'?['damage_sum']:[])]);
@@ -223,5 +256,11 @@ export function review(f,output,t) {
     const fmt=n=>n==null?'—':String(+n.toFixed(3));
     grid.append(text('span',row.round),text('span',fmt(value)),text('span',fmt(time.available_s)+(time.available_s===null?'':' s')),
       text('span',t(time.status),time.status==='later'?'future':time.status==='ok'?'known':''));
+    const events=output.review_events?.[f.id]?.[row.round]||[];
+    for(const [j,hit] of events.entries()){
+      const event=(j?f.then:f.on).event;
+      const where=combat(event)?t('impact')+' · '+(placeName(hit.place)||'—')+' → '+(placeName(hit.victim_place)||'—'):placeName(hit.place)||'—';
+      grid.append(text('span',t(j?'then':'firstMatch')+' · '+fmt(hit.time_s)+' s · '+where,'eventContext'));
+    }
   }
 }

@@ -138,6 +138,7 @@ tr:hover{background:#202d39}.active{color:var(--mint);background:#1b302f}.null{c
 #reviewGrid>*{padding:8px 4px;border-bottom:1px solid var(--border)}
 #reviewGrid b{position:sticky;top:0;color:var(--muted);background:var(--card)}
 #reviewGrid .future{color:var(--orange)}
+#reviewGrid .eventContext{grid-column:1/-1;color:var(--muted);font-size:12px;background:#111a22}
 @media(max-width:1050px){#review{grid-column:1/-1}}
 #formulaPanel .reviewBody{padding:16px;overflow-wrap:anywhere}
 #formulaMeaning,#formulaExample,#operandList b{color:var(--mint)}
@@ -166,3 +167,23 @@ tr:hover{background:#202d39}.active{color:var(--mint);background:#1b302f}.null{c
 #placeLabel:has(#place),#groupLabel{min-width:0}
 #snapshot .grid:has(#groupLabel:not([hidden])) #placeLabel{grid-column:1/-1}
 #coachSettings .placeScope,.eventInputs .placeScope{grid-column:1/-1;font-size:12px;margin:0;line-height:1.5}
+#eventEditor.firstEvents{grid-template-columns:1fr 1fr;align-items:start;gap:10px}
+.firstControls{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:16px;padding:15px 18px;align-items:center}
+.firstControls label{min-width:0;font-size:13px;color:var(--muted)}
+.firstControls select{display:block;width:100%;margin-top:6px;font-size:15px}
+#eventEditor .firstControls p{padding:0;line-height:1.7}
+.firstControls.bombFirst p{grid-column:span 2}
+.firstEvents summary,.optionalZone summary{color:var(--mint);padding:11px 15px}
+.firstEvents details .panel{border:0}
+.firstEvents .checks{grid-template-columns:repeat(3,minmax(0,1fr))}
+.optionalZone{grid-column:1/-1;min-width:0;border-top:1px solid var(--border)}
+.optionalZone summary{padding:9px 0}
+.optionalZone[open] summary{padding-bottom:0}
+.firstLink{color:var(--mint);font-size:13px;margin-bottom:12px}
+.triggerPurpose{margin:0 0 10px}
+#coachSettings .optionalZone .grid{margin:4px 0 0}
+#preview .firstTable{font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+#preview .firstTable th:nth-child(-n+5){color:var(--mint)}
+@media(max-width:950px){.firstControls{grid-template-columns:1fr 1fr}.firstControls p{grid-column:1/-1}.firstEvents .checks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#eventEditor.firstEvents,.firstControls{grid-template-columns:1fr}.firstControls{gap:10px}}
+@media(max-width:950px){.firstControls.bombFirst p{grid-column:1/-1}}

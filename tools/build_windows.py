@@ -16,8 +16,8 @@ from cs2_feature_builder.maps import BASIC, COACH
 ROUND_FILES = [
     "examples/" + filename for filename in (*BASIC.values(), *COACH.values())
 ]
-DIST = ROOT / "dist" / "v1.2-preview.10"
-NAME = "CS2-Feature-Builder-v1.2-preview.10-Windows-x64"
+DIST = ROOT / "dist" / "v1.2-preview.11"
+NAME = "CS2-Feature-Builder-v1.2-preview.11-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 
@@ -103,6 +103,9 @@ def package():
         "MAPS.md",
         "locations.png",
         "locations.zh-CN.png",
+        "firsts.png",
+        "firsts.zh-CN.png",
+        "examples/first-hurt.json",
         "formula.png",
         "formula.zh-CN.png",
         "FIELDS.zh-CN.md",

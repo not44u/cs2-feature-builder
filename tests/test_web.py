@@ -61,6 +61,8 @@ class BuilderTests(unittest.TestCase):
         for url in (
             "/builder.css",
             "/builder.js",
+            "/events.js",
+            "/firsts.js",
             "/strings.js",
             "/nuke.json",
             "/progress.js",

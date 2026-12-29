@@ -303,7 +303,7 @@ def coach_checks(page, directory):
     page.wait_for_selector("tbody tr")
     page.click("#fieldGuide summary")
     expect(page.locator("#coachGuide h2")).to_have_text(
-        ["时间区间统计", "事件触发快照", "事件关联", "空间关系", "区域行为"]
+        ["时间区间统计", "事件前后站位统计", "事件关联", "空间关系", "区域行为"]
     )
     page.click("#coachAdd")
     expect(page.locator("#cutoff")).to_have_value("30")
@@ -640,7 +640,9 @@ def menu_checks(page, directory):
     page.click("#dataset-rounds")
     page.select_option("#preset", "coach")
     page.click("#list .link")
+    page.click("#coach-on-zone summary")
     page.select_option("#coach-on-group", "Outside")
+    page.click("#coach-then-zone summary")
     page.select_option("#coach-then-group", "BombsiteA")
     assert "Hut" in option_values(page, "#coach-then-place")
     assert "Hut" not in option_values(page, "#coach-on-place")
@@ -658,6 +660,119 @@ def menu_checks(page, directory):
             assert selected and page.input_value("#place") in selected
             found.extend(selected)
         assert sorted(found) == sorted(tags), name
+
+
+def first_checks(page, directory):
+    page.reload()
+    page.wait_for_selector("tbody tr")
+    page.click("#zh")
+    page.select_option("#map", "de_inferno")
+    page.wait_for_selector("tbody tr")
+    page.click("#add")
+    page.select_option("#kind", "firsts")
+    expect(page.locator("#firstEvent")).to_have_value("hurt")
+    expect(page.locator("#firstScope")).to_have_value("player")
+    expect(page.locator("#roundEditor")).to_be_hidden()
+    expect(page.locator("#filter-place, #filter-group")).to_have_count(0)
+    expect(page.locator("tbody tr")).to_have_count(10)
+    expect(page.locator("thead")).to_contain_text("受伤队员")
+    first = page.locator("tbody tr").first
+    expect(first.locator("td").nth(1)).to_have_text("8")
+    expect(first.locator("td").nth(2)).to_have_text("Player 05")
+    expect(first.locator("td").nth(4)).to_contain_text("香蕉道")
+    expect(first.locator("td").nth(7)).to_have_text("Player 10")
+    page.select_option("#firstScope", "round")
+    expect(page.locator("tbody tr")).to_have_count(5)
+    page.click("#eventEditor details:first-of-type summary")
+    page.select_option("#filter-player_id", "P05")
+    page.fill("#filter-to_s", "10")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(2)
+    page.click("#eventEditor details:last-of-type summary")
+    page.select_option("#toggleColumn", "other_side")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(2)
+    with page.expect_download() as download:
+        page.click("#share")
+    path = directory / "first.json"
+    download.value.save_as(path)
+    doc = json.loads(path.read_text(encoding="utf8"))
+    assert doc["filters"] == {
+        "event": "hurt",
+        "scope": "round",
+        "to_s": 10,
+        "player_id": "P05",
+    }
+    assert "other_side" in doc["columns"] and "Player 05" not in json.dumps(doc)
+    page.click("#en")
+    expect(page.locator("thead")).to_contain_text("Hurt player")
+    for event in (
+        "enemy_hurt",
+        "dealt",
+        "death",
+        "kill",
+        "throw",
+        "fire_throw",
+        "plant",
+        "defuse",
+    ):
+        page.select_option("#firstEvent", event)
+        page.wait_for_selector("tbody tr")
+        expect(page.locator("#errors")).to_be_empty()
+        if event in ("plant", "defuse"):
+            expect(page.locator("#firstScope, #filter-side")).to_have_count(0)
+        assert ("HP damage" in page.inner_text("thead")) == (
+            event in ("enemy_hurt", "dealt")
+        )
+    page.set_viewport_size({"width": 375, "height": 812})
+    assert page.evaluate("document.body.scrollWidth<=window.innerWidth")
+    page.set_viewport_size({"width": 1380, "height": 1000})
+    page.set_input_files("#json", path)
+    expect(page.locator("#firstEvent")).to_have_value("hurt")
+    page.click("#run")
+    expect(page.locator("tbody tr")).to_have_count(2)
+    page.click("#dataset-rounds")
+    expect(page.locator("#list button")).to_have_count(8)
+    page.click("#add")
+    for k in ("trigger", "interval", "distance", "link"):
+        page.select_option("#kind", k)
+        expect(page.locator("#coach-on-place")).to_be_hidden()
+        expect(page.locator("#coach-on-location")).to_have_count(0)
+        if k == "trigger":
+            expect(page.locator("#area")).to_have_value("all")
+            expect(page.locator("#coach-offset")).to_have_value("0")
+            page.click("#coach-on-zone summary")
+            page.select_option("#coach-on-group", "Banana")
+            page.select_option("#coach-on-location", "victim")
+            page.click("#coach-on-zone button")
+            expect(page.locator("#coach-on-place")).to_be_hidden()
+        if k == "interval":
+            expect(page.locator("#coach-on-weapon")).to_have_value("")
+        page.click("#reviewRun")
+        expect(page.locator("#reviewGrid .eventContext").first).to_contain_text(
+            "First match"
+        )
+    expect(page.locator("#reviewGrid")).to_contain_text("Follow-up event")
+    page.click("#viewFirst")
+    expect(page.locator("#firstEvent")).to_have_value("enemy_hurt")
+    for tab, event in (
+        ("kills", "kill"),
+        ("damage", "hurt"),
+        ("grenades", "throw"),
+        ("bomb", "plant"),
+    ):
+        page.click("#dataset-" + tab)
+        page.wait_for_selector("tbody tr")
+        if tab == "damage":
+            expect(page.locator("thead")).to_contain_text("victim_place")
+        if tab == "grenades":
+            page.select_option("#filter-weapon", "fire")
+            event = "fire_throw"
+        page.click("#firstShortcut")
+        expect(page.locator("#firstEvent")).to_have_value(event)
+        page.wait_for_selector("tbody tr")
+    page.click("#dataset-rounds")
+    expect(page.locator("#list button")).to_have_count(9)
 
 
 def probe_checks(page):
@@ -739,6 +854,7 @@ if __name__ == "__main__":
                 label_checks(page)
                 preset_checks(page)
                 menu_checks(page, Path(tmp))
+                first_checks(page, Path(tmp))
                 probe_checks(page)
             assert not errors, errors
         finally:

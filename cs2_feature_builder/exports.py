@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import events, tracking
+from . import events, firsts, tracking
 from .features import TABLES, compute, example_template, sample_rows, synthetic
 from .frames import CACHE, SUFFIX, source
 from .recipe import check
@@ -33,10 +33,11 @@ def sample(doc):
     if "dataset" not in doc:
         return synthetic(doc)
     data = synthetic({"fields": []})
+    request = firsts.source_request(doc)
     data["roster"] = {f"P{i:02}": f"Player {i:02}" for i in range(1, 11)}
     data["datasets"] = {
-        tracking.key(doc): sample_rows(
-            data, doc, doc["map"] if doc["map"] != "*" else "de_nuke"
+        tracking.key(request): sample_rows(
+            data, request, doc["map"] if doc["map"] != "*" else "de_nuke"
         )
     }
     if doc["map"] != "*":
@@ -129,6 +130,8 @@ def register(commands):
     p.add_argument("--cache", type=Path, default=CACHE)
     p.add_argument("--format", choices=FORMATS, default="csv")
     p.add_argument("--dataset", choices=events.FIELDS)
+    p.add_argument("--event", choices=firsts.SOURCES)
+    p.add_argument("--scope", choices=("player", "round"))
     p.add_argument(
         "--columns", help="Comma-separated output columns / 英文逗号分隔列名"
     )
@@ -157,19 +160,24 @@ def run(args):
         "Choose --template or --dataset / 模板和数据集二选一",
     )
     if args.dataset:
-        doc = events.template(args.dataset)
+        doc = events.template(args.dataset, event=args.event or "hurt")
     elif args.template:
         doc = load_template(args.template)
     else:
         doc = example_template(args.map or "de_nuke")
     if args.map:
         doc["map"] = args.map
+    check(
+        not args.event or args.dataset == "firsts",
+        "Use --event with --dataset firsts / 事件选项仅适用于首次事件数据集",
+    )
     filters = {
         k: getattr(args, k)
         for k in (
             "round",
             "side",
             "player_id",
+            "scope",
             "weapon",
             "place",
             "from_s",

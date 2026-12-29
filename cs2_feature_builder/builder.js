@@ -5,6 +5,7 @@ import {coachLabels,coachKinds,coachEditor,coachGuide,exampleField,review} from 
 import {initialLanguage, preferenceKey} from './strings.js';
 import {choiceMenu, other} from './choices.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
+import {eventLabel} from './firsts.js';
 
 import {progressLabels, progressPanel, extractFile} from './progress.js';
 import {roundLabels, mapNames, loadPlaces, canonicalMap, mapTitle, placeLabels, placeName, detectMap, explain, trySnapshot, tryFormula, tryTrade, openingGear} from './rounds.js';
@@ -70,6 +71,8 @@ function modeFor(map) {
   return Object.hasOwn(coaches,map)?preferred:'basic';
 }
 const drafts = new Map();
+const eventDrafts=new Map();
+let pendingField=null;
 const rememberedTags=new Map();
 let demoTags=new Set();
 const draftKey = (map,kind) => map+'|'+(!kind || kind==='rounds'?'rounds:'+modeFor(map):kind);
@@ -206,11 +209,12 @@ function list() {
 }
 function render() {
   const dataset=template.dataset;
-  $('datasets').replaceChildren(...['rounds',...Object.keys(catalog)].map(key=>{
+  $('datasets').replaceChildren(...['rounds','firsts',...Object.keys(catalog).filter(k=>k!=='firsts')].map(key=>{
     const b=node('button',t(key)); b.id='dataset-'+key;
     b.setAttribute('aria-pressed',key===(dataset || 'rounds'));
     b.onclick=async()=>{
       if(running || key===(dataset || 'rounds')) return;
+      if(key==='firsts')discardUnusedField();
       activate(draftFor(template.map,key));
       await run();
     };
@@ -220,8 +224,8 @@ function render() {
   $('fieldGuide').hidden=Boolean(dataset);
   $('eventEditor').hidden=!dataset;
   $('cutoff').parentElement.hidden=Boolean(dataset);
-  document.querySelector('h1').textContent=t(dataset?'eventTime':'builder');
-  document.querySelector('.hero .muted').textContent=t(dataset?'eventIntro':'intro');
+  document.querySelector('h1').textContent=t(dataset==='firsts'?'firstTitle':dataset?'eventTime':'builder');
+  document.querySelector('.hero .muted').textContent=t(dataset==='firsts'?'firstIntro':dataset?'eventIntro':'intro');
   const title=mapTitle(template.map,t);
   $('example').textContent=title+' '+t('sample');
   $('source').textContent = !files.length ? t('synthetic')+' · '+title : files.length === 1 ? files[0].name : files.length+' '+t('files');
@@ -234,11 +238,33 @@ function render() {
   opts('preset',modes,modeFor(template.map));
   if(dataset) {
     const boxes=(drafts.get(draftKey(template.map,'rounds'))?.fields || []).filter(validBox);
-    return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes);
+    return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes,showFirst);
   }
   $('cutoff').value = template.cutoff;
   editor();
 }
+function discardUnusedField(){
+  if(pendingField&&!template.dataset&&template.fields.at(-1)===pendingField&&field()===pendingField)template.fields.pop();
+  pendingField=null;
+}
+async function showFirst(event='hurt',scope='player',fresh=false){
+  if(running)return;
+  discardUnusedField();
+  const map=template.map;
+  const current=drafts.get(draftKey(map,'firsts'));
+  if(current)eventDrafts.set(map+'|'+current.filters.event,current);
+  const previous=eventDrafts.get(map+'|'+event);
+  const doc=previous||structuredClone(catalog.firsts.variants[event].template);
+  if(!previous&&current&&!current.columns.some(key=>key.endsWith('_name'))) {
+    doc.columns=doc.columns.map(key=>key.replace(/_name$/,'_id'));
+  }
+  doc.map=map;
+  if(fresh)doc.filters={event,scope};
+  else doc.filters.scope=scope;
+  activate(doc);
+  await run();
+}
+$('guideFirst').onclick=()=>showFirst('hurt','player',true);
 function addExamples(examples) {
   if(template.fields.length+examples.length>64)return;
   const first=template.fields.length;
@@ -293,6 +319,7 @@ function editor() {
   opts('kind', kinds, f.kind);
   const shortcuts=node('optgroup','');
   shortcuts.label=t('shortcuts');
+  shortcuts.append(new Option(t('firsts'),'firsts'));
   shortcuts.append(new Option(t('trade'),'trade'));
   $('kind').append(shortcuts);
   $('kind').value=f.kind;
@@ -303,7 +330,7 @@ function editor() {
     dirty();
     if(refresh)editor();
     else { list();renderNames();explain(template,index,t,reserved); }
-  });
+  },showFirst);
   const isSnap=['snapshot','trigger'].includes(f.kind);
   $('snapshot').hidden=!isSnap;
   $('at').parentElement.hidden=f.kind==='trigger';
@@ -360,6 +387,7 @@ function editor() {
   draw();
 }
 function dirty() {
+  pendingField=null;
   if(!running)progress.hide();
   revision++; results = []; $('errors').textContent = ''; preview();
 }
@@ -374,7 +402,10 @@ function add(doc) {
   $('list').scrollTop = $('list').scrollHeight;
   $('name').focus();
 }
-$('add').onclick = () => add({kind:'snapshot',at:template.cutoff,id:newId()});
+$('add').onclick = () => {
+  add({kind:'snapshot',at:template.cutoff,id:newId()});
+  pendingField=field();
+};
 $('clone').onclick = () => add({...structuredClone(field()),id:newId()});
 $('tryAdd').onclick = () => add(trySnapshot(template.map));
 $('tryFormula').onclick = () => add(tryFormula(template));
@@ -384,8 +415,15 @@ $('remove').onclick = () => {
 };
 $('kind').onchange = () => {
   const kind = $('kind').value;
+  if(kind==='firsts')return showFirst('hurt','player',true);
   const config = kind === 'snapshot' ? {at:template.cutoff} : kind === 'formula' ? {expr:''} :
-    kind==='trade'?{window:5}:exampleField(kind,labelChoices()[0]);
+    kind==='trade'?{window:5}:exampleField(kind,kind==='region'?labelChoices()[0]:null);
+  if(kind==='trigger') {
+    config.offset=0;
+    delete config.side;
+    delete config.on.location;
+  }
+  if(kind==='interval')delete config.on.weapon;
   template.fields[index] = {...config,id:field().id,kind};
   dirty(); editor();
 };
@@ -583,9 +621,12 @@ function preview() {
   const cols = dataset ? template.columns : Object.keys(rows[0]);
   const active = dataset ? null : field().id;
   const grid = node('table',''), header = grid.createTHead().insertRow(), body = grid.createTBody();
+  const first=dataset==='firsts';
+  if(first)grid.className='firstTable';
   for(const key of cols) {
-    const th=node('th',key,key===active?'active':'');
-    if(dataset) th.title=nameOf(key,dataset,lang);
+    const title=dataset?nameOf(key,dataset,lang,template.filters.event):key;
+    const th=node('th',first?title:key,key===active?'active':'');
+    if(dataset) th.title=first?key:title;
     else if(['features','later'].includes(table)) {
       const idx=template.fields.findIndex(f=>f.id===key);
       if(idx>=0){
@@ -616,6 +657,11 @@ function preview() {
         const status = ['action','payment_status','exit_reason'].includes(key);
         td.title = status ? t(String(raw)) : String(raw);
         if(status && lang!=='en') {td.textContent=td.title; td.title=String(raw);}
+        if(first){
+          if(key==='place'||key==='other_place')td.textContent=placeName(raw);
+          if(key==='event')td.textContent=t(eventLabel(raw));
+          if(key==='relation')td.textContent=t(raw);
+        }
       }
       tr.append(td);
     }

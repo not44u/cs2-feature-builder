@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "map": "*",
+  "dataset": "firsts",
+  "filters": {"event": "hurt", "scope": "player"},
+  "columns": [
+    "round", "time_s", "player_name", "side", "place", "dmg_health", "hp_after",
+    "other_name", "other_place", "weapon", "relation", "x", "y", "z", "event_id",
+    "event", "demo", "map"
+  ]
+}

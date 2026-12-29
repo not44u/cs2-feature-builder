@@ -1,4 +1,14 @@
-# CS2 Feature Builder v1.2 · 本地预览 10 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 11 / Local preview
+
+## 谁在什么时候、什么位置第一次受伤
+
+1. 点顶部「事件触发快照」，再选录像。不选录像时会自动展示合成样例。也可以从「伤害」页点「查看首次受伤」。
+2. 默认为「首次受到伤害（所有来源）」和「每回合每名队员首次」。不用建字段、选地点或填时间。切到 Inferno 合成示例，第 1 局 Player 05 在第 8 秒于香蕉道受到 68 点伤害，攻击者 Player 10 位于 B 包点。第 10 秒受伤的是另一名队员。
+3. 改选「每回合全场首次」，这一局只显示第 8 秒那一行。改成「首次受到敌方伤害」可排除自伤、队伤和环境伤害。菜单也可查首次对敌伤害、击杀、阵亡、投掷、投火、成功下包和成功拆包。
+4. 展开「筛选结果」可限定队员、回合、阵营和时间。先取首次，再过滤结果。例如第 8 秒受伤的选手在第 18 秒再次受伤，将起始时间设为 15 秒会排除该队员的这条记录。要看第 18 秒的伤害，请去「伤害」。
+5. 点「导出当前表」保存全部记录。昵称默认包含在界面导出的明细中。匿名分享前，展开「自定义导出列」，将所有昵称列换成 ID。参阅[示例模板](examples/first-hurt.json)和[判定规则](FIELDS.zh-CN.md)。
+
+![首次受伤时间与双方位置](firsts.zh-CN.png)
 
 ## 先试外场的列名和位置
 
@@ -101,9 +111,15 @@
 
 ## Try it in English
 
+Open **First events**. Select Inferno and leave the defaults in place. In round 1 of the synthetic example, Player 05 loses 68 HP at Banana at 8 s. The attacker, Player 10, is at BombsiteB. Another player first loses HP at 10 s. Choose **Once per round** to keep only the 8 s event. **First HP lost to an enemy** excludes self, team and world damage. You can also select damage dealt, kills, deaths, throws, fire grenades, plants or defuses.
+
+![Location and first damage taken](firsts.png)
+
+The event is selected before filtering by time or player. Unobserved events have no row. Use **Customize export columns** to switch names to IDs before sharing. These details are independent of the round feature cutoff.
+
 Select **Map → Inferno** and **Preset → Basic**. Click `banana_diff_20s` in the field list or results. The formula panel uses the selected filters to describe the difference in living CT and T player counts at Banana. The first round shows 2 − 0 = 2 players. A zero difference can also mean equal nonzero counts. See the [map index](MAPS.md) for all nine maps.
 
-Choose **Coach** or import [examples/coach.json](examples/coach.json) in local preview 10 and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
+Choose **Coach** or import [examples/coach.json](examples/coach.json) in local preview 11 and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
 
 ![Coach fields and availability](coach.png)
 

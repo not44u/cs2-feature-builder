@@ -5,7 +5,7 @@ import math
 import re
 from collections import defaultdict
 
-from . import tracking
+from . import firsts, tracking
 from .frames import RATE, missing, silent
 from .recipe import check, number
 
@@ -85,6 +85,8 @@ DEFAULTS = {
         "weapon",
         "place",
         "victim_id",
+        "victim_side",
+        "victim_place",
         "dmg_health",
         "hp_after",
         "hitgroup",
@@ -128,19 +130,29 @@ TYPES = {
 FIELDS.update(tracking.FIELDS)
 DEFAULTS.update(tracking.DEFAULTS)
 TYPES.update(tracking.TYPES)
+FIELDS["firsts"] = firsts.fields("hurt")
+DEFAULTS["firsts"] = firsts.defaults("hurt")
+TYPES.update(dict.fromkeys(("event", "other_id", "other_side", "other_place"), "text"))
 NAME_FIELDS = {
     "player_name": "player_id",
     "victim_name": "victim_id",
     "assister_name": "assister_id",
+    "other_name": "other_id",
 }
 TYPES.update(dict.fromkeys(NAME_FIELDS, "text"))
-for kind, fields in list(FIELDS.items()):
+
+
+def with_names(fields):
     # Several tables share their base columns. Enrich a copy for each table.
     expanded = fields.copy()
     for name, identifier in NAME_FIELDS.items():
         if identifier in expanded:
             expanded.insert(expanded.index(identifier), name)
-    FIELDS[kind] = expanded
+    return expanded
+
+
+for kind, fields in list(FIELDS.items()):
+    FIELDS[kind] = with_names(fields)
 PROPS = ["X", "Y", "Z", "team_num", "last_place_name"]
 START = {
     "inferno_startburn": "fire",
@@ -171,7 +183,7 @@ INPUTS = {
 }
 
 
-def template(kind, *, nicknames=False):
+def template(kind, *, nicknames=False, event="hurt"):
     display = (
         {identifier: name for name, identifier in NAME_FIELDS.items()}
         if nicknames
@@ -181,8 +193,11 @@ def template(kind, *, nicknames=False):
         "version": 1,
         "map": "*",
         "dataset": kind,
-        "filters": {},
-        "columns": [display.get(k, k) for k in DEFAULTS[kind]],
+        "filters": {"event": event, "scope": "player"} if kind == "firsts" else {},
+        "columns": [
+            display.get(k, k)
+            for k in (firsts.defaults(event) if kind == "firsts" else DEFAULTS[kind])
+        ],
     }
 
 
@@ -196,24 +211,37 @@ def validate(doc):
     )
     kind, filters, columns = doc["dataset"], doc["filters"], doc["columns"]
     check(isinstance(kind, str) and kind in FIELDS, "Unknown dataset / 未知数据集")
+    check(isinstance(filters, dict), "Invalid filters / 筛选条件无效")
+    fields = FIELDS[kind]
+    if kind == "firsts":
+        event = filters.get("event")
+        check(
+            isinstance(event, str)
+            and event in firsts.SOURCES
+            and filters.get("scope", "player") in ("player", "round"),
+            "Choose an event and scope / 请选择首次事件和统计范围",
+        )
+        fields = with_names(firsts.fields(event))
     check(
         isinstance(doc["map"], str) and re.fullmatch(r"\*|[a-z0-9_]{1,64}", doc["map"]),
         "Invalid map / 地图无效",
     )
     check(
         isinstance(columns, list)
-        and 1 <= len(columns) <= len(FIELDS[kind])
-        and all(isinstance(k, str) and k in FIELDS[kind] for k in columns)
+        and 1 <= len(columns) <= len(fields)
+        and all(isinstance(k, str) and k in fields for k in columns)
         and len(set(columns)) == len(columns),
         "Select unique columns / 至少选择一个列名且不能重复",
     )
     allowed = {"round", "side", "player_id", "place"} | tracking.EXTRA.get(kind, set())
-    if "weapon" in FIELDS[kind]:
+    if kind == "firsts":
+        allowed = {"event", "scope", "round", "side", "player_id"}
+    elif "weapon" in fields:
         allowed.add("weapon")
     if kind != "loadouts":
         allowed.update(("from_s", "to_s"))
     check(
-        isinstance(filters, dict) and filters.keys() <= allowed,
+        filters.keys() <= allowed,
         "Invalid filters / 筛选条件无效",
     )
     check(filters.get("side", "any") in ("CT", "T", "any"), "Invalid side / 阵营无效")
@@ -251,7 +279,8 @@ def project(doc, data):
     names = data.get("roster", {})
     requested = NAME_FIELDS.keys() & set(doc["columns"])
     rows = []
-    for row in tracking.rows(doc, data):
+    source = firsts.rows(doc, data) if kind == "firsts" else tracking.rows(doc, data)
+    for row in source:
         if "round" in f and f["round"] != row["round"]:
             continue
         if not f.get("from_s", -math.inf) <= row["time_s"] <= f.get("to_s", math.inf):
@@ -589,15 +618,21 @@ def synthetic(data, kind):
                     if duration and s + duration <= (r["end"] - r["start"]) / RATE:
                         row.update(end_s=s + duration, duration_s=duration)
             else:
+                # The two fictional locations need distinct positions in the event preview.
+                ramp = (540 + n * 14, -550 + n * 8)
+                lobby = (-380 + n * 12, -800 + n * 10)
+                actor, target = (lobby, ramp) if side == "T" else (ramp, lobby)
                 row.update(
+                    x=actor[0],
+                    y=actor[1],
                     player_id=f"P{kills[i][1]:02}",
                     victim_id=f"P{kills[i][2]:02}",
                     victim_side="CT" if side == "T" else "T",
                     victim_place="Ramp" if side == "T" else "Lobby",
-                    victim_x=650,
-                    victim_y=-530,
+                    victim_x=target[0],
+                    victim_y=target[1],
                     victim_z=-400,
-                    distance_units=math.hypot(650 - row["x"], -530 - row["y"]),
+                    distance_units=math.dist(actor, target),
                     relation="enemy",
                     hitgroup="head" if i == 0 else "chest",
                 )

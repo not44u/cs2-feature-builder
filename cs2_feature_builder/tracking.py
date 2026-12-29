@@ -551,11 +551,17 @@ def synthetic(data, doc):
             items = (
                 [(-7, "AK-47"), (-3, "Flashbang"), (10, "Smoke Grenade")]
                 if kind == "purchases"
-                else [(-5, "pickup"), (8, "drop"), (9, "pickup"), (24, "plant")]
+                else [
+                    (-5, "pickup"),
+                    (8, "drop"),
+                    (9, "pickup"),
+                    (24, "plant"),
+                    (48, "defuse"),
+                ]
             )
             for s, item in items:
                 tick = origin + s * RATE
-                if tick >= r["end"]:
+                if tick >= r["end"] or (item == "defuse" and r["winner"] != "CT"):
                     continue
                 row = base(r, tick, f"{kind[0].upper()}{len(rows) + 1:05}")
                 row.update(
@@ -567,10 +573,12 @@ def synthetic(data, doc):
                     z=-400,
                 )
                 if kind == "bomb":
+                    if item == "defuse":
+                        row.update(player_id="P02", side="CT", has_kit=True)
                     row.update(
                         action=item,
-                        site="B" if s == 24 else None,
-                        site_id=10 if s == 24 else None,
+                        site="B" if s >= 24 else None,
+                        site_id=10 if s >= 24 else None,
                     )
                 else:
                     price = {-7: 2700, -3: 200, 10: 300}[s]

@@ -2,10 +2,12 @@
 import {choiceMenu} from './choices.js';
 import {placeLabels} from './rounds.js';
 import {locationMenu,resetScope} from './locations.js';
+import {firstLabels,firstColumn,firstControls} from './firsts.js';
 const $ = id => document.getElementById(id);
 export const labels = {
+  ...firstLabels,
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.2 preview 10','v1.2 本地预览 10'],
+  previewVersion:['v1.2 preview 11','v1.2 本地预览 11'],
   timeRange:['Time range · seconds','时间范围（秒）'],allTime:['All times','全部时段'],
   rosterHint:['Names come from the demo. Select ID columns instead to export anonymous data.','昵称取自录像，缺失时显示匿名编号。匿名导出请取消昵称列，改选 ID。'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],
@@ -58,7 +60,15 @@ for (const axis of 'xyz') {
   columnNames['effect_'+axis] = ['Effect '+a,'生效 '+a];
   columnNames['victim_'+axis] = ['Victim '+a,'受害者 '+a];
 }
-export function nameOf(key, kind, lang) {
+export function nameOf(key, kind, lang, event) {
+  if(kind==='firsts'){
+    const name=firstColumn(key,event,lang);
+    if(name)return name;
+  }
+  if(['kills','damage'].includes(kind)&&['player_name','place','side'].includes(key)) {
+    const captions={player_name:['Attacker','攻击者'],place:['Attacker location','攻击者位置'],side:['Attacker side','攻击者阵营']};
+    return captions[key][lang==='en'?0:1];
+  }
   const pair = kind === 'visits' && key==='time_s' ? ['Entry (s)','进入秒数'] :
     kind === 'grenades' && key==='weapon' ? labels.eventType :
     kind === 'grenades' && key==='place' ? ['Throw location','投掷区域'] :
@@ -73,13 +83,31 @@ function action(label,fn) {
   button.onclick=fn;
   return button;
 }
-export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
+export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes, showFirst) {
   const kind=doc.dataset, f=doc.filters, root=$('eventEditor');
+  const first=kind==='firsts';
+  const title=key=>nameOf(key,kind,lang,f.event);
+  root.classList.toggle('firstEvents',first);
   const panel=el('section','','panel'), columns=el('section','','panel');
-  root.replaceChildren(panel,columns);
+  if(first) {
+    const variant=spec.variants[f.event];
+    const filter=el('details','','panel'), output=el('details','','panel');
+    filter.open=Object.keys(f).some(key=>!['event','scope'].includes(key));
+    filter.append(el('summary',t('firstFilters')),panel);
+    output.append(el('summary',t('firstColumns')),columns);
+    root.replaceChildren(firstControls(doc,spec.variants,t,showFirst),filter,output);
+    spec=variant;
+  } else root.replaceChildren(panel,columns);
   const head=el('div','','row heading'), inputs=el('div','','eventInputs');
   head.append(el('h2',t('filter')));
-  panel.append(head,inputs);
+  if(!first)panel.append(head);
+  panel.append(inputs);
+  const quick={damage:['showHurt','hurt'],kills:['showKill','kill'],grenades:['showThrow','throw'],bomb:['showPlant','plant']}[kind];
+  if(quick) {
+    const button=action(t(quick[0]),()=>showFirst(kind==='grenades'&&f.weapon==='fire'?'fire_throw':quick[1],kind==='kills'?'round':'player',true));
+    button.id='firstShortcut';
+    head.append(button);
+  }
   const frozen=['bomb','purchases'].includes(kind);
   const menu=keys=>[['',t('any')],...keys.map(k=>[k,t(k)])];
   function control(key,label,options) {
@@ -105,19 +133,27 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
   const grenades=kind==='grenades';
   if(kind==='movement') control('step_s',t('step_s'),[.25,.5,1,2,5].map(s=>[s,s+' s']));
   if(kind==='loadouts') control('at_s',t('at'));
-  if(spec.fields.includes('weapon')) {
+  if(!first && spec.fields.includes('weapon')) {
     const weapon=control('weapon',t(grenades?'eventType':'eventWeapon'),grenades?
       [['',t('any')],...types.map(k=>[k,t(k==='fire'?'allFire':k)])]:null);
-    if(grenades) head.append(action(t('fire'),()=>{weapon.value='fire';weapon.oninput();}));
+    if(grenades) {
+      const updateShortcut=()=>head.querySelector('#firstShortcut').textContent=t(f.weapon==='fire'?'showFire':'showThrow');
+      weapon.addEventListener('input',updateShortcut);
+      head.append(action(t('fire'),()=>{weapon.value='fire';weapon.oninput();updateShortcut();}));
+      updateShortcut();
+    }
   }
   if(kind==='bomb') control('action',t('action'),menu(['pickup','drop','plant_start','plant_abort','plant','defuse_start','defuse_abort','defuse','explode']));
   if(kind==='purchases') {
     control('item',t('item'));
     control('payment_status',t('payment_status'),menu(['matched','no_debit','shared_tick','other','unknown']));
   }
-  control('side',t('side'),[['',t('any')],['CT','CT'],['T','T']]);
-  control('round',nameOf('round',kind,lang));
-  const player=control('player_id',t('playerName'),[['',t('any')]]);
+  const combat=['damage','kills'].includes(kind);
+  if(!first||!['plant','defuse'].includes(f.event)||f.side){
+    control('side',combat||first?title('side'):t('side'),[['',t('any')],['CT','CT'],['T','T']]);
+  }
+  control('round',title('round'));
+  const player=control('player_id',combat||first?title('player_name'):t('playerName'),[['',t('any')]]);
   if(f.player_id){
     player.add(new Option(f.player_id,f.player_id));
     player.value=f.player_id;
@@ -130,7 +166,7 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
       delete f.place;
       if(box) f.box=box.slice();
       else delete f.box;
-      dirty(); eventsEditor(doc,spec,lang,t,dirty,choices,boxes);
+      dirty(); eventsEditor(doc,spec,lang,t,dirty,choices,boxes,showFirst);
     };
     mode.oninput=()=>useBox(mode.value==='box'?[-1000,1000,-1000,1000,-500,-300]:null);
     if(boxes.length) {
@@ -145,9 +181,9 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
       n.oninput=()=>{f.box[i]=n.value===''?null:Number(n.value);dirty();};
       label.append(el('span',title),n); inputs.append(label);
     }
-  } else {
+  } else if(!first) {
     control('group',t('district'));
-    control('place',t('eventPlace'));
+    control('place',combat?title('place'):t('eventPlace'));
     const hint=el('p',t('scopeHint'),'placeScope');
     hint.id='eventScope';
     inputs.append(hint);
@@ -180,14 +216,14 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
   };
   function sync() {
     picker.replaceChildren(new Option(t('toggleColumn'),''),...spec.fields.map(key=>
-      new Option((doc.columns.includes(key)?'✓ ':'＋ ')+nameOf(key,kind,lang)+' · '+key,key)));
+      new Option((doc.columns.includes(key)?'✓ ':'＋ ')+title(key)+' · '+key,key)));
     count.textContent=doc.columns.length+' / '+spec.fields.length;
     for(const c of checks.querySelectorAll('input')) c.checked=doc.columns.includes(c.value);
   }
   function replace(keys) {doc.columns=keys.slice(); sync(); dirty();}
   toolbar.append(picker,action(t('recommended'),()=>replace(spec.template.columns)),action(t('allFields'),()=>replace(spec.fields)),action(t('clear'),()=>replace([])));
   for(const key of spec.fields) {
-    const label=el('label'), c=el('input'), line=el('span',nameOf(key,kind,lang));
+    const label=el('label'), c=el('input'), line=el('span',title(key));
     c.type='checkbox';c.value=key;c.id='col-'+key;
     c.onchange=()=>replace(c.checked?[...doc.columns,key]:doc.columns.filter(k=>k!==key));
     line.append(el('code',key));label.append(c,line);checks.append(label);

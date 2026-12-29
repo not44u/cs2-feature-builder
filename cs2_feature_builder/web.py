@@ -8,7 +8,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import events, tracking
+from . import coach, events, firsts, tracking
 from .exports import FORMATS, encode, results, sample, tables, validate
 from .features import EXAMPLE, example_template, positions
 from .frames import NeedsDemo, parser_for, source
@@ -63,22 +63,28 @@ class Request(BaseHTTPRequestHandler):
                 },
             )
         if self.path == "/datasets.json":
-            return self.send_body(
-                200,
-                {
-                    key: {
-                        "template": events.template(key, nicknames=True),
-                        "fields": fields,
-                    }
-                    for key, fields in events.FIELDS.items()
-                },
-            )
+            catalog = {
+                key: {
+                    "template": events.template(key, nicknames=True),
+                    "fields": fields,
+                }
+                for key, fields in events.FIELDS.items()
+            }
+            catalog["firsts"]["variants"] = {
+                event: {
+                    "template": events.template("firsts", nicknames=True, event=event),
+                    "fields": events.with_names(firsts.fields(event)),
+                }
+                for event in firsts.SOURCES
+            }
+            return self.send_body(200, catalog)
         assets = {
             "/": ("builder.html", "text/html"),
             "/builder": ("builder.html", "text/html"),
             "/builder.css": ("builder.css", "text/css"),
             "/builder.js": ("builder.js", "text/javascript"),
             "/events.js": ("events.js", "text/javascript"),
+            "/firsts.js": ("firsts.js", "text/javascript"),
             "/progress.js": ("progress.js", "text/javascript"),
             "/formulas.js": ("formulas.js", "text/javascript"),
             "/locations.js": ("locations.js", "text/javascript"),
@@ -212,10 +218,13 @@ class Request(BaseHTTPRequestHandler):
             if "dataset" in doc:
                 kind = doc["dataset"]
                 rows = output[kind]
+                candidates = (
+                    list(firsts.rows(doc, data))
+                    if kind == "firsts"
+                    else data["datasets"][tracking.key(doc)]
+                )
                 options = {
-                    k: sorted(
-                        {r[k] for r in data["datasets"][tracking.key(doc)] if r.get(k)}
-                    )
+                    k: sorted({r[k] for r in candidates if r.get(k)})
                     for k in ("weapon", "player_id", "place", "item")
                 }
                 options["round"] = sorted({r["round"] for r in data["rounds"]})
@@ -235,6 +244,7 @@ class Request(BaseHTTPRequestHandler):
                 )
             result = {
                 "tables": output,
+                "review_events": coach.review_events(doc, data),
                 "id": data["demo"],
                 "reads": stats,
                 "dots": positions(data, doc),

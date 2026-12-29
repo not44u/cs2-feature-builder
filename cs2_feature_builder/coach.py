@@ -207,6 +207,46 @@ def opening(rows, r, f):
     return next(select(rows, f["on"], r["start"], r["end"]), False)
 
 
+def followup(rows, r, f, first):
+    start = first["tick"]
+    stop = min(r["end"], start + round(f["window"] * RATE))
+    hit = next(
+        select(rows, f["then"], start + 1, stop, first, f.get("match", "any")), False
+    )
+    return hit, stop
+
+
+def review_events(doc, data):
+    """Web-only context for each rule. Keep observations out of model tables."""
+    fields = [f for f in doc["fields"] if "on" in f]
+    if not fields:
+        return {}
+    groups = by_round(data, {"fields": fields})
+    details = {f["id"]: {} for f in fields}
+    for r in data["rounds"]:
+        if not r["end"]:
+            continue
+        rows = groups[r["round"]]
+        for f in fields:
+            if f["kind"] == "interval":
+                start, stop = bounds(r, f)
+                first = next(select(rows, f["on"], start, min(stop, r["end"])), False)
+            else:
+                first = opening(rows, r, f)
+            if not first:
+                continue
+            matches = [first]
+            if f["kind"] == "link":
+                hit, _ = followup(rows, r, f, first)
+                if hit:
+                    matches.append(hit)
+            details[f["id"]][r["round"]] = [
+                {k: row.get(k) for k in ("time_s", "place", "victim_place")}
+                for row in matches
+            ]
+    return details
+
+
 def observation_tick(row, f):
     return row["tick"] + round(f.get("offset", 0) * RATE)
 
@@ -259,10 +299,7 @@ def interval(rows, r, f):
 
 def linked(rows, r, f, first):
     start = first["tick"]
-    stop = min(r["end"], start + round(f["window"] * RATE))
-    hit = next(
-        select(rows, f["then"], start + 1, stop, first, f.get("match", "any")), False
-    )
+    hit, stop = followup(rows, r, f, first)
     if hit is None:
         return UNKNOWN
     if not hit:

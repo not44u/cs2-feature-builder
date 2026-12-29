@@ -10,7 +10,13 @@ Choose one row per round, throw, kill or damage event. Choose a time, filter pla
 
 ![Synthetic Inferno rounds in the English feature builder](builder.png)
 
-## Local v1.2 preview 10
+## Local v1.2 preview 11
+
+**Where did each player first lose HP?** Open **First events** and select your demo. Each row gives the player, time since freeze end, place, XYZ, attacker, weapon and HP left. Select **Once per round** for the first player hurt in each round. Switch events to isolate enemy damage, opening kills, first fire grenades and more. Try the [first damage template](examples/first-hurt.json).
+
+![First damage taken by each player in fictional rounds](firsts.png)
+
+For a count or another aggregate around the first matching event, use **Round features → Positions around an event**. New event filters start map-wide. Expand **Limit event location** to narrow the search. Existing templates keep their filters.
 
 On Nuke, choose **Add field → Column name → ct_outside_20s** in the basic sample. This loads a snapshot of living CTs at 20 s. With **Area** set to **Outside**, the label menu shows only Outside, Garage and Silo. Choose Garage to count only players with the exact `Garage` label. To see the entire map or add a custom label, select **All labels**.
 

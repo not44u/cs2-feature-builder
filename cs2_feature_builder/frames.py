@@ -300,12 +300,12 @@ def source(
         check(
             doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"]
         )
-        from . import coach, tracking
+        from . import coach, firsts, tracking
         from .events import NAME_FIELDS, extract, read_roster
 
         kind = doc.get("dataset")
         requests = (
-            [doc]
+            [firsts.source_request(doc)]
             if kind
             else [{"dataset": source} for source in coach.dependencies(doc)]
         )

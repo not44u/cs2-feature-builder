@@ -17,7 +17,16 @@ Run these commands from the project root. The portable build accepts the same ar
 
 Replace `<sha256>.cs2cache.gz` with the actual path of a trusted cache. The default Nuke example uses snapshots at freeze end and 20 seconds later, plus opening-kill trades. If a time or event is missing, supply the original demo. Event datasets use `--dataset grenades`, `kills` or `damage`. Filter using `--map`, `--side`, `--player-id`, `--weapon`, `--place`, `--from-s` and `--to-s`. Use `--columns` to pick a comma-separated list. Each round-mode run writes the four [round tables](README.md#rules-and-timing) and replaces matching filenames.
 
-## Local preview 10 commands
+## Local preview 11 commands
+
+Use `--dataset firsts` to return the first recorded event for each player in each round. Add `--scope round` for the first across the whole round. The default event is `hurt` for positive HP damage from any source. Other choices are `enemy_hurt`, `dealt`, `death`, `kill`, `throw`, `fire_throw`, `plant` and `defuse`.
+
+```sh
+python -m cs2_feature_builder features --example --dataset firsts --event hurt --out first-hits
+python -m cs2_feature_builder features --example --dataset firsts --event kill --scope round --out opening-kills
+```
+
+The CLI defaults to demo-specific IDs. The [UI example](examples/first-hurt.json) requests nicknames, which need the original demo or a roster already loaded in memory. The subject of `hurt`, `enemy_hurt` and `death` is the victim. The subject of other events is the acting player. Time, side and player filters apply after first-event selection. The table uses the underlying damage, kill, throw or bomb cache.
 
 The editor groups exact labels by area. In JSON and the CLI, use only the selected game label. For example, `--place Garage` selects Garage alone. The [map index](MAPS.md) lists 18 round templates. For a basic preset use `--map de_dust2`. To switch to the Dust2 coach rules use `--template examples/coach-dust2.json`. Changing only `--map` on a supplied template leaves the original places intact.
 
@@ -59,4 +68,4 @@ py -3.10 -m venv .venv
 .\.venv\Scripts\python tools/build_windows.py
 ```
 
-The script rebuilds `dist/v1.2-preview.10/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview.10/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` and `python -m tests.browser_progress` from the repository root.
+The script rebuilds `dist/v1.2-preview.11/CS2-Feature-Builder`, writes the portable ZIP and creates `dist/v1.2-preview.11/SHA256SUMS.txt`. Extract the ZIP before launching. For the optional browser test, install Playwright and Microsoft Edge in a separate test environment and run `python -m tests.browser_smoke` and `python -m tests.browser_progress` from the repository root.
