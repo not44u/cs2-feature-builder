@@ -16,8 +16,8 @@ from cs2_feature_builder.maps import BASIC, COACH
 ROUND_FILES = [
     "examples/" + filename for filename in (*BASIC.values(), *COACH.values())
 ]
-DIST = ROOT / "dist" / "v1.2-preview.9"
-NAME = "CS2-Feature-Builder-v1.2-preview.9-Windows-x64"
+DIST = ROOT / "dist" / "v1.2-preview.10"
+NAME = "CS2-Feature-Builder-v1.2-preview.10-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 
@@ -101,6 +101,8 @@ def package():
         "licenses/demoparser2-components.txt",
         *ROUND_FILES,
         "MAPS.md",
+        "locations.png",
+        "locations.zh-CN.png",
         "formula.png",
         "formula.zh-CN.png",
         "FIELDS.zh-CN.md",

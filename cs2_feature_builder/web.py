@@ -81,6 +81,8 @@ class Request(BaseHTTPRequestHandler):
             "/events.js": ("events.js", "text/javascript"),
             "/progress.js": ("progress.js", "text/javascript"),
             "/formulas.js": ("formulas.js", "text/javascript"),
+            "/locations.js": ("locations.js", "text/javascript"),
+            "/fieldNames.js": ("fieldNames.js", "text/javascript"),
             "/coach.js": ("coach.js", "text/javascript"),
             "/rounds.js": ("rounds.js", "text/javascript"),
             "/choices.js": ("choices.js", "text/javascript"),

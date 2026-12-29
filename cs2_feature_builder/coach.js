@@ -1,5 +1,5 @@
 // Editors for event-based round fields. Choices serialize to the v1 JSON schema.
-import {choiceMenu} from './choices.js';
+import {locationMenu} from './locations.js';
 import {placeName} from './rounds.js';
 
 export const coachKinds=['interval','trigger','link','distance','region'];
@@ -127,10 +127,11 @@ export function coachEditor(f,doc,values,boxes,t,update) {
     el.oninput=()=>{obj[key]=el.value===''?null:Number(el.value);update(false);};
   }
   function zone(obj,prefix,title,required=false) {
-    const input=control(title,prefix+'-place','select',required||Boolean(obj.box));
-    // A native menu includes all observed tags, custom labels and saved boxes.
-    const current=obj.box?'#box':obj.place;
-    choiceMenu(input,values,current,t,value=>{
+    const group=control('district',prefix+'-group');
+    const input=control(title,prefix+'-place');
+    locationMenu({map:doc.map,obj,group,input,values,t,required,box:true,boxes,doc,
+      select:(value,viewOnly)=>{
+      if(viewOnly)return update(true,true);
       if(value.startsWith('#copy-')) {
         const source=doc.fields[Number(value.slice(6))];
         if(!source?.box)return update(true);
@@ -143,12 +144,8 @@ export function coachEditor(f,doc,values,boxes,t,update) {
         else delete obj.place;
       }
       update(true);
-    },{format:v=>v==='#box'?obj.box_name||t('box'):placeName(v),required,hint:'noTag',custom:'customTag'});
-    if(!obj.box)input.add(new Option(t('box'),'#box'));
-    const zones=document.createElement('optgroup');
-    zones.label=t('reuseZone');
-    for(const b of boxes)if(b!==obj)zones.append(new Option(b.box_name||b.id,'#copy-'+doc.fields.indexOf(b)));
-    if(zones.childElementCount)input.append(zones);
+    }});
+    if(!group.parentElement.hidden)grid.append(text('p',t('scopeHint'),'placeScope'));
     if(obj.box) {
       for(const [i,key] of ['X min','X max','Y min','Y max','Z min','Z max'].entries())
         num(obj.box,i,key,prefix+'-axis'+i,-65536,65536);

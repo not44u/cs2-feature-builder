@@ -1,3 +1,5 @@
+import {locationLabels,locationMenu,resetScope} from './locations.js';
+import {nameLabels,nameMenu,renameColumn,renameProblem} from './fieldNames.js';
 import {formulaLabels,formulaPanel,describeField,formulaMeaning,formulaTitle} from './formulas.js';
 import {coachLabels,coachKinds,coachEditor,coachGuide,exampleField,review} from './coach.js';
 import {initialLanguage, preferenceKey} from './strings.js';
@@ -9,7 +11,7 @@ import {roundLabels, mapNames, loadPlaces, canonicalMap, mapTitle, placeLabels, 
 
 const $ = id => document.getElementById(id);
 const words = {
-  ...labels, ...progressLabels, ...roundLabels, ...coachLabels, ...formulaLabels,
+  ...labels, ...progressLabels, ...roundLabels, ...coachLabels, ...formulaLabels, ...locationLabels, ...nameLabels,
   customValue:['Other…','其他…'], chooseOne:['Choose…','请选择…'],
   exactValue:['Enter the exact item or weapon name (1–64 characters).','请输入完整的物品或武器名称，限 1–64 个字符。'],
   roundHint:['Enter a positive round number.','请输入正整数回合号。'],
@@ -20,7 +22,7 @@ const words = {
   map:['Map','地图'], cutoff:['Feature cutoff','特征截止'], templates:['My templates','我的模板'],
   save:['Save','保存'], import:['Import','导入'], share:['Export JSON','导出 JSON'],
   fields:['Fields','字段'], add:['＋ Add field','＋ 新增字段'], edit:['Field settings','字段设置'],
-  copy:['Duplicate','复制'], del:['Remove','删除'], name:['Column name','列名（英文）'], type:['Field type','字段类型'],
+  copy:['Duplicate','复制'], del:['Remove','删除'], type:['Field type','字段类型'],
   snapshot:['Player snapshot','选手快照'], formula:['Formula / rule','公式 / 条件组合'], trade:['Opening trade','首杀后补枪'],
   at:['After freeze (s)','冻结结束后 (秒)'], side:['Side','阵营'], life:['Life','状态'], agg:['Aggregate','聚合'],
   alive:['Alive','存活'], dead:['Dead','阵亡'], any:['Any','不限'], count:['Count','人数'], sum:['Sum','合计'],
@@ -135,26 +137,29 @@ function labelChoices() {
 }
 function renderPlaces(f) {
   const values=labelChoices();
-  const select=tag=>{
+  const select=(tag,viewOnly)=>{
+    if(viewOnly){renderPlaces(f);return;}
     focus=null;
     f.place=tag;
     $('placeBrowser').open=false;
     dirty();editor();
   };
-  choiceMenu($('place'),values,f.place,t,select,{format:placeName,required:true,hint:'noTag',custom:'customTag'});
-  $('placeBrowser').hidden=!values.length;
-  $('placeCount').textContent=t('allTags').replace('{count}',values.length);
+  const {choices,scoped,change}=locationMenu({
+    map:template.map,obj:f,group:$('placeGroup'),input:$('place'),values,t,select,required:true
+  });
+  $('placeBrowser').hidden=!choices.length;
+  $('placeCount').textContent=t(scoped?'inDistrict':'allTags').replace('{count}',choices.length);
   $('placeOrigin').hidden=!demoTags.size;
   const groups=$('placeGroups');
   groups.replaceChildren();
   for(const seen of [true,false]) {
-    const labels=values.filter(tag=>demoTags.has(tag)===seen);
+    const labels=choices.filter(tag=>demoTags.has(tag)===seen);
     if(!labels.length)continue;
     const grid=node('div','','tagGrid');
     for(const tag of labels) {
       const b=node('button',placeName(tag));
       b.setAttribute('aria-pressed',String(tag===f.place));
-      b.onclick=()=>{select(tag);$('place').focus();};
+      b.onclick=()=>{change(tag);$('place').focus();};
       grid.append(b);
     }
     groups.append(node('h3',t(seen?'fromDemo':'fromMap')+' · '+labels.length),grid);
@@ -164,12 +169,13 @@ function snapshotOptions() {
   const f=field();
   if(!['snapshot','trigger'].includes(f.kind))return;
   $('placeBrowser').hidden=true;
+  $('groupLabel').hidden=true;
   if('place' in f)renderPlaces(f);
   else $('place').replaceChildren();
   choiceMenu($('weapon'),[...items,...inventory],f.weapon,t,value=>{
     if(value) f.weapon=value;
     else delete f.weapon;
-    dirty(); explain(template,index,t,reserved);
+    dirty(); renderNames(); explain(template,index,t,reserved);
   });
 }
 function validBox(f) {
@@ -248,12 +254,42 @@ function addExamples(examples) {
   $('fieldGuide').open=false;
   dirty(); editor();
   $('list').children[index].scrollIntoView({block:'nearest'});
-  $('name').select();
+  $('name').focus();
 }
+function renderNames() {
+  const map=template.map;
+  const basic=Object.hasOwn(presets,map)?presets[map]:presets['*'];
+  const coach=Object.hasOwn(coaches,map)?coaches[map]:null;
+  nameMenu(template,index,basic,coach,t,reserved,applyName,labelChoices());
+}
+function applyName(id,replacement) {
+  const issue=renameColumn(template,index,id,reserved,t,replacement);
+  if(issue) {
+    if($('renameBox').hidden)$('ruleWarning').textContent=issue;
+    else $('nameIssue').textContent=issue;
+    return;
+  }
+  focus=null;
+  dirty(); editor(); $('name').focus();
+}
+$('customName').oninput=()=>{
+  const issue=renameProblem(template,index,$('customName').value.trim(),reserved,t);
+  $('nameIssue').textContent=issue;
+  $('customName').setAttribute('aria-invalid',String(Boolean(issue)));
+  $('applyName').disabled=Boolean(issue);
+};
+$('applyName').onclick=()=>applyName($('customName').value.trim());
+$('cancelName').onclick=()=>{ $('renameBox').hidden=true;$('name').focus(); };
+$('customName').onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter')$('applyName').click();
+  if(e.key==='Escape')$('cancelName').click();
+};
 function editor() {
   list();
   const f = field();
-  $('name').value = f.id;
+  $('renameBox').hidden=true;
+  renderNames();
   opts('kind', kinds, f.kind);
   const shortcuts=node('optgroup','');
   shortcuts.label=t('shortcuts');
@@ -262,10 +298,11 @@ function editor() {
   $('kind').value=f.kind;
   const tags=labelChoices();
   coachGuide(template,tags[0],t,addExamples);
-  coachEditor(f,template,tags,template.fields.filter(validBox),t,refresh=>{
+  coachEditor(f,template,tags,template.fields.filter(validBox),t,(refresh,viewOnly)=>{
+    if(viewOnly){editor();return;}
     dirty();
     if(refresh)editor();
-    else { list();explain(template,index,t,reserved); }
+    else { list();renderNames();explain(template,index,t,reserved); }
   });
   const isSnap=['snapshot','trigger'].includes(f.kind);
   $('snapshot').hidden=!isSnap;
@@ -292,21 +329,30 @@ function editor() {
     $('zoneLabel').hidden=region!=='box';
     $('box_name').value=f.box_name || '';
     snapshotOptions();
-    $('areaHint').textContent = t(region === 'all' ? 'anyHint' : region==='box'?'zoneHint':'tagHint');
+    const scopeHint=$('groupLabel').hidden?'':t('scopeHint')+' ';
+    $('areaHint').textContent = region==='tag'?scopeHint+t('tagHint'):t(region==='all'?'anyHint':'zoneHint');
     names.forEach((_,i) => $('axis'+i).value = (f.box || defaults)[i]);
     $('min_value').value = f.min_value ?? 0;
     opts('gear',['any','helmet','armor','defuser'],f.gear);
     $('more').open = Boolean(f.weapon || f.min_value || (f.gear && f.gear !== 'any'));
   } else if (f.kind === 'formula') {
     $('expr').value = f.expr;
-    $('refs').replaceChildren(...template.fields.slice(0,index).map(ref => {
+    const insert=id=>{
+      const el = $('expr');
+      el.setRangeText(id, el.selectionStart, el.selectionEnd, 'end');
+      el.focus(); el.dispatchEvent(new Event('input'));
+    };
+    const refs=template.fields.slice(0,index);
+    const picker=$('insertField');
+    picker.setAttribute('aria-label',t('insertField'));
+    picker.replaceChildren(new Option(t('insertField'),''),...refs.map(ref=>
+      new Option(ref.id+' · '+describeField(ref,t),ref.id)));
+    picker.disabled=!refs.length;
+    picker.onchange=()=>{if(picker.value)insert(picker.value);picker.value='';};
+    $('refs').replaceChildren(...refs.map(ref => {
       const b = node('button', ref.id);
       b.title=describeField(ref,t);
-      b.onclick = () => {
-        const el = $('expr');
-        el.setRangeText(ref.id, el.selectionStart, el.selectionEnd, 'end');
-        el.focus(); el.dispatchEvent(new Event('input'));
-      };
+      b.onclick = () => insert(ref.id);
       return b;
     }));
   } else if(f.kind==='trade')$('window').value = f.window;
@@ -326,7 +372,7 @@ function add(doc) {
   template.fields.push(doc);
   index = template.fields.length-1; dirty(); editor();
   $('list').scrollTop = $('list').scrollHeight;
-  $('name').select();
+  $('name').focus();
 }
 $('add').onclick = () => add({kind:'snapshot',at:template.cutoff,id:newId()});
 $('clone').onclick = () => add({...structuredClone(field()),id:newId()});
@@ -346,6 +392,7 @@ $('kind').onchange = () => {
 $('area').onchange = () => {
   const f = field();
   const mode=$('area').value;
+  resetScope(f);
   delete f.place; delete f.box; delete f.box_name;
   if (mode === 'box') f.box = [...defaults];
   if (mode === 'tag') f.place = labelChoices()[0] || '';
@@ -357,7 +404,7 @@ $('area').onchange = () => {
   focus=null;
   dirty(); editor();
 };
-for (const id of ['name','cutoff','at','life','side','agg','metric','box_name','gear','min_value','expr','window',...names.map((_,i)=>'axis'+i)]) {
+for (const id of ['cutoff','at','life','side','agg','metric','box_name','gear','min_value','expr','window',...names.map((_,i)=>'axis'+i)]) {
   const el = $(id);
   el.oninput = () => {
     const v = el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value;
@@ -367,10 +414,10 @@ for (const id of ['name','cutoff','at','life','side','agg','metric','box_name','
       else delete field().box_name;
     }
     else if (id.startsWith('axis')) field().box[Number(id.slice(-1))] = v;
-    else field()[id === 'name' ? 'id' : id] = v;
+    else field()[id] = v;
     if (id === 'agg') $('metricLabel').hidden = v === 'count';
     dirty();
-    if(!template.dataset) { list(); explain(template,index,t,reserved); draw(); }
+    if(!template.dataset) { list(); renderNames(); explain(template,index,t,reserved); draw(); }
   };
 }
 

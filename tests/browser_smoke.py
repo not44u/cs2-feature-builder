@@ -13,12 +13,19 @@ from cs2_feature_builder.exports import sample
 from cs2_feature_builder.web import Request
 
 
+def custom_name(page, value):
+    page.select_option("#name", ":other:")
+    page.fill("#customName", value)
+    page.click("#applyName")
+    expect(page.locator("#name")).to_have_value(value)
+
+
 def exercise(page, directory):
     page.wait_for_selector("tbody tr")
     expect(page.locator("datalist,input[list]")).to_have_count(0)
     expect(page.locator("tbody tr")).to_have_count(6)
     page.click("#clone")
-    page.fill("#name", "ct_zone")
+    custom_name(page, "ct_zone")
     rect = page.locator("canvas").bounding_box()
     page.mouse.move(rect["x"] + rect["width"] * 0.48, rect["y"] + rect["height"] * 0.08)
     page.mouse.down()
@@ -38,7 +45,7 @@ def exercise(page, directory):
     first = page.locator("tbody tr:first-child td:last-child")
     expect(first).to_have_text("100")
     page.click("#add")
-    page.fill("#name", "ok")
+    custom_name(page, "ok")
     page.select_option("#kind", "formula")
     page.fill("#expr", "ct_zone > 90")
     page.click("#en")
@@ -187,7 +194,7 @@ def map_checks(page):
     expect(page.locator("#list")).not_to_contain_text("gear")
     expect(page.locator("#list")).not_to_contain_text("ramp")
     expect(page.locator("#place option[value=Ramp]")).to_have_count(0)
-    expect(page.locator("#place option[value=Middle]")).to_have_count(1)
+    expect(page.locator("#place option[value=Middle]")).to_have_count(0)
     expect(page.locator("#place")).to_have_value("Banana")
     expect(page.locator("#ruleSummary")).to_contain_text("香蕉道")
     expect(page.locator("thead")).to_contain_text("t_apts_20s")
@@ -209,11 +216,15 @@ def map_checks(page):
     page.click("#run")
     expect(last).to_have_text("2")
     page.click("#add")
-    page.fill("#name", "ct_banana_20s")
-    expect(page.locator("#ruleWarning")).to_contain_text("同名")
-    page.fill("#name", "winner")
-    expect(page.locator("#name")).to_have_attribute("aria-invalid", "true")
-    page.fill("#name", "ct_zone")
+    page.select_option("#name", ":other:")
+    page.fill("#customName", "ct_banana_20s")
+    expect(page.locator("#nameIssue")).to_contain_text("同名")
+    page.fill("#customName", "winner")
+    expect(page.locator("#customName")).to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#applyName")).to_be_disabled()
+    page.fill("#customName", "ct_zone")
+    page.press("#customName", "Enter")
+    expect(page.locator("#name")).to_have_value("ct_zone")
     page.select_option("#area", "tag")
     expect(page.locator("#place")).to_have_value("Banana")
     page.click("#remove")
@@ -298,9 +309,10 @@ def coach_checks(page, directory):
     expect(page.locator("#cutoff")).to_have_value("30")
     expect(page.locator("#list button")).to_have_count(13)
     expect(page.locator("#coach-on-place")).to_have_value("Banana")
-    expect(page.locator("#coach-on-place option[value=Kitchen]")).to_have_count(1)
+    expect(page.locator("#coach-on-place option[value=Kitchen]")).to_have_count(0)
+    page.select_option("#coach-on-group", "Apartments")
     page.select_option("#coach-on-place", "Kitchen")
-    page.select_option("#coach-on-place", "Banana")
+    page.select_option("#coach-on-group", "Banana")
     page.select_option("#coach-on-weapon", "fire")
     page.click("#reviewRun")
     expect(page.locator("#reviewGrid")).to_contain_text("提前结束")
@@ -310,7 +322,7 @@ def coach_checks(page, directory):
     expect(page.locator("#coach-on-location")).to_have_value("victim")
     page.fill("#coach-offset", "-1")
     page.select_option("#side", "T")
-    page.select_option("#place", "Middle")
+    page.select_option("#placeGroup", "Middle")
     page.click("#list .link")
     page.select_option("#coach-match", "same_pair")
     page.select_option("#coach-measure", "delay_s")
@@ -328,9 +340,11 @@ def coach_checks(page, directory):
     page.click("#run")
     expect(page.locator("#reviewGrid")).to_contain_text("Later")
     expect(page.locator("tbody tr:first-child td:last-child")).to_have_text("—")
+    page.select_option("#coach-region-group", "*")
     page.select_option("#coach-region-place", "#box")
     page.fill("#coach-region-axis0", "-800")
     page.click("#list .interval")
+    page.select_option("#coach-on-group", "*")
     page.select_option("#coach-on-place", "#copy-12")
     expect(page.locator("#coach-on-axis0")).to_have_value("-800")
     page.select_option("#coach-on-event", "damage")
@@ -371,10 +385,10 @@ def zone_checks(page, directory):
     page.wait_for_selector("tbody tr")
     page.select_option("#map", "de_inferno")
     page.wait_for_selector("tbody tr")
-    page.select_option("#place", "Middle")
+    page.select_option("#placeGroup", "Middle")
     expect(page.locator("#ruleSummary")).to_contain_text("Middle")
     expect(page.locator("#calcQuestion")).not_to_contain_text("Banana")
-    page.select_option("#place", "Banana")
+    page.select_option("#placeGroup", "Banana")
     expect(page.locator("#calcQuestion")).to_contain_text("Banana")
     page.click("#focusZone")
     expect(page.locator("#focusZone")).to_have_attribute("aria-pressed", "true")
@@ -397,7 +411,7 @@ def zone_checks(page, directory):
     expect(page.locator("#list button")).to_have_count(9)
     expect(page.locator("#area")).to_have_value("box")
     page.fill("#box_name", "自定义 A")
-    page.fill("#name", "ct_spot_20s")
+    custom_name(page, "ct_spot_20s")
     page.fill("#axis4", "-401")
     page.fill("#axis5", "-399")
     page.click("#run")
@@ -432,19 +446,35 @@ def zone_checks(page, directory):
     expect(page.locator("#area optgroup")).to_have_count(0)
 
 
+def option_values(page, selector):
+    return page.locator(selector + " option").evaluate_all(
+        "opts => opts.map(o => o.value)"
+    )
+
+
 def label_checks(page):
     page.reload()
     page.wait_for_selector("tbody tr")
     page.click("#zh")
+    assert option_values(page, "#place") == ["Ramp", "Trophy", "Vending"]
+    page.select_option("#placeGroup", "*")
+    expect(page.locator("tbody tr")).to_have_count(6)
     expect(page.locator("select#place option")).to_have_count(30)
     page.click("#placeCount")
     expect(page.locator("#placeGroups button")).to_have_count(29)
     page.locator("#placeGroups button").filter(has_text="Vending").click()
     expect(page.locator("#place")).to_have_value("Vending")
     page.select_option("#place", "Ramp")
+    page.select_option("#placeGroup", "*")
     page.select_option("#place", ":other:")
     expect(page.locator("#place")).to_have_value("Test")
     page.select_option("#place", "Outside")
+    expect(page.locator("#placeGroup")).to_have_value("Outside")
+    assert option_values(page, "#place") == ["Outside", "Garage", "Silo"]
+    page.click("#placeCount")
+    expect(page.locator("#placeGroups button")).to_have_count(3)
+    expect(page.locator("#placeGroups")).not_to_contain_text("Hut")
+    page.select_option("#placeGroup", "*")
     expect(page.locator("#place option[value=Test]")).to_have_count(1)
     page.select_option("#place", "Ramp")
     page.click("#run")
@@ -462,6 +492,7 @@ def label_checks(page):
     expect(page.locator("#ruleSummary")).not_to_contain_text("Cash is excluded")
     expect(page.locator("#gearExample")).to_be_hidden()
     page.select_option("#map", "de_inferno")
+    page.select_option("#placeGroup", "*")
     expect(page.locator("#place option")).to_have_count(23)
     expect(page.locator("#place option[value=Test]")).to_have_count(0)
     page.select_option("#place", "Kitchen")
@@ -482,6 +513,7 @@ def preset_checks(page):
         page.select_option("#preset", "basic")
         expect(page.locator("#list button")).to_have_count(8)
         expect(page.locator("#place")).to_have_value(tags[0])
+        page.select_option("#placeGroup", "*")
         expect(page.locator("#place option")).to_have_count(len(tags) + 1)
         expect(page.locator("#guideSnapshot")).to_contain_text(tags[1])
         expect(page.locator("#calcQuestion")).to_contain_text(tags[0])
@@ -515,10 +547,9 @@ def preset_checks(page):
     page.click("#en")
     expect(page.locator("#formulaExample")).to_contain_text("2 players")
     page.locator("#list button").first.click()
-    page.fill("#name", "arbitrary_label")
+    custom_name(page, "arbitrary_label")
     page.locator("#list button").nth(5).click()
-    expect(page.locator("#formulaMeaning")).to_contain_text("Check the expression")
-    page.fill("#expr", "arbitrary_label - t_banana_20s")
+    expect(page.locator("#expr")).to_have_value("arbitrary_label - t_banana_20s")
     expect(page.locator("#formulaMeaning")).to_contain_text("Player count")
     page.select_option("#preset", "coach")
     expect(page.locator("#cutoff")).to_have_value("30")
@@ -532,6 +563,101 @@ def preset_checks(page):
     page.select_option("#map", "*")
     expect(page.locator("#presetLabel")).to_be_hidden()
     expect(page.locator("#list button")).to_have_count(6)
+
+
+def menu_checks(page, directory):
+    from cs2_feature_builder.maps import PLACES
+
+    page.reload()
+    page.wait_for_selector("tbody tr")
+    page.click("#zh")
+    expect(page.locator("select#name")).to_have_value("ct_ramp")
+    page.click("#add")
+    page.select_option("#name", "ct_outside_20s")
+    expect(page.locator("#placeGroup")).to_have_value("Outside")
+    expect(page.locator("#side")).to_have_value("CT")
+    expect(page.locator("#at")).to_have_value("20")
+    page.select_option("#place", "Garage")
+    page.select_option("#name", "ct_garage_20s")
+    expect(page.locator("#place")).to_have_value("Garage")
+    page.select_option("#name", ":other:")
+    page.fill("#customName", "other")
+    page.press("#customName", "Escape")
+    expect(page.locator("#name")).to_have_value("ct_garage_20s")
+    page.click("#add")
+    page.select_option("#kind", "formula")
+    page.select_option("#insertField", "ct_garage_20s")
+    expect(page.locator("#expr")).to_have_value("ct_garage_20s")
+    page.fill("#expr", "ct_outside + ct_garage_20s + ct_outside")
+    page.locator("#list button").nth(2).click()
+    page.select_option("#name", "ct_outside_20s")
+    page.locator("#list button").last.click()
+    expect(page.locator("#expr")).to_have_value(
+        "ct_outside_20s + ct_garage_20s + ct_outside_20s"
+    )
+    page.click("#run")
+    expect(page.locator("tbody tr:first-child td:last-child")).to_have_text("2")
+    with page.expect_download() as download:
+        page.click("#share")
+    path = directory / "menu.json"
+    download.value.save_as(path)
+    fields = json.loads(path.read_text(encoding="utf-8"))["fields"]
+    assert fields[-2]["place"] == "Garage" and "group" not in fields[-2]
+    assert "ct_outside_20s" in fields[3]["expr"]
+    # A long rename must leave the field and every reference intact.
+    page.fill("#expr", " + ".join(["ct_outside_20s"] * 8))
+    page.locator("#list button").nth(2).click()
+    page.select_option("#name", ":other:")
+    page.fill("#customName", "x" * 40)
+    page.click("#applyName")
+    expect(page.locator("#nameIssue")).to_contain_text("256")
+    page.click("#cancelName")
+    expect(page.locator("#name")).to_have_value("ct_outside_20s")
+    page.locator("#list button").nth(3).click()
+    expect(page.locator("#expr")).to_have_value(fields[3]["expr"])
+    page.locator("#list button").last.click()
+    page.select_option("#name", "rule_match")
+    expect(page.locator("#expr")).to_have_value("ct_ramp >= 2 and t_ramp == 0")
+    page.select_option("#name", "trade_3s")
+    expect(page.locator("#window")).to_have_value("3")
+    page.select_option("#name", "t_outside_30s")
+    expect(page.locator("#placeGroup")).to_have_value("Outside")
+    expect(page.locator("#at")).to_have_value("30")
+    expect(page.locator("#side")).to_have_value("T")
+    page.click("#dataset-grenades")
+    page.select_option("#filter-group", "Outside")
+    assert option_values(page, "#filter-place") == ["", "Outside", "Garage", "Silo"]
+    page.select_option("#filter-place", "Silo")
+    page.select_option("#toggleColumn", "player_id")
+    expect(page.locator("#col-player_id")).to_be_checked()
+    page.select_option("#toggleColumn", "player_id")
+    expect(page.locator("#col-player_id")).not_to_be_checked()
+    with page.expect_download() as download:
+        page.click("#share")
+    path = directory / "filter.json"
+    download.value.save_as(path)
+    assert json.loads(path.read_text(encoding="utf-8"))["filters"] == {"place": "Silo"}
+    page.click("#dataset-rounds")
+    page.select_option("#preset", "coach")
+    page.click("#list .link")
+    page.select_option("#coach-on-group", "Outside")
+    page.select_option("#coach-then-group", "BombsiteA")
+    assert "Hut" in option_values(page, "#coach-then-place")
+    assert "Hut" not in option_values(page, "#coach-on-place")
+    page.click("#en")
+    expect(page.locator("#coach-on-group")).to_have_value("Outside")
+    for name, tags in PLACES.items():
+        page.select_option("#map", name)
+        page.select_option("#preset", "basic")
+        found = []
+        for group in option_values(page, "#placeGroup"):
+            if group == "*":
+                continue
+            page.select_option("#placeGroup", group)
+            selected = option_values(page, "#place")
+            assert selected and page.input_value("#place") in selected
+            found.extend(selected)
+        assert sorted(found) == sorted(tags), name
 
 
 def probe_checks(page):
@@ -612,6 +738,7 @@ if __name__ == "__main__":
                 zone_checks(page, Path(tmp))
                 label_checks(page)
                 preset_checks(page)
+                menu_checks(page, Path(tmp))
                 probe_checks(page)
             assert not errors, errors
         finally:

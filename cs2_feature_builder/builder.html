@@ -89,9 +89,18 @@
       </div>
       <div class="controls">
         <div class="grid">
-          <label class="wide"><span data-t="name"></span><input id="name" maxlength="40" spellcheck="false" aria-describedby="ruleWarning"></label>
+          <label class="wide"><span data-t="name"></span><select id="name" aria-describedby="nameHint ruleWarning"></select></label>
           <label class="wide"><span data-t="type"></span><select id="kind"></select></label>
         </div>
+        <div id="renameBox" hidden>
+          <div class="row">
+            <label><span data-t="customName"></span><input id="customName" maxlength="40" spellcheck="false" aria-describedby="nameIssue"></label>
+            <button id="applyName" data-t="applyName"></button>
+            <button id="cancelName" data-t="cancelName"></button>
+          </div>
+          <p id="nameIssue" role="status"></p>
+        </div>
+        <p data-t="nameHelp" id="nameHint"></p>
         <div id="coachSettings" hidden></div>
         <div id="snapshot">
           <div class="grid">
@@ -100,6 +109,7 @@
             <label><span data-t="life"></span><select id="life"></select></label>
             <label><span data-t="agg"></span><select id="agg"></select></label>
             <label class="wide"><span data-t="area"></span><select id="area"></select></label>
+            <label id="groupLabel" class="wide" hidden><span data-t="district"></span><select id="placeGroup"></select></label>
             <label id="placeLabel" class="wide"><span data-t="place"></span><select id="place"></select></label>
             <label id="zoneLabel" class="wide" hidden><span data-t="zoneName"></span><input id="box_name" maxlength="40" autocomplete="off"></label>
             <label id="metricLabel" class="wide"><span data-t="metric"></span><select id="metric"></select></label>
@@ -121,7 +131,7 @@
         </div>
         <div id="formula" hidden>
           <label><span data-t="expr"></span><textarea id="expr" maxlength="256" spellcheck="false"></textarea></label>
-          <p data-t="syntax"></p><div id="refs" class="row"></div>
+          <p data-t="syntax"></p><select id="insertField"></select><div id="refs" class="row"></div>
         </div>
         <div id="trade" hidden>
           <label><span data-t="window"></span><input id="window" type="number" min="0.1" max="60" step="any"></label>

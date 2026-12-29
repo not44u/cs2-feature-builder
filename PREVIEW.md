@@ -1,4 +1,13 @@
-# CS2 Feature Builder v1.2 · 本地预览 9 / Local preview
+# CS2 Feature Builder v1.2 · 本地预览 10 / Local preview
+
+## 先试外场的列名和位置
+
+1. 在 Nuke 基础模板点「＋ 新增字段」，从「列名」选 `ct_outside_20s`。时间、CT、存活、人数和外场会一起载入。
+2. 点「精确标签」，只会看到外场、车库、油罐。选「车库」后，统计只匹配 `Garage`。要找黄房，先把「所属大区」切到 A 区。切换大区时请核对默认选中的第一项。
+3. 选回车库，从列名里的推荐名选 `ct_garage_20s`。也可选「自定义列名…」。改名时后面公式里的引用会自动更新，改动条件则保留已有列名。
+4. 公式编辑器里可下拉选前面的列。明细页也可下拉勾选输出列，带勾的列再次点选即可移除。
+
+![Nuke 外场大区与精确标签](locations.zh-CN.png)
 
 ## 切换本图模板和查看公式
 
@@ -22,13 +31,13 @@
 
 ## 查看完整标签和开局装备差
 
-选 Nuke 的 `ct_ramp`。点「精确标签」直接换选，或点「展开全部 29 个标签」从列表中选。Inferno 内置 22 个。逐回合首次读取会额外汇总整份录像的区域名并缓存。批量时会合并所有成功录像的标签，含热身等时刻。标签只提供选择，计数仍看本局指定时刻。
+选 Nuke 的 `ct_ramp`，将「所属大区」切换到「全部标签」，即可在精确标签中查看全图的 29 个内置选项，或选择「其他标签…」。Inferno 内置 22 个。逐回合首次读取会额外汇总整份录像的区域名并缓存。批量时会合并所有成功录像的标签，含热身等时刻。标签只提供选择，计数仍看本局指定时刻。
 
 点 `gear_diff` 可以查看 `ct_gear - t_gear` 的含义和一局算式。正数表示 CT 的开局装备更贵，负数表示 T 的更贵，0 表示相等，不计剩余现金。
 
 ## 先试这三类字段
 
-地图、标签、武器、物品和回合号都可以直接展开完整候选列表。需要使用列表之外的值时选「其他」。秒数、列名、表达式和坐标仍可手动填写。
+地图、标签、武器、物品和回合号都可以直接展开完整候选列表。需要使用列表之外的值时选「其他」。列名支持自定义。秒数、表达式和坐标仍可手动填写。
 
 在地图下拉框选 Inferno，展开「新增字段指南」。每类都有独立的输入说明和示例按钮。依次添加三个示例，把特征截止改成 30 秒，再点「运行预览」。合成示例第 1 局的三列分别为 2、1、1。
 
@@ -94,13 +103,17 @@
 
 Select **Map → Inferno** and **Preset → Basic**. Click `banana_diff_20s` in the field list or results. The formula panel uses the selected filters to describe the difference in living CT and T player counts at Banana. The first round shows 2 − 0 = 2 players. A zero difference can also mean equal nonzero counts. See the [map index](MAPS.md) for all nine maps.
 
-Choose **Coach** or import [examples/coach.json](examples/coach.json) in local preview 9 and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
+Choose **Coach** or import [examples/coach.json](examples/coach.json) in local preview 10 and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
 
 ![Coach fields and availability](coach.png)
 
 To keep existing columns, open **How to add a field · Coach examples** and append the five examples. Adjust the acting side, actor or victim location, throw type and time range. Independent filters apply to each step. A link starts on the next tick. Choose **Same victim** to test a kill within five seconds of the first enemy damage. For a teammate killing the opener use **Opening trade**. XYZ distance measures straight-line spacing only. First entry requires consecutive outside and inside observations. A return requires the same player to leave and re-enter. Each 0.25-second segment contributes its starting player count times 0.25 to occupancy. Missing samples or unconfirmed locations can leave cells blank. Cached event tables and requested ticks are shared. Older snapshots without anonymous player keys may need the original demo for ally distances.
 
-Select `ct_ramp` and expand all 29 Nuke labels, or use the dropdown. Inferno has 22 built-in labels. On first use, the round builder also reads place names across the entire demo and caches the distinct names. Several files contribute to one list. Warmup labels may appear, but counts only use live rounds at the requested time. Select `gear_diff` to see a worked example of CT equipment value minus T equipment value at freeze end, excluding cash.
+In the Nuke basic example, choose **Add field → Column name → ct_outside_20s**. Select **Garage** to count only the CTs at Garage, then pick `ct_garage_20s` in the rename suggestions. Loading a preset replaces the selected rule. Renaming a column keeps its filters and updates later formulas. Use the expression dropdown to insert an earlier column. In a detail tab, the column dropdown toggles output columns.
+
+![Exact labels in the Outside area](locations.png)
+
+Choose **Area → All labels** for the full list of 29 Nuke labels or a custom value. Inferno has 22 built-in labels. On first use, the round builder also reads place names across the entire demo and caches the distinct names. Several files contribute to one list. Warmup labels may appear, but counts only use live rounds at the requested time. Select `gear_diff` to see a worked example of CT equipment value minus T equipment value at freeze end, excluding cash.
 
 Select files to detect the map locally, or choose Inferno from **Map** to try the [Inferno preset](examples/inferno.json). All suggestion lists open as dropdowns. Choose **Other** to enter a custom value where available.
 

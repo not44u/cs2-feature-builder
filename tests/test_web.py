@@ -68,6 +68,8 @@ class BuilderTests(unittest.TestCase):
             "/formulas.js",
             "/coach.js",
             "/choices.js",
+            "/locations.js",
+            "/fieldNames.js",
         ):
             self.assertEqual(self.request(url)[0], 200)
         self.assertEqual(self.request("/ui.js")[0], 404)

@@ -64,9 +64,11 @@ export function describeField(f,t) {
   return coachSummary(f,t);
 }
 
+// Keep scientific notation and identifiers intact when displaying or renaming a reference.
+export const formulaToken=/(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?[\d_]+)?|[a-zA-Z_]\w*|==|!=|<=|>=|[^\s]/g;
 function parts(doc,i) {
   const expr=doc.fields[i].expr.trim();
-  const tokens=expr.match(/(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?[\d_]+)?|[a-zA-Z_]\w*|==|!=|<=|>=|[^\s]/g)||[];
+  const tokens=expr.match(formulaToken)||[];
   const previous=new Map(doc.fields.slice(0,i).map(f=>[f.id,f]));
   const ids=[...new Set(tokens.filter(x=>/^[A-Za-z_]/.test(x)&&!Object.hasOwn(operators,x)))];
   const known=ids.length>0&&ids.every(id=>previous.has(id));

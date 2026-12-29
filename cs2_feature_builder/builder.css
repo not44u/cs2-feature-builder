@@ -153,3 +153,16 @@ tr:hover{background:#202d39}.active{color:var(--mint);background:#1b302f}.null{c
 #preview th[tabindex]{cursor:pointer;text-decoration:underline dotted #61869a;text-underline-offset:4px}
 #preview th[tabindex]:is(:hover,:focus){color:var(--mint)}
 @media(max-width:1040px){#formulaPanel{grid-column:1/-1}}
+#renameBox{margin-bottom:12px;background:#10191e;padding:10px 12px;border-radius:7px}
+#renameBox .row{align-items:flex-end}
+#renameBox label{flex:1 1 140px}
+#nameIssue{color:var(--orange);margin:6px 0 0}
+#nameIssue:empty{display:none}
+#nameHint{margin:-4px 0 14px;line-height:1.6}
+#applyName{color:var(--mint)}
+#insertField{width:100%;margin-top:10px}
+#toggleColumn{width:min(100%,270px)}
+#name,#place,#placeGroup,#toggleColumn,#insertField{max-width:100%;text-overflow:ellipsis}
+#placeLabel:has(#place),#groupLabel{min-width:0}
+#snapshot .grid:has(#groupLabel:not([hidden])) #placeLabel{grid-column:1/-1}
+#coachSettings .placeScope,.eventInputs .placeScope{grid-column:1/-1;font-size:12px;margin:0;line-height:1.5}

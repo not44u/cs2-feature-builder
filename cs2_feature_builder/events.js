@@ -1,10 +1,11 @@
 // The server supplies valid columns and default choices for each dataset.
 import {choiceMenu} from './choices.js';
-import {placeName,placeLabels} from './rounds.js';
+import {placeLabels} from './rounds.js';
+import {locationMenu,resetScope} from './locations.js';
 const $ = id => document.getElementById(id);
 export const labels = {
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.2 preview 9','v1.2 本地预览 9'],
+  previewVersion:['v1.2 preview 10','v1.2 本地预览 10'],
   timeRange:['Time range · seconds','时间范围（秒）'],allTime:['All times','全部时段'],
   rosterHint:['Names come from the demo. Select ID columns instead to export anonymous data.','昵称取自录像，缺失时显示匿名编号。匿名导出请取消昵称列，改选 ID。'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],
@@ -125,6 +126,7 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
     const mode=control('region',t('area'),[['label',t('tag')],['box',t('box')]]);
     mode.value=f.box?'box':'label';
     const useBox=box=>{
+      resetScope(f);
       delete f.place;
       if(box) f.box=box.slice();
       else delete f.box;
@@ -143,7 +145,13 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
       n.oninput=()=>{f.box[i]=n.value===''?null:Number(n.value);dirty();};
       label.append(el('span',title),n); inputs.append(label);
     }
-  } else control('place',t('eventPlace'));
+  } else {
+    control('group',t('district'));
+    control('place',t('eventPlace'));
+    const hint=el('p',t('scopeHint'),'placeScope');
+    hint.id='eventScope';
+    inputs.append(hint);
+  }
   if(kind!=='loadouts') {
     const range=el('div','','timeRange');
     const presets=el('div','','row');
@@ -163,12 +171,21 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes) {
   const toolbar=el('div','','row heading'),count=el('span','','push');
   toolbar.append(el('h2',t('output')),count);
   const checks=el('div','','checks');
+  const picker=el('select');
+  picker.id='toggleColumn';
+  picker.setAttribute('aria-label',t('toggleColumn'));
+  picker.onchange=()=>{
+    if(picker.value)$('col-'+picker.value).click();
+    picker.value='';
+  };
   function sync() {
+    picker.replaceChildren(new Option(t('toggleColumn'),''),...spec.fields.map(key=>
+      new Option((doc.columns.includes(key)?'✓ ':'＋ ')+nameOf(key,kind,lang)+' · '+key,key)));
     count.textContent=doc.columns.length+' / '+spec.fields.length;
     for(const c of checks.querySelectorAll('input')) c.checked=doc.columns.includes(c.value);
   }
   function replace(keys) {doc.columns=keys.slice(); sync(); dirty();}
-  toolbar.append(action(t('recommended'),()=>replace(spec.template.columns)),action(t('allFields'),()=>replace(spec.fields)),action(t('clear'),()=>replace([])));
+  toolbar.append(picker,action(t('recommended'),()=>replace(spec.template.columns)),action(t('allFields'),()=>replace(spec.fields)),action(t('clear'),()=>replace([])));
   for(const key of spec.fields) {
     const label=el('label'), c=el('input'), line=el('span',nameOf(key,kind,lang));
     c.type='checkbox';c.value=key;c.id='col-'+key;
@@ -198,9 +215,25 @@ export function updateSuggestions(choices,doc,t,dirty) {
   for(const key of ['round','weapon','item','place']) {
     const input=$('filter-'+key);
     if(!input || (key==='weapon' && doc.dataset==='grenades')) continue;
-    const values=key==='place'?placeLabels(doc.map,{},choices.place||[]):choices[key] || [];
-    const options=key==='round'?{numeric:true,hint:'roundHint'}:
-      key==='place'?{format:placeName,hint:'noTag',custom:'customTag'}:{};
+    if(key==='place'){
+      const group=$('filter-group');
+      const values=placeLabels(doc.map,{},choices.place||[]);
+      const render=()=>{
+        locationMenu({map:doc.map,obj:doc.filters,group,input,values,t,select:(tag,viewOnly)=>{
+          if(!viewOnly) {
+            if(tag)doc.filters.place=tag;
+            else delete doc.filters.place;
+            dirty();
+          }
+          render();
+        }});
+        $('eventScope').hidden=group.parentElement.hidden;
+      };
+      render();
+      continue;
+    }
+    const values=choices[key]||[];
+    const options=key==='round'?{numeric:true,hint:'roundHint'}:{};
     choiceMenu(input,key==='round'?[...values].sort((a,b)=>a-b):values,doc.filters[key],t,value=>{
       if(value==='') delete doc.filters[key];
       else doc.filters[key]=value;

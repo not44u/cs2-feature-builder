@@ -10,7 +10,13 @@ Choose one row per round, throw, kill or damage event. Choose a time, filter pla
 
 ![Synthetic Inferno rounds in the English feature builder](builder.png)
 
-## Local v1.2 preview 9
+## Local v1.2 preview 10
+
+On Nuke, choose **Add field → Column name → ct_outside_20s** in the basic sample. This loads a snapshot of living CTs at 20 s. With **Area** set to **Outside**, the label menu shows only Outside, Garage and Silo. Choose Garage to count only players with the exact `Garage` label. To see the entire map or add a custom label, select **All labels**.
+
+![Nuke outside labels in the synthetic sample](locations.png)
+
+A suggested or custom name keeps your settings. Loading a field preset replaces the current rule. Renaming a field updates its references in later formulas. Use the dropdown below the expression to insert an earlier column. Detail tabs have a column dropdown alongside the checkboxes.
 
 Select a map, then choose **Basic** or **Coach** in the **Preset** dropdown. [All nine maps have both templates](MAPS.md). Click a formula or its table header to see the inputs and a worked example. On Inferno, `ct_banana_20s - t_banana_20s` is the difference in living player counts at Banana 20 seconds after freeze end. A result of +2 means two more CTs than Ts.
 
@@ -24,7 +30,7 @@ The seven field types cover snapshots, time ranges, triggered snapshots, event s
 
 **Exact place label** offers a native dropdown and an expandable list. The round builder collects distinct labels across every tick of each selected demo on first use, then caches the names. The first read can take longer. The list includes warmup locations, while counts use live rounds at the chosen time. The Nuke example also explains the signed equipment difference using a preview row.
 
-Open any map, place, weapon, item or round dropdown to see the full list. The [field guide](guide.png) offers separate, working examples for player snapshots, formulas and opening trades.
+Use the dropdowns for maps, places, weapons, items and round numbers. The [field guide](guide.png) offers separate, working examples for player snapshots, formulas and opening trades.
 
 Choose `ct_banana_20s` and **Define a spot** to zoom in. Hover for the round and XYZ, then drag to add a column. Give the box a name and reuse its bounds within the template or in **Region visits**. Calibrate spots against the actual demo. No specific cover boundaries are built in.
 
