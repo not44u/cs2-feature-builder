@@ -11,13 +11,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from cs2_feature_builder import __version__
 from cs2_feature_builder.maps import BASIC, COACH
 
 ROUND_FILES = [
     "examples/" + filename for filename in (*BASIC.values(), *COACH.values())
 ]
-DIST = ROOT / "dist" / "v1.2-preview.11"
-NAME = "CS2-Feature-Builder-v1.2-preview.11-Windows-x64"
+DIST = ROOT / "dist" / f"v{__version__}"
+NAME = f"CS2-Feature-Builder-v{__version__}-Windows-x64"
 APP = DIST / "CS2-Feature-Builder"
 
 

@@ -1,4 +1,6 @@
-# CS2 Feature Builder v1.2 · 本地预览 11 / Local preview
+# CS2 Feature Builder v1.2 · 使用指南 / Walkthrough
+
+[中文首页](README.zh-CN.md) · [English walkthrough](#try-it-in-english) · [Map presets / 地图模板](MAPS.md)
 
 ## 谁在什么时候、什么位置第一次受伤
 
@@ -89,7 +91,7 @@
 
 ## 先试这三个问题
 
-双击同目录下的 `CS2-Feature-Builder.exe`，保留控制台。浏览器打开本机页面后，先用内置的 6 个合成回合。要结束运行，在控制台按 Ctrl+C。此版只供本地试用，公开的 v1.1 下载不含以下新增表。
+双击同目录下的 `CS2-Feature-Builder.exe`，保留控制台。浏览器打开本机页面后，先用内置的 6 个合成回合。要结束运行，在控制台按 Ctrl+C。以下练习可在 v1.2 免安装包中直接完成。
 
 1. **开局 20 秒内谁先到铁板，待了多久？** 点「区域进出」，选 CT，位置标签选 `Ramp`，截止秒数填 20。点「运行预览」应得到 9 段停留。再选回合 1，能看到 Player 01 在 7.5 秒到达，Player 02 在 8 秒到达。也可导入 [visits.json](examples/visits.json) 后运行。若想只看某一层，在「逐回合特征」中复制快照字段，框选 XY 并设置 Z，切回「区域进出」选用这个框。
 2. **雷包什么时候换手？** 点「雷包事件」，回合填 1，运行预览。可以看见 Player 06 在 8 秒掉包，Player 07 在 9 秒捡包。切到「移动轨迹」选择 Player 07，查看相应时点的坐标和携包状态。
@@ -119,7 +121,7 @@ The event is selected before filtering by time or player. Unobserved events have
 
 Select **Map → Inferno** and **Preset → Basic**. Click `banana_diff_20s` in the field list or results. The formula panel uses the selected filters to describe the difference in living CT and T player counts at Banana. The first round shows 2 − 0 = 2 players. A zero difference can also mean equal nonzero counts. See the [map index](MAPS.md) for all nine maps.
 
-Choose **Coach** or import [examples/coach.json](examples/coach.json) in local preview 11 and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
+Choose **Coach** or import [examples/coach.json](examples/coach.json) and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
 
 ![Coach fields and availability](coach.png)
 
@@ -145,9 +147,9 @@ All nine listed maps have their own presets. Unknown maps use whole-map counts a
 
 Choose a nickname, set the inclusive time range in seconds from freeze end and run the preview. The time shortcuts cover 0–15, 0–30 and 30–60 seconds. Existing templates retain their selected columns. To anonymize an export, deselect all name columns and use IDs. The demo-specific ID also serves as a fallback for missing names.
 
-Select **Grenades**, choose your demo and click **Fire only**. Leave other filters blank and run the preview. The preview rechecks older empty grenade caches against the original demo and can recover releases from projectile spawns when live throw events are absent. Recovery may need more memory.
+Select **Grenades**, choose your demo and click **Fire only**. Leave other filters blank and run the preview. The builder rechecks older empty grenade caches against the original demo and can recover releases from projectile spawns when live throw events are absent. Recovery may need more memory.
 
-Run `CS2-Feature-Builder.exe` with the entire extracted folder intact. Keep the console open. Click **EN** to use English. Stop the server with Ctrl+C. This is a local preview. The public v1.1 package does not include these five tables.
+Run `CS2-Feature-Builder.exe` with the entire extracted folder intact. Keep the console open. Click **EN** to use English. Stop the server with Ctrl+C.
 
 ![Parsing a synthetic demo](progress.png)
 

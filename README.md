@@ -1,97 +1,183 @@
 # CS2 Feature Builder
 
-[简体中文](README.zh-CN.md) · [Stable v1.1 Windows x64 ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) · [v1.1 and checksums](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.1) · [Example template](examples/nuke.json)
+[简体中文说明](README.zh-CN.md) · [Download v1.2 for Windows x64](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [Release notes](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 
-**Define your own features. Extract them from CS2 demos. Build your own dataset.**
+**Turn a CS2 demo into a table you can use in a team review or a dataset.** Find the first player to lose HP each round, see where every Molotov came from, or define a rule like “at least two CTs on Ramp and exactly one Outside at 20 seconds.” Run it across a folder of demos and export CSV, Parquet or Excel. Parsing runs locally. The editor supports English and Simplified Chinese.
 
-**Have an analysis idea?** [Leave a suggestion on GitHub Issues](https://github.com/not44u/cs2-feature-builder/issues/new?title=Analysis%20idea%20-%20). Tell us what you want to learn from a demo and which columns would help. A short question is enough. No private demos or player IDs needed.
+[Practice walkthrough](PREVIEW.md#try-it-in-english) · [All map presets](MAPS.md) · [Command reference](README.en.md) · [Field definitions](#rules-and-timing)
 
-Choose one row per round, throw, kill or damage event. Choose a time, filter players by side, life, location or equipment, then build new columns with formulas and opening-kill trades. Preview and export CSV, Parquet or Excel. The interface runs locally in English or Simplified Chinese.
+**What else would you like to learn from a demo?** [Leave an analysis idea in GitHub Issues](https://github.com/not44u/cs2-feature-builder/issues/new?title=Analysis%20idea%20-%20). A map, time window and a description of one useful output row are enough. Please keep private demos, player IDs and identifiable exports out of public issues.
 
-![Synthetic Inferno rounds in the English feature builder](builder.png)
+[Choose a table](#choose-a-table-by-the-question) · [Inferno exercises](#three-questions-to-try-on-inferno) · [Build fields](#build-a-column-for-each-round) · [Share JSON](#save-and-share-a-rule) · [Batch exports](#export-a-batch) · [Troubleshooting](#troubleshooting)
 
-## Local v1.2 preview 11
+## Start with six practice rounds
 
-**Where did each player first lose HP?** Open **First events** and select your demo. Each row gives the player, time since freeze end, place, XYZ, attacker, weapon and HP left. Select **Once per round** for the first player hurt in each round. Switch events to isolate enemy damage, opening kills, first fire grenades and more. Try the [first damage template](examples/first-hurt.json).
+1. Download the **Windows x64 ZIP** above. Extract the entire folder, including `_internal` and `examples`. The portable build includes Python. GitHub's automatically generated source archives contain the source files only.
+2. Run `CS2-Feature-Builder.exe` or `Start.cmd`. Keep the console open. Your browser opens a local address, usually `http://127.0.0.1:18913/`. If the port is busy, use the address printed in the console. Select **EN** for English.
+3. Leave the file picker empty to use six synthetic rounds. Open **Round features → Nuke → Basic**. In round 1, two living CTs are on Ramp and one is Outside at 20 seconds. Click `setup` to see why the result is 1.
+4. Click **Choose .dem files** for one or more uncompressed demos. Check the detected map, select a tab and set filters. Click **Run preview**, choose the table and format, then **Export table**. Save your rules before closing. Press Ctrl+C in the console to stop the local server.
 
-![First damage taken by each player in fictional rounds](firsts.png)
+<details>
+<summary>Verify the unsigned Windows download</summary>
 
-For a count or another aggregate around the first matching event, use **Round features → Positions around an event**. New event filters start map-wide. Expand **Limit event location** to narrow the search. Existing templates keep their filters.
+In the download folder, run this in PowerShell. Compare the entire hash to [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt), ignoring letter case. If the values differ, download the file again before running it.
 
-On Nuke, choose **Add field → Column name → ct_outside_20s** in the basic sample. This loads a snapshot of living CTs at 20 s. With **Area** set to **Outside**, the label menu shows only Outside, Garage and Silo. Choose Garage to count only players with the exact `Garage` label. To see the entire map or add a custom label, select **All labels**.
-
-![Nuke outside labels in the synthetic sample](locations.png)
-
-A suggested or custom name keeps your settings. Loading a field preset replaces the current rule. Renaming a field updates its references in later formulas. Use the dropdown below the expression to insert an earlier column. Detail tabs have a column dropdown alongside the checkboxes.
-
-Select a map, then choose **Basic** or **Coach** in the **Preset** dropdown. [All nine maps have both templates](MAPS.md). Click a formula or its table header to see the inputs and a worked example. On Inferno, `ct_banana_20s - t_banana_20s` is the difference in living player counts at Banana 20 seconds after freeze end. A result of +2 means two more CTs than Ts.
-
-![Worked player-count example](formula.png)
-
-Open **Round features → How to add a field · Coach examples**. Select Inferno and add five examples, or import [the ten-column coach template](examples/coach.json). Run the preview. Click a new column to see its value, availability and missing reasons for each round of the first successful demo. The five-example button appends columns and raises the cutoff to at least 30 seconds. Basic and Coach retain separate drafts. Imports go into a third slot.
-
-![Fire grenades released from Banana by 30 seconds in synthetic rounds](coach.png)
-
-The seven field types cover snapshots, time ranges, triggered snapshots, event sequences, spatial relationships, region behavior and formulas. Opening trade remains a shortcut for an event sequence. Use the [local walkthrough](PREVIEW.md) for step-by-step examples. The public v1.1 download does not include the new rules.
-
-**Exact place label** offers a native dropdown and an expandable list. The round builder collects distinct labels across every tick of each selected demo on first use, then caches the names. The first read can take longer. The list includes warmup locations, while counts use live rounds at the chosen time. The Nuke example also explains the signed equipment difference using a preview row.
-
-Use the dropdowns for maps, places, weapons, items and round numbers. The [field guide](guide.png) offers separate, working examples for player snapshots, formulas and opening trades.
-
-Choose `ct_banana_20s` and **Define a spot** to zoom in. Hover for the round and XYZ, then drag to add a column. Give the box a name and reuse its bounds within the template or in **Region visits**. Calibrate spots against the actual demo. No specific cover boundaries are built in.
-
-Choose a demo and the builder reads its map locally. [Inferno](examples/inferno.json) uses Banana, Middle, Apartments and BombsiteB. [Nuke](examples/nuke.json) keeps Ramp and Outside. Unsupported maps start with whole-map counts and health. Mixed maps use the [general preset](examples/general.json). Each map keeps a separate draft until you reload. **Save** or **Export JSON** to keep it.
-
-Set **Map** to `de_inferno`, open **How to add a field** and choose **Add this snapshot**. Set **Feature cutoff** to 30 seconds and run the preview. The new column counts living Ts at Middle. Keep the cutoff at 20 seconds to see the same observation in **Later**. For one row per throw over a time range, open **Grenades**. Round formulas only use earlier columns within the same round.
-
-This build also includes **Movement**, **Region visits**, **Bomb**, **Loadouts** and **Item records**. Select a round on any detail tab to review a specific play. [Try the walkthrough](PREVIEW.md) with the [Ramp visits](examples/visits.json) and [equipment](examples/loadouts.json) templates. The public v1.1 download above covers rounds, grenades, kills and damage.
-
-![CT arrivals at Ramp in the first 20 seconds of synthetic rounds](visits.png)
-
-Choose a player by in-game name. Set both time limits or use the 0–15, 0–30 or 30–60 second buttons. Times are inclusive, relative to freeze end. New detail tabs display nicknames by default. Switch from name columns to ID columns before sharing anonymous tables. Names are read from the original demo into server memory. The on-disk cache and saved player filters use demo-specific aliases. Existing templates keep their own columns.
-
-## Find every fire grenade
-
-Open **Grenades**, click **Fire only** and select the columns you want. Run the preview and export the table. The [fire template](examples/fire.json) includes both Molotovs and incendiaries. Use **Kills** and **Damage** for attacking-player filters, victim positions, weapon and hit group. Each tab keeps its own draft.
-
-![Fire grenade selection on synthetic rounds](grenades.png)
-
-```sh
-python -m cs2_feature_builder features --example --template examples/fire.json --out fire
-python -m cs2_feature_builder features ./matches --dataset grenades --weapon fire --side CT --to-s 30 --columns demo,round,time_s,event_id,player_id,place,x,y,z
-python -m cs2_feature_builder features ./matches --dataset kills --weapon ak47 --format parquet
-python -m cs2_feature_builder features ./matches --dataset damage --place Ramp --format xlsx
+```powershell
+Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
 ```
 
-Event templates write one table named after the dataset. Select `demo` and `event_id` to join batch results. Event IDs are assigned before filtering and unique within one demo and dataset. Pseudonymous player IDs are shared between datasets in a single demo. Time filters include both endpoints in seconds after freeze. Grenades, kills and damage cover freeze end through a verified round end. The cache stores the selected event family on first use. You can change columns and filters without parsing again.
+</details>
 
-- **Grenades** use `grenade_thrown` when available. If a demo has no live throw events, the preview reads the first tick of each projectile and looks up the thrower at that tick. `throw_source` distinguishes `grenade_thrown` from `projectile`. For shared fire projectiles, a unique same-player Molotov or incendiary action in the preceding 0.5 s identifies the subtype. Otherwise the subtype stays generic (`fire`). An action alone cannot confirm a throw. Position and place describe the thrower. Optional effect coordinates describe ignition or detonation. Association requires one unambiguous same-round, same-player and same-family match within 3 seconds (10 for smoke and decoy). Missing or ambiguous effects stay blank. Durations require a matching expiry with the same entity ID. Effect fields are future observations relative to the throw.
-- **Kills** use `player_death`, including deaths without a known attacker. **Damage** uses `player_hurt`. Damage values are raw and may exceed remaining health. Distance is measured between actor and target in game units at event time. Unknown values stay blank.
+## Choose a table by the question
 
-## Try the Nuke example
+For a list of events, go straight to the relevant detail tab. Use **Round features** when you need one value per round. A field is an output column. A place label like `Banana` is one possible filter for that column.
 
-1. Extract the **entire** [Windows ZIP](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/CS2-Feature-Builder-v1.1-Windows-x64.zip) and run `CS2-Feature-Builder.exe` or `Start.cmd`. Keep the console open. No Python installation is needed. The portable executable is unsigned. Compare `Get-FileHash .\CS2-Feature-Builder-v1.1-Windows-x64.zip` with [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.1/SHA256SUMS.txt).
-2. The [builder](http://127.0.0.1:18913/) opens with six **invented** rounds. In round 1, two live CTs have the Ramp label and one has Outside. Select `setup` to see `ct_ramp >= 2 and ct_outside == 1`. Round 2 has zero CTs at Ramp. Round 3 ended before the snapshot, so the counts are blank.
-3. Select `ct_ramp`, choose **Duplicate** and give the copy a new column name. Drag across the position preview, set the Z range, then **Run preview**. Compare the original label with your box. For a formula, add a field, choose **Formula / rule** and click earlier column names.
-4. Choose one or more unpacked `.dem` files. In stable v1.1, set **Map** before choosing files. The local preview detects it from the header. Use `*` for a mixed batch. Review the status and any skipped files. Select a table and format, then **Export table**. Preview shows up to 200 rows. Export includes all successful, distinct demos.
-5. **Save** stores a named template in the browser for this address. **Export JSON** shares only the rules. **Import** validates and loads a template. Run the preview again after editing. Press Ctrl+C in the console to stop.
+| Question | Tab | What one row represents |
+| --- | --- | --- |
+| Did CT stack Ramp at 20 s? | Round features | One live round with all selected fields |
+| Who lost HP first, and where? | First events · `firsts` | One first occurrence per player per round, or one per round |
+| Where did each fire grenade come from? | Grenades · `grenades` | One release, with optional effect location |
+| Who killed whom and from how far? | Kills · `kills` | One death, including deaths with no known attacker |
+| Who hit which player and for how much? | Damage · `damage` | One hurt event |
+| Which route did the bomb carrier take? | Movement · `movement` | One sampled position for a living player |
+| Who entered Banana and how long did they stay? | Region visits · `visits` | One continuously observed stay |
+| When did the bomb change hands? | Bomb · `bomb` | One recorded bomb action |
+| Who had a smoke or a defuse kit at freeze end? | Loadouts · `loadouts` | One observed player and inventory at the chosen time |
+| Which purchases have a matching cash decrease? | Item records · `purchases` | One item record, possibly a pickup |
 
-## Run from source
+![Inferno round features and preview on synthetic data](builder.png)
 
-Use Python 3.10+ from the repository root. The sample and CSV exports work with the standard library. Install the parser and binary export dependencies in a virtual environment for real files.
+## Three questions to try on Inferno
+
+Select **Inferno** without choosing a file. The examples below use fictional data. Each tab remembers its own filters. Time starts at freeze end. Both endpoints of a time range are included.
+
+### Where did each player first lose HP?
+
+Open **First events** and keep the default event and per-player scope. You get the time, victim's location and XYZ, attacker, weapon and remaining HP without creating a field or guessing the location.
+
+- In round 1, Player 05 is at Banana at 8 s when Player 10 hits them from BombsiteB for 68 HP, leaving 32. At 10 s, Player 10 loses HP for the first time.
+- Select **Once per round**. Only the 8 s event remains for round 1. The six rounds go from 10 rows to 5 because a round without a matching event has no row.
+- The default includes any positive HP loss, including friendly fire, self and world damage. Choose **First HP lost to an enemy** to restrict the source. The menu also covers first damage dealt to an enemy, kill, death, throw, fire grenade, successful plant and defuse.
+
+**First occurrence is determined before time, side and player filters.** If a player takes damage at 8 and 18 seconds, a 15 s lower bound removes their 8 s row. Look up the 18 s hit in **Damage** using the victim columns. [First damage template](examples/first-hurt.json)
+
+![Time, victim and attacker positions in First events](firsts.png)
+
+### Where did everyone throw fire grenades between 5 and 10 seconds?
+
+1. Open **Grenades → Fire only**. Leave round, player, side and location unrestricted. Enter `5` in **From (s)** and `10` in **To (s)**. Click **All times** to include the entire match.
+2. Keep `round`, `time_s`, `event_id`, `player_name`, `side`, `weapon`, `place` and `x/y/z`. Add `effect_status` and effect coordinates and run the preview.
+3. There are **six throws**. In round 3, event `G00012` is a Molotov thrown by Player 06 from BombsiteB at 7.1875 s. The status is `unmatched` because an effect could not be linked unambiguously. The release is still recorded.
+
+`event_id` identifies the event. `player_id` identifies the player within the demo. **Release XYZ is the player's position.** Use effect coordinates for the ignition point. The [fire template](examples/fire.json) is a starting point if you want to add your own time range or name columns.
+
+<details>
+<summary>See the grenade filters and how releases are matched to effects</summary>
+
+![Fire grenade details in the synthetic example](grenades.png)
+
+- **Grenades** use `grenade_thrown` when available. If a demo has no live throw events, the builder reads the first tick of each projectile and looks up the thrower at that tick. `throw_source` distinguishes `grenade_thrown` from `projectile`. For shared fire projectiles, a unique same-player Molotov or incendiary action in the preceding 0.5 s identifies the subtype. Otherwise the subtype stays generic (`fire`). An action alone cannot confirm a throw. Position and place describe the thrower. Optional effect coordinates describe ignition or detonation. Association requires one unambiguous same-round, same-player and same-family match within 3 seconds (10 for smoke and decoy). Missing or ambiguous effects stay blank. Durations require a matching expiry with the same entity ID. Effect fields are future observations relative to the throw.
+- The **Kills** and **Damage** filters refer to the attacker. **Kills** uses `player_death`, including deaths without a known attacker. **Damage** uses `player_hurt`. Damage values are raw and may exceed remaining health. Distance is measured between actor and target in game units at event time. Unknown values stay blank.
+
+</details>
+
+### Did the first CTs to Banana stay there?
+
+In **Region visits** choose CT, `Banana` and round 5. Three players enter at 7.5, 8 and 8.5 seconds. Check their exit times, then look up `ct_banana_20s` under **Round features → Basic**. Three living CTs are present at 20 s. To trace one player's route, open **Movement** and select that round and player.
+
+Time filters apply to the first observation of a stay. Exit can be later than the upper bound. Sampling every 0.25 s can miss short crossings. A death or gap interrupts observation and leaves exit and duration blank. For overlapping floors, reuse an XYZ box drawn in Round features.
+
+[View Nuke Ramp stays](visits.png) · [Ramp visits template](examples/visits.json) · [Try bomb handoffs and purchase checks](PREVIEW.md#try-it-in-english)
+
+## Build a column for each round
+
+Choose **Round features → Inferno → Basic** and open **How to add a field**. Use the example buttons or follow the table manually. Start with **Add field** each time to keep your existing rules. Set **Feature cutoff** to 30 s and click **Run preview**.
+
+| Question | Field and inputs | Practice round 1 |
+| --- | --- | --- |
+| How many Ts are alive at Middle after 30 s? | Player snapshot → `t_mid_30s`, 30 s, T, Alive, `Middle`, Count | 2 players |
+| Are at least two CTs and no Ts at Banana after 20 s? | Formula / rule → `ct_banana_20s >= 2 and t_banana_20s == 0` | 1, true |
+| Was the opening kill traded within 3 s? | Opening trade → window `3`. A teammate of the first victim must kill the opener in that round | 1, traded |
+
+A preset under **Column name** loads the whole rule. To keep your filters, use **Rename only** or **Custom name**. Later formulas follow renames. Insert earlier columns from the expression dropdown. [See the field guide](guide.png)
+
+### Read a formula in context
+
+Click a formula in the field list or click its column header to inspect the inputs, units and a worked round.
+
+| Expression | Meaning | Check your interpretation |
+| --- | --- | --- |
+| `ct_banana_20s - t_banana_20s` | Living CTs minus living Ts at Banana at 20 s. Round 1 is 2 − 0 = 2 players | Round 2 is 0 vs 0 and round 4 is 1 vs 1. Both differences are zero. Check both counts to test for an empty area |
+| `ct_gear - t_gear` | Nuke team equipment values at freeze end. Round 1 is 17,400 − 19,000 = −1,600 | A negative value means T has more expensive gear. Cash is excluded. The separate Loadouts field `equip_diff` uses own team minus opponent |
+| `ct_ramp >= 2 and ct_outside == 1` | Nuke's `setup` requires at least two CTs on Ramp and exactly one Outside at 20 s | `==` tests equality. `>=` includes equality. Round 3 ended at 14 s and has no 20 s observation |
+
+**Try adding your own rule.** In Nuke Basic, append a formula called `low_gear_setup` with the expression `setup == 1 and gear_diff < 0`. The six results should be **1, 0, blank, 0, 0, 0**. Only round 1 has this setup while CT starts with less equipment value.
+
+![Worked example of a signed difference in player counts](formula.png)
+
+### Choose a location precisely
+
+- **Find a game label.** On Nuke, **Area → Outside** offers `Outside`, `Garage` and `Silo`. The group organizes the menu. Choosing Garage counts only `Garage`. To combine all three, create one column per label and sum them. Choose **All labels** for the full list or a custom value. [See the menu](locations.png)
+- **Separate floors or cover positions.** The game can retain a player's previous label after departure. Select `ct_banana_20s`, click **Define a spot**, hover to inspect the round and XYZ, then drag an XY box to create a column. Check Z bounds, name the spot and save the template. Box membership is independent of the game label. Calibrate against a real demo of the same map version. Practice coordinates are fictional and individual cover boundaries are not built in.
+- **Change maps.** Nuke, Inferno, Mirage, Dust2, Ancient, Anubis, Train, Overpass and Vertigo each have [Basic and Coach presets](MAPS.md). Basic has 8 fields with a 20 s cutoff. Coach has 10 with a 30 s cutoff. All nine have synthetic tests. Vertigo still needs a real-demo check. Use the [general template](examples/general.json) for other maps or mixed batches.
+
+### Look back from an engagement
+
+Choose **Inferno → Coach** or import the [Inferno coach template](examples/coach-inferno.json). Select a coach field to review each round of the first successful demo, including when the result became available and why a cell is blank. To keep existing fields, append the five coach examples from the field guide. That raises the cutoff to at least 30 s.
+
+- **Round 1.** The first enemy hit on a victim at Banana occurs at 8 s. `ct_before_banana_hit` looks back two seconds and finds zero CTs there at 6 s. The trigger is only known at 8 s. Lower the cutoff to 7 s, run again and find this zero in **Later**.
+- **Round 1.** CT occupancy at Banana in the first 30 seconds is **44.5 player-seconds** in `ct_banana_person_s`. Two players present for one second contribute two player-seconds.
+- **Round 2.** A player takes damage at 17 s, dies at 18 s and is traded at 25 s. `hit_to_kill_5s` is 1 because the same victim died within five seconds of the hit. `trade_5s` is 0 because it took seven seconds to kill the opener.
+
+[See coach fields and timing](coach.png)
+
+## Save and share a rule
+
+**Save** stores the template in the current browser at the current local address. Use **Export JSON** and **Import** to move between ports, browsers or computers. Each map keeps separate Basic, Coach and Imported drafts. Importing or loading another template replaces that map's Imported draft. Save before reloading or closing.
+
+Save the following as UTF-8 `banana.json`, click **Import** and **Run preview**. This is a complete three-column template. The integer `version` is the JSON schema version, currently `1`. Review custom column names, spot names and filters for private information before sharing.
+
+```json
+{
+  "version": 1,
+  "map": "de_inferno",
+  "cutoff": 20,
+  "fields": [
+    {"id": "ct_banana_20s", "kind": "snapshot", "at": 20, "side": "CT", "life": "alive", "place": "Banana", "agg": "count"},
+    {"id": "t_banana_20s", "kind": "snapshot", "at": 20, "side": "T", "life": "alive", "place": "Banana", "agg": "count"},
+    {"id": "banana_diff_20s", "kind": "formula", "expr": "ct_banana_20s - t_banana_20s"}
+  ]
+}
+```
+
+## Export a batch
+
+- The preview shows up to 200 rows. **Export table** includes all matching rows from successful demos. Identical files count once. A failed demo does not stop the batch. Check the success count and errors above the table.
+- Use CSV for a quick check, Parquet for larger movement tables or Excel for a workbook with up to 1,048,575 data rows and a header. Keep `demo` and `round` for joins. Add `player_id`, `tick` and `event_id` where applicable. Event IDs are assigned before filtering and scoped to a demo and source event type.
+- Detail tabs show nicknames by default and fall back to demo-specific IDs. IDs distinguish duplicate nicknames within a demo. Remove all name columns and review the remaining data before sharing an export.
+
+**From source**, use an isolated Python 3.10 environment at the repository root. The synthetic demo and CSV use the standard library. Install the dependencies for raw demos, Parquet and Excel. Press Ctrl+C to stop the editor before running the independent export commands.
 
 ```sh
 python -m pip install -r requirements-demo.txt
 python -m cs2_feature_builder builder
-python -m cs2_feature_builder features --example --out sample-output
-python -m cs2_feature_builder features ./matches --template examples/nuke.json --format parquet --out round-output
+python -m cs2_feature_builder features --example --template examples/coach-inferno.json --out practice
+python -m cs2_feature_builder features ./matches --dataset grenades --weapon fire --from-s 5 --to-s 10 --out fire
+python -m cs2_feature_builder features ./matches --dataset firsts --event hurt --format xlsx --out hits
+python -m cs2_feature_builder features ./matches --template examples/general.json --format parquet --out rounds
 ```
 
-The portable executable also accepts the same subcommands in place of `python -m cs2_feature_builder`. Pass one or more files or directories to `features`. In round mode it scans directories recursively and writes four files in `--out`, replacing matching names. Use a separate output directory per run. Choose `csv`, `parquet` or `xlsx`. Individual failures are reported and cause a nonzero exit even if other files succeed.
+**From the Windows package**, open PowerShell in the extracted folder and run the following. Replace `.\matches` with your local directory of Inferno demos.
+
+```powershell
+.\CS2-Feature-Builder.exe features .\matches --template .\examples\coach-inferno.json --format parquet --out .\inferno
+```
+
+The CLI accepts multiple paths and searches folders recursively. Round mode defaults to Nuke Basic and writes the four tables below. Detail mode writes one table. Use separate output folders for separate runs because matching filenames are overwritten. Any failed input causes a nonzero exit code. See the [command reference](README.en.md).
 
 ## Rules and timing
 
-The [v1 JSON template](examples/nuke.json) targets 64-tick competitive 5v5 CS2 demos. Use 1–64 unique column names starting with an ASCII letter followed by letters, digits or underscores, up to 40 characters. Preview 9 accepts templates up to 128 KiB. Use the same game version and coordinate system when comparing maps.
+The [v1 JSON template](examples/nuke.json) targets 64-tick competitive 5v5 CS2 demos. Use 1–64 unique column names starting with an ASCII letter followed by letters, digits or underscores, up to 40 characters. Avoid Python keywords and reserved output columns such as `demo`, `map` and `round`. Templates can be up to 128 KiB. Use the same game version and coordinate system when comparing maps.
 
 | Field kind | Definition |
 | --- | --- |
@@ -102,7 +188,7 @@ The [v1 JSON template](examples/nuke.json) targets 64-tick competitive 5v5 CS2 d
 | `link` | Match `then` after the first `on`, starting at the next tick and ending at the inclusive window limit or round end. Report occurrence or delay. Match actors, sides, victims or pairs. |
 | `distance` | At the first matching enemy hit or kill, measure XYZ distance from attacker to victim or victim to nearest living teammate. Distance cannot establish visibility or a possible trade. |
 | `region` | Within a selected range, sample living players every 0.25 s. Track first presence, observed entry or exit, returns, distinct players and total player-seconds. A death never counts as an exit. |
-| `formula` | Use earlier columns, numbers, parentheses, `+ - * /`, `== != < <= > >=`, `and or not`. Comparisons produce 1 or 0. `gear_diff` subtracts T equipment from CT equipment at freeze end. Missing inputs and division by zero stay blank. No function calls, attribute access or arbitrary code. |
+| `formula` | Reference at least one earlier column. Use 1–256 ASCII characters with numbers, parentheses, `+ - * /`, `== != < <= > >=`, `and or not`. Comparisons produce 1 or 0. `gear_diff` subtracts T equipment from CT equipment at freeze end. Missing inputs and division by zero stay blank. No function calls, attribute access or arbitrary code. |
 | `trade` | After the first opposing-player kill, did a teammate of the victim kill the opener within `window` seconds (0.1–60) in that round? A hit is known at the trade tick. A miss is known when the window or round ends. No opening kill means missing. |
 
 Event selectors support `grenades`, `damage`, `kills`, `plant` and `defuse`. Filter by the acting side. Combat events require enemies. Choose attacker or victim location. Throws use release positions. The same exact-label or inclusive XYZ filters apply. First-occurrence values are available when observed, even if the round ends before the requested window closes. Missing triggers, follow-ups, allies and pre-freeze attempts are recorded as `no_event`, `no_followup`, `no_ally` and `before_freeze`. A missed binary sequence returns 0 only after a trigger.
@@ -124,6 +210,28 @@ The builder sends selected files only to the loopback server. Allow temporary di
 
 Reusing a time point allows new filters, aggregates or formulas without re-parsing. New times trigger selective tick reads. You can pass a trusted `<sha256>.cs2cache.gz` directly to `features` without a demo if it covers every required input. Missing, corrupt or outdated data needs the original demo. Existing v1 snapshot caches are reused in their original location. Set `--cache` for the CLI or `CS2FB_CACHE` for the cache directory. Removing that cache only discards intermediate results.
 
+## Troubleshooting
+
+**Is parsing stuck?**
+
+Check the current file, stage and elapsed time on the [progress bar](progress.png). The byte percentage covers the local file read. The remaining stages check the cache, identify live rounds, extract data, verify and save the cache, then prepare the preview. The parser has no per-tick percentage or ETA. First-time movement and projectile recovery can take longer. Expand the error summary if parsing did not finish.
+
+**Why do I see a map mismatch or fields for the previous map?**
+
+The editor attempts to read map names from demo headers. Check the map and reselect its Basic or Coach preset. Use `*` for mixed maps. Imported templates keep their explicit fields. Changing only `--map` on a supplied CLI template leaves labels such as `Ramp` intact.
+
+**Why are there zero rows or blank values?**
+
+Check that at least one demo succeeded. Clear the player, location and round filters and click **All times**, then reapply filters individually. For round columns check **Availability** and **Later**. Labels are case-sensitive. Suggestions may come from warmup or another file. Keep missing observations separate from observed zeros.
+
+**Can I use detail rows to predict an earlier outcome?**
+
+Apply your own time controls. The round cutoff does not protect detail tables. Grenade effects, sale flags and exit times can come from the future. Negative times in bomb and item records refer to freeze time. Team totals repeat on each player's loadout row. Avoid summing them again. Item prices alone cannot establish net spending.
+
+**Can I add a column to an earlier CSV?**
+
+Keep the JSON and cache, append the field and rerun to export a new table. A CSV cannot recreate ticks or events that were never saved. Without the original demo, only rules supported by the available cache can be calculated.
+
 ## Credits and license
 
-[LaihoE’s demoparser2](https://github.com/LaihoE/demoparser) 0.42.2 reads raw demos. CS2 Feature Builder adds the local bilingual editor, round selection, caching, feature calculations, timing separation and exports. See the [MIT license](LICENSE), [third-party notices](THIRD_PARTY.md) and [Windows build instructions](README.en.md#build-the-windows-package).
+[LaihoE’s demoparser2](https://github.com/LaihoE/demoparser) 0.42.2 reads raw demos. CS2 Feature Builder adds the local bilingual editor, map presets, round selection, event linking, region analysis, incremental cache, feature calculations, timing separation and table exports. The project code uses the MIT license. Retain the copyright and license notice when redistributing copies. See the [MIT license](LICENSE), [third-party notices](THIRD_PARTY.md) and [Windows build instructions](README.en.md#build-the-windows-package).
