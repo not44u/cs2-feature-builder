@@ -69,7 +69,7 @@ export const formulaToken=/(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?[\d_]
 function parts(doc,i) {
   const expr=doc.fields[i].expr.trim();
   const tokens=expr.match(formulaToken)||[];
-  const previous=new Map(doc.fields.slice(0,i).map(f=>[f.id,f]));
+  const previous=new Map(doc.fields.slice(0,i).filter(f=>f.period!=='match').map(f=>[f.id,f]));
   const ids=[...new Set(tokens.filter(x=>/^[A-Za-z_]/.test(x)&&!Object.hasOwn(operators,x)))];
   const known=ids.length>0&&ids.every(id=>previous.has(id));
   const operands=known?ids.map(id=>previous.get(id)):[];
@@ -124,7 +124,7 @@ function conditionText(tokens,previous,t) {
     if(f.kind==='snapshot'&&(f.agg||'count')==='count'&&(f.life||'alive')==='alive'&&!filters(f,t).length){
       clauses.push(tr('At '+f.at+' s, the living '+side(f)+' count in '+area(f,t)+' is '+how+' '+n,
         '第 '+f.at+' 秒，'+area(f,t)+' 的存活 '+side(f)+' 人数'+how+' '+n+' 人'));
-    } else if(f.kind==='interval'&&f.measure==='count'&&f.on.event==='grenades'&&f.on.weapon==='fire'&&(!f.on.side||f.on.side==='any')){
+    } else if(f.kind==='interval'&&!f.period&&f.measure==='count'&&f.on.event==='grenades'&&f.on.weapon==='fire'&&(!f.on.side||f.on.side==='any')){
       clauses.push(tr('From '+f.from_s+' to '+f.to_s+' s, fire throws from '+area(f.on,t)+' total '+how+' '+n,
         f.from_s+'–'+f.to_s+' 秒从'+area(f.on,t)+'投出的火'+how+' '+n+' 颗'));
     } else return null;

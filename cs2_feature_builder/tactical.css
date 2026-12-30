@@ -10,6 +10,10 @@
 #tm-canvas{display:block}
 #tm-base,#tm-floor{max-width:100%}
 #tm-layers{gap:4px}
+.tm-periods{margin:8px 0}
+.tm-periods button{padding:5px 2px;font-size:12px}
+.tm-periods button[aria-pressed=true]{border-color:#376859;color:var(--mint);background:#18332d}
+#tm-period,#tm-measure{width:100%;font-size:13px;margin-top:4px}
 #tm-timeline{padding:9px 14px;background:#111c27}
 #tm-clock{flex:1;accent-color:var(--mint);padding:0;height:25px;cursor:pointer}
 #tm-time{color:var(--mint);font:14px Consolas,monospace;min-width:74px}

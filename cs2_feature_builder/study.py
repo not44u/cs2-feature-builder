@@ -95,6 +95,10 @@ def validate(doc):
         config["fields"] = [{"kind": "snapshot", "id": "test", "at": 0}]
     recipe.validate(config)
     check(
+        all(f.get("period") != "match" for f in config["fields"]),
+        "Match totals are for Classic Tag review only / 整场汇总只供经典 Tag 复盘",
+    )
+    check(
         not any(f["id"] == "ct_win" for f in config["fields"]),
         "ct_win is reserved for labels / ct_win 是胜负标签的保留名",
     )
@@ -112,8 +116,10 @@ def validate(doc):
         and set(f) == {"side", "place", "weapon", "event", "from_s", "to_s"}
         and f["event"] in ("all", *EVENTS, *FIRST)
         and number(f["from_s"])
-        and number(f["to_s"])
-        and f["from_s"] <= f["to_s"]
+        and (
+            (review and f["to_s"] is None and f["from_s"] == 0)
+            or (number(f["to_s"]) and f["from_s"] <= f["to_s"])
+        )
         and f["side"] in ("any", "CT", "T")
         and f["weapon"] in ("", *events.FIRE, *events.START.values())
         and (not f["weapon"] or f["event"] == "grenades"),
@@ -234,7 +240,8 @@ def transitions(samples):
 
 def relevant(row, f):
     return (
-        f["from_s"] <= row["time_s"] <= f["to_s"]
+        f["from_s"] <= row["time_s"]
+        and (f["to_s"] is None or row["time_s"] <= f["to_s"])
         and f["side"] in ("any", row.get("side"))
         and (not f["place"] or row.get("place") == f["place"])
     )

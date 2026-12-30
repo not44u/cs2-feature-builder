@@ -58,10 +58,16 @@ def validate_field(f):
         check_event(f.get("on"))
     if kind in ("interval", "region"):
         a, b = f.get("from_s"), f.get("to_s")
-        check(
-            number(a) and number(b) and round(a * RATE) < round(b * RATE),
-            "Choose a start before the end (0–300 s) / 开始要早于结束，范围 0–300 秒",
-        )
+        if "period" in f:
+            check(
+                f["period"] in ("round", "match") and not {"from_s", "to_s"} & f.keys(),
+                "Use a full period or seconds / 整小局、整场比赛与自定义秒数只能选一种",
+            )
+        else:
+            check(
+                number(a) and number(b) and round(a * RATE) < round(b * RATE),
+                "Choose a start before the end (0–300 s) / 开始要早于结束，范围 0–300 秒",
+            )
     if kind == "trigger":
         check(
             number(f.get("offset"), -300, 300) and "at" not in f,
@@ -73,7 +79,7 @@ def validate_field(f):
         return
     keys = BASE | {"on", "measure"}
     if kind == "interval":
-        keys |= {"from_s", "to_s"}
+        keys |= {"from_s", "to_s", "period"}
         measures = ["count", "first_s", "players"]
         if f["on"]["event"] == "damage":
             measures.append("damage_sum")
@@ -90,7 +96,7 @@ def validate_field(f):
         check(f["on"]["event"] in COMBAT, "Choose damage or kills / 请选择伤害或击杀")
         measures = ["nearest_ally", "duel"]
     else:
-        keys = BASE | ZONE | {"side", "from_s", "to_s", "measure"}
+        keys = BASE | ZONE | {"side", "from_s", "to_s", "measure", "period"}
         check(
             f.get("side", "any") in ("CT", "T", "any")
             and bool(f.get("place") or f.get("box")),
@@ -98,7 +104,7 @@ def validate_field(f):
         )
         zone_check(f)
         check(
-            all((s * 4).is_integer() for s in (float(a), float(b))),
+            "period" in f or all((s * 4).is_integer() for s in (float(a), float(b))),
             "Region times use 0.25 s steps / 区域行为起止时间为 0.25 秒的倍数",
         )
         measures = [
@@ -200,6 +206,8 @@ def select(rows, spec, start, stop, first=None, match="any"):
 
 
 def bounds(r, f):
+    if "period" in f:
+        return r["start"], r["end"]
     return tuple(r["start"] + round(f[k] * RATE) for k in ("from_s", "to_s"))
 
 
@@ -218,7 +226,7 @@ def followup(rows, r, f, first):
 
 def review_events(doc, data):
     """Web-only context for each rule. Keep observations out of model tables."""
-    fields = [f for f in doc["fields"] if "on" in f]
+    fields = [f for f in doc["fields"] if "on" in f and f.get("period") != "match"]
     if not fields:
         return {}
     groups = by_round(data, {"fields": fields})
@@ -274,7 +282,7 @@ def dynamic_ticks(data, doc):
 UNKNOWN = (None, None, "unknown")
 
 
-def interval(rows, r, f):
+def interval(rows, r, f, *, distinct=None):
     start, stop = bounds(r, f)
     hits = select(rows, f["on"], start, min(stop, r["end"]))
     m = f["measure"]
@@ -294,6 +302,8 @@ def interval(rows, r, f):
         if row is None or (key and row.get(key) is None):
             return UNKNOWN
         values.append(row[key] if key else 1)
+    if m == "players" and distinct is not None:
+        distinct.update(values)
     return (len(set(values)) if m == "players" else sum(values)), stop, "ok"
 
 
@@ -345,7 +355,7 @@ def distance(data, r, f, first):
     return (min(values), tick, "ok") if values else (None, tick, "no_ally")
 
 
-def region(rows, r, f):
+def region(rows, r, f, *, distinct=None):
     """Require complete live coverage. A death is never counted as an exit."""
     start, stop = bounds(r, f)
     first_only = f["measure"] in ("entry_s", "exit_s", "first_seen_s")
@@ -381,7 +391,7 @@ def region(rows, r, f):
         for pid, inside in states.items():
             if inside:
                 seen.add(pid)
-                person_s += tracking.STEP / RATE
+                person_s += min(tracking.STEP, stop - tick) / RATE
                 if m == "first_seen_s":
                     return (tick - r["start"]) / RATE, tick, "ok"
                 if previous.get(pid) is False:
@@ -399,11 +409,38 @@ def region(rows, r, f):
         return None, r["end"], "ended"
     if first_only:
         return None, stop, "no_event"
+    if distinct is not None:
+        distinct.update(seen)
     return (
         {"person_s": person_s, "returns": returns, "players": len(seen)}[m],
         stop,
         "ok",
     )
+
+
+def match_total(grouped, rounds, f):
+    """One replay-only value. Reset movement state each round, deduplicate IDs across rounds."""
+    if not rounds or any(
+        not r["end"] or r["round"] != n for n, r in enumerate(rounds, 1)
+    ):
+        return None, None, None, "incomplete"
+    end = rounds[-1]["end"]
+    first = f["measure"] in ("first_s", "entry_s", "exit_s", "first_seen_s")
+    calculate = interval if f["kind"] == "interval" else region
+    distinct = set()
+    total = 0
+    for r in rounds:
+        value, _, status = calculate(grouped[r["round"]], r, f, distinct=distinct)
+        if first and status == "no_event":
+            continue
+        if status != "ok":
+            return None, None, end, status
+        if first:
+            return value, r["round"], end, "ok"
+        total += value
+    if first:
+        return None, None, end, "no_event"
+    return (len(distinct) if f["measure"] == "players" else total), None, end, "ok"
 
 
 def compute(data, rows, r, f):

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "map": "de_inferno",
+  "cutoff": 20,
+  "fields": [
+    {"kind": "interval", "id": "fire_per_round", "period": "round", "on": {"event": "grenades", "weapon": "fire"}, "measure": "count"},
+    {"kind": "interval", "id": "fire_match", "period": "match", "on": {"event": "grenades", "weapon": "fire"}, "measure": "count"},
+    {"kind": "interval", "id": "fire_throwers_match", "period": "match", "on": {"event": "grenades", "weapon": "fire"}, "measure": "players"},
+    {"kind": "region", "id": "banana_ct_per_round", "period": "round", "side": "CT", "place": "Banana", "measure": "players"},
+    {"kind": "region", "id": "banana_ct_match", "period": "match", "side": "CT", "place": "Banana", "measure": "players"}
+  ]
+}

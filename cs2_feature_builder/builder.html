@@ -87,6 +87,10 @@
   <div class="workspace" id="roundEditor">
     <section class="panel fields">
       <div class="row heading"><h2 data-t="fields"></h2><span id="count"></span><button id="add" class="push" data-t="add"></button></div>
+      <div class="periodAdd"><div class="row">
+        <button id="add-round" data-t="addRound"></button>
+        <button id="add-match" data-t="addMatch"></button>
+      </div><p data-t="periodQuick"></p></div>
       <div id="list"></div>
     </section>
     <section class="panel editor">
@@ -185,6 +189,7 @@
   <section class="panel result">
     <div class="row heading">
       <div class="row" id="tabs"></div>
+      <select id="summary-scope" hidden></select>
       <div class="push row">
         <select id="format" aria-label="Format"><option value="csv">CSV</option><option value="parquet">Parquet</option><option value="xlsx">Excel</option></select>
         <button id="download" data-t="download"></button>

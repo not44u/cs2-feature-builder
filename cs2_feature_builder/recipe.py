@@ -173,7 +173,7 @@ def validate(doc):
         isinstance(fields, list) and 1 <= len(fields) <= 64,
         "1–64 fields / 需要 1–64 个字段",
     )
-    seen, formulas = set(), {}
+    seen, formulas, match_fields = set(), {}, set()
     for index, f in enumerate(fields, 1):
         check(isinstance(f, dict), f"Invalid field / 字段无效 #{index}")
         key = f.get("id")
@@ -189,9 +189,15 @@ def validate(doc):
             validate_snapshot(f)
         elif kind in coach.KINDS:
             coach.validate_field(f)
+            if f.get("period") == "match":
+                match_fields.add(key)
         elif kind == "formula":
             check(set(f) == {"id", "kind", "expr"}, "Invalid formula / 公式无效")
             formulas[key] = expression(f["expr"], seen)
+            check(
+                not match_fields.intersection(formulas[key][1]),
+                "Round formulas cannot use match totals / 逐回合公式不能引用整场汇总",
+            )
         elif kind == "trade":
             check(
                 set(f) == {"id", "kind", "window"} and number(f["window"], 0.1, 60),

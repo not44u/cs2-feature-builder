@@ -1,6 +1,6 @@
 # CS2 Feature Builder
 
-**v1.3 本地预览 3** · [战术分析与数据集](WORKSPACES.md) · [2D 地图与框选区域](TACTICAL.md)。顶部可切换「经典 Tag」使用下方 v1.2 教程中的字段与单表编辑器。预览 3 尚未公开发布。
+**v1.3 本地预览 4** · [整小局与整场比赛](FIELDS.zh-CN.md#整小局与整场比赛) · [战术分析与数据集](WORKSPACES.md) · [2D 地图与框选区域](TACTICAL.md)。打开「经典 Tag → 逐回合特征」，点击「＋ 整小局」或「＋ 整场比赛」。也可以导入[六局示例](examples/periods.json)。公开下载仍为 v1.2。
 
 [English](README.md) · [下载 v1.2 Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 
@@ -71,7 +71,7 @@ Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
 
 ### 2. 第 5 到 20 秒，所有人都从哪里扔火
 
-1. 点「道具投掷」→「只看燃烧类」。回合、队员、阵营、地点都保持不限。起始秒数填 `5`，截止秒数填 `20`。想看整场就点「全部时段」。
+1. 点「道具投掷」→「只看燃烧类」。回合、队员、阵营、地点都保持不限。起始秒数填 `5`，截止秒数填 `20`。想看整场就点「整场比赛」（v1.2 为「全部时段」）。
 2. 在导出字段中勾选 `round`、`time_s`、`event_id`、`player_name`、`side`、`weapon`、`place`、`x/y/z`。再选 `effect_status` 和生效坐标，运行预览。
 3. 六局共 **6 次投火**。其中第 3 局 `G00012` 是 Player 06 在第 7.1875 秒从 B 包点投出的燃烧瓶。`unmatched` 表示没找到唯一的生效事件，仍然保留出手记录。
 
@@ -229,7 +229,7 @@ python -m cs2_feature_builder features ./matches --template examples/general.jso
 
 **为什么是 0 条，或某个字段整列为空？**
 
-先看有没有成功解析的文件。明细页去掉队员、地点和回合筛选，点「全部时段」，再逐项加回。逐回合页查「可用时点」和「截止后」。精确标签区分大小写，候选可能来自其他录像或热身。不要把空白统一填 0。
+先看有没有成功解析的文件。明细页去掉队员、地点和回合筛选，点「整场比赛」（v1.2 为「全部时段」），再逐项加回。逐回合页查「可用时点」和「截止后」。精确标签区分大小写，候选可能来自其他录像或热身。不要把空白统一填 0。
 
 **能否直接把复盘明细用于开局预测？**
 

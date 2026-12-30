@@ -15,6 +15,10 @@ export const mapWords={
   floor:['Floor','楼层'],upper:['Upper','上层'],lower:['Lower','下层'],bothFloors:['Both floors','全部楼层'],
   mapBox:['Draw region','框选区域'],cancelBox:['Cancel drawing','取消框选'],boxClear:['Clear','清除'],
   useRegion:['Add to Classic Tag','添加到经典 Tag'],boxClock:['Snapshot · s','快照秒数'],
+  boxPeriod:['Tag time range','Tag 统计时段'],oneTime:['Snapshot','指定时刻'],
+  mapFullNote:['Blank times cover the selected round or all rounds. Replay shows one round.','起止留空查选中整小局，回合选全部则查整场。回放一次看一局。'],
+  boxPeriodNote:['Uses this box, height and side over every full round. Other map filters stay here.','按选框、高度和阵营统计。仅使用存活采样，不带入当前单人、单局、武器或秒数筛选。'],
+  boxFireNote:['Counts releases from this zone using the selected utility and side. Player and round filters stay on the map.','按选框内的出手位置、道具类型和阵营统计投掷次数。不带入单人、单局或秒数筛选。'],
   boxHint:['Drag diagonally on the map. Set optional height bounds on the left.','在地图上沿对角线拖动，可在左侧设置高度范围。'],
   boxFilter:['The box filters actor positions. Tag creates an alive count at one time with this box and side only.','选框按行动者位置筛选。转到 Tag 时仅带入选框、高度和阵营，统计指定时刻存活人数。'],
   boxError:['Check the box, Z range and time (0–300 s).','请检查选框、高度范围与快照时间（0–300 秒）。'],
@@ -247,7 +251,9 @@ const layout=`
     <label class="tm-data"><span data-v="mapPlace"></span><select id="tm-place"></select></label>
     <div class="tm-data"><div data-v="mapRange"></div><div class="tm-pair">
      <input type="number" id="tm-from" min="0" step="any" placeholder="0">
-     <input type="number" id="tm-to" min="0" step="any"></div></div>
+     <input type="number" id="tm-to" min="0" step="any"></div>
+     <div class="tm-pair tm-periods"><button id="tm-fullRound" data-v="fullRound"></button><button id="tm-fullMatch" data-v="fullMatch"></button></div>
+     <p data-v="mapFullNote"></p></div>
     <div><div data-v="mapHeight"></div><div class="tm-pair">
      <input type="number" id="tm-low" step="any" placeholder="Z min">
      <input type="number" id="tm-high" step="any" placeholder="Z max"></div></div>
@@ -283,6 +289,8 @@ const layout=`
       <div class="row"><h2 data-v="mapDrawing"></h2><button id="tm-clearbox" class="push" data-v="boxClear"></button></div>
       <code id="tm-coords"></code>
       <label><span data-v="zoneName"></span><input id="tm-boxName" maxlength="40" autocomplete="off"></label>
+      <label><span data-v="boxPeriod"></span><select id="tm-period"></select></label>
+      <label><span data-v="measure"></span><select id="tm-measure"></select></label>
       <label><span data-v="boxClock"></span><input id="tm-at" type="number" min="0" max="300" step="any" value="20"></label>
       <button class="primary" id="tm-toTag" data-v="useRegion"></button>
       <p id="tm-boxState" role="status" data-v="boxFilter"></p>
@@ -369,10 +377,16 @@ export function mapView(t,download,post,toTag){
     if(!region)return;
     const [x,u,y,v]=region,[a,b]=range();
     $('coords').textContent='X '+x+' … '+u+'   Y '+y+' … '+v;
-    const at=$('at').valueAsNumber;
-    const ok=f.valid&&a<b&&a>=-65536&&b<=65536&&at>=0&&at<=300;
+    const at=$('at').valueAsNumber, full=Boolean($('period').value);
+    $('at').parentElement.hidden=full;
+    $('measure').parentElement.hidden=!full;
+    const measures=['players','person_s','returns','first_seen_s','entry_s','exit_s'];
+    if(layer==='grenades')measures.unshift('eventCount');
+    select($('measure'),measures.map(k=>[k,t(k)]),$('measure').value);
+    const ok=f.valid&&a<b&&a>=-65536&&b<=65536&&(full||at>=0&&at<=300);
     $('toTag').disabled=!ok;
-    $('boxState').textContent=t(ok?'boxFilter':'boxError');
+    $('boxState').textContent=!ok?t('boxError'):!full?t('boxFilter'):
+      t($('measure').value==='eventCount'?'boxFireNote':'boxPeriodNote')+' '+t($('period').value+'PeriodHint');
   }
   function sourceHint(){
     $('sourceHint').textContent=t(!local?'radarLoading':local.reason?local.reason==='missing'?'radarAbsent':'radarUnsupported':
@@ -528,6 +542,7 @@ export function mapView(t,download,post,toTag){
     select($('base'),[['local',t('localMaps')],['observed',t('observedBase')]],$('base').value);
     select($('floor'),[['both',t('bothFloors')],['main',t('upper')+' · Z ≥ '+local?.split],['lower',t('lower')+' · Z < '+local?.split]],$('floor').value);
     $('speed').setAttribute('aria-label',t('mapRate'));
+    select($('period'),[['',t('oneTime')],['round',t('fullRound')],['match',t('fullMatch')]],$('period').value);
     applyRequest(request?.layer?request:null);
     $('to').placeholder=String(data.max);
     $('demo').title=fileIds[items.indexOf(shown)];
@@ -585,6 +600,10 @@ export function mapView(t,download,post,toTag){
     stop();ticks=null;
     if(layer==='playback'&&!$('round').value&&$('round').options.length>1)$('round').selectedIndex=1;
     const f=filter(),source=data[layer]||data.positions;
+    const full=$('from').value===''&&$('to').value==='';
+    $('fullRound').setAttribute('aria-pressed',full&&!!f.round);
+    $('fullMatch').setAttribute('aria-pressed',full&&!f.round);
+    $('fullMatch').disabled=layer==='playback';
     records=browse()?[]:source.filter(f.accept);
     regionControls(f);
     const rows=records.filter(located);
@@ -683,13 +702,21 @@ export function mapView(t,download,post,toTag){
     $('floor').onchange=refresh;
     $('speed').onchange=()=>{if(timer){stop();toggle();}};
     $('at').oninput=()=>regionControls(filter());
+    $('period').onchange=$('measure').onchange=()=>regionControls(filter());
+    for(const key of ['fullRound','fullMatch'])$(key).onclick=()=>{
+      $('from').value=$('to').value='';
+      $('round').value=key==='fullMatch'?'':$('round').value||$('round').options[1]?.value||'';
+      $('clock').value=0;
+      refresh();
+    };
     $('toTag').onclick=()=>{
       if(!region)return;
       const f=filter();
       regionControls(f);
       if($('toTag').disabled)return;
       stop();
-      toTag({map:data.map,at:$('at').valueAsNumber,box:[...region,...range()],side:f.side,name:$('boxName').value.trim()});
+      toTag({map:data.map,at:$('at').valueAsNumber,box:[...region,...range()],side:f.side,name:$('boxName').value.trim(),
+        period:$('period').value,measure:$('measure').value,weapon:f.weapon});
     };
     $('clock').oninput=()=>{stop();seek();};
     $('play').onclick=toggle;

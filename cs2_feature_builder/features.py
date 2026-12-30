@@ -248,6 +248,23 @@ def compute(doc, data):
     check(doc["map"] in ("*", data["map"]), "Map mismatch / 地图不匹配 " + data["map"])
     result = {k: [] for k in TABLES}
     grouped = coach.by_round(data, doc)
+    if any("period" in f for f in doc["fields"]):
+        result["summary"] = []
+    for f in doc["fields"]:
+        if f.get("period") == "match":
+            value, n, tick, status = coach.match_total(grouped, data["rounds"], f)
+            result["summary"].append(
+                {
+                    "demo": data["demo"],
+                    "map": data["map"],
+                    "field": f["id"],
+                    "period": "match",
+                    "round": n,
+                    "value": value,
+                    "available_tick": tick,
+                    "status": status,
+                }
+            )
     for r in data["rounds"]:
         key = {"demo": data["demo"], "map": data["map"], "round": r["round"]}
         end = (r["end"] - r["start"]) / RATE if r["end"] else None
@@ -255,6 +272,8 @@ def compute(doc, data):
         cells = {}
         current, later = key.copy(), key.copy()
         for f in doc["fields"]:
+            if f.get("period") == "match":
+                continue
             name = f["id"]
             if f["kind"] == "formula":
                 cell = derive(formulas[name], cells)
@@ -266,6 +285,17 @@ def compute(doc, data):
                 cell = snapshot(data, r, f)
             cells[name] = cell
             value, tick, status = cell
+            if f.get("period") == "round":
+                result["summary"].append(
+                    dict(
+                        key,
+                        field=name,
+                        period="round",
+                        value=value,
+                        available_tick=tick,
+                        status=status,
+                    )
+                )
             seconds = (tick - r["start"]) / RATE if tick is not None else None
             future = seconds is not None and seconds > doc["cutoff"]
             current[name] = None if future else value

@@ -256,8 +256,8 @@ def describe(f, previous):
     return (
         "int" if unit in ("flag", "players", "events", "HP") else "float",
         unit,
-        scope + " · " + m,
-        scope + " · " + zh[m],
+        scope + (" · full round" if f.get("period") == "round" else "") + " · " + m,
+        scope + (" · 整小局" if f.get("period") == "round" else "") + " · " + zh[m],
     )
 
 

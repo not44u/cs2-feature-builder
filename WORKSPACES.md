@@ -1,8 +1,14 @@
-# 战术分析与数据集 · v1.3 本地预览 3
+# 战术分析与数据集 · v1.3 本地预览 4
 
 [English](#english) · [中文首页](README.zh-CN.md) · [原有字段指南](FIELDS.zh-CN.md)
 
 完整解压后打开 `CS2-Feature-Builder.exe`。保持终端打开，切换到中文。默认的 Inferno 六局演示完全由合成数据构成。示例动作和坐标用于演示不同的数据表，不能推断真实比赛路线。旧版各个单表和公式页面保留在「经典 Tag」。[2D 地图与框选区域](TACTICAL.md) 可以查看本机雷达并将区域转成新字段。下方工作区截图来自预览 2，预览 3 的顶栏已增加地图入口。
+
+## 选择一整局或整场
+
+在「道具投掷」「行动时间线」「移动路线」「交火记录」或「雷包行动」中，点问句左边的「自定义秒数」。改选「整小局」后选择局号，也可以选「整场比赛」。点「开始分析」查看明细。每小局的开局指冻结结束，结尾取该局的实际结束。转为训练数据时请重新检查预测截止时间，复盘页选择的局号不会限制训练集。
+
+要比较每局的次数或做整场去重，打开[经典 Tag 新增字段指南](FIELDS.zh-CN.md#整小局与整场比赛)。旧版在运行时，新程序会改用空闲的本地端口。请检查新页面顶栏的预览版本号，跨端口复用模板时请先导出 JSON。
 
 ## 先从一名队员开始
 
@@ -42,6 +48,18 @@
 - 切换工作区可复用已有缓存。缺少的快照或事件表会要求使用原始录像。批量文件较多时可分批处理，预览只展示前 100 行，ZIP 会包含全部匹配行。复盘昵称只在本地进程和自选的复盘导出里使用。自定义字段名、点位名与配方也可能包含敏感信息，分享前请检查。
 
 ## English
+
+### Full periods
+
+In a time-based review question choose **Full round** and a round number, or **Full match**. In Classic Tag detail tables, blank times cover the selected round. No round filter means all rounds. Full match clears both times and the round filter.
+
+For counts, use **Classic Tag → Round features → + Full round** or **+ Full match**. Import [periods.json](examples/periods.json) and run the preview. The six synthetic rounds each contain two fire throws, including the 14-second third round. There are 12 throws by two distinct players across the match. **Period totals** lets you preview and export a single round, all per-round rows, match totals or both.
+
+![Per-round and match-wide grenade counts](media/periods.png)
+
+Interval and region fields accept `"period":"round"` or `"period":"match"` in place of both second bounds. Each live interval starts at freeze end and includes events at the recorded round end. Warmup and intermissions are excluded. First times use the indicated round's clock. Distinct player counts use the union of IDs across rounds in each demo. A detected gap in round numbers or an unconfirmed end leaves the match result blank. A recording truncated exactly between rounds can look complete. The review-only `summary` table supports CSV, Parquet and Excel. Match results cannot feed round formulas or training data. Prediction cutoffs still apply to round fields.
+
+If an older preview is running, automatic launch picks an available local port. Check the version badge in the new tab. Export JSON to move a saved template between ports.
 
 Choose **Tactical analysis** for readable actions, **Dataset builder** for numerical observations and **Classic Tag** for the original tables, custom XYZ regions and formulas. Run the extracted executable and leave its console open. The opening six rounds are synthetic. The screenshots show preview 2. The top bar in preview 3 also links to [2D map and drawn regions](TACTICAL.md#tactical-map).
 

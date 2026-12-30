@@ -69,7 +69,7 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
     return {key,at:key==='gear'?0:20,side:'any',place:key==='presence'?a:'',
       event:key==='combat'?'contact':key==='utility'?'grenades':key==='bomb'?'bomb':'all',
       weapon:key==='utility'?'fire':'',from_s:key==='utility'?5:0,to_s:key==='utility'?20:['combat','bomb'].includes(key)?300:30,
-      window:5,on:'damage',then:'kills',match:'same_actor',join:'and',rules:[condition(a,0),condition(b,1)]};
+      period:'custom',round:'1',window:5,on:'damage',then:'kills',match:'same_actor',join:'and',rules:[condition(a,0),condition(b,1)]};
   }
   function buildQuestion(){
     const d=base(map,'review');
@@ -78,6 +78,11 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
     if(['utility','combat','bomb','timeline','moves'].includes(key)){
       d.include=key==='timeline'?['events','transitions']:key==='moves'?['transitions']:['events'];
       for(const k of Object.keys(d.filters))d.filters[k]=q[k];
+      if(q.period!=='custom'){
+        d.filters.from_s=0;d.filters.to_s=null;
+      }else if(q.from_s==null||q.to_s==null){
+        throw new Error(tr('Enter both seconds or select a full period.','请填写起止秒数，或直接选择整小局、整场比赛。'));
+      }
     }else if(key==='presence'||key==='gear'){
       const metric=key==='gear'?{agg:'sum',metric:'current_equip_value'}:{};
       const sides=q.side==='any'?['CT','T']:[q.side];
@@ -101,6 +106,9 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
       throw new Error(tr('Use an integer from 0 to 10 for the player count.','人数请填 0 至 10 的整数。'));
     }
     last=mode==='review'?buildQuestion():structuredClone(model);
+    if(mode==='dataset'&&last.include.includes('features')&&!last.fields.length){
+      throw new Error(tr('No round fields. Add a quick feature or deselect Round features.','当前没有逐回合字段。请添加快捷特征，或取消勾选「逐回合特征」。'));
+    }
     if(!last.include.includes('features'))last.fields=[];
     if(mode==='dataset' && last.include.some(k=>['transitions','events'].includes(k)) && last.filters.from_s>last.cutoff){
       throw new Error(tr('Detail interval starts after the cutoff.','明细开始时间晚于预测截止时间，请调整。'));
@@ -147,7 +155,18 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
     return l;
   }
   function interval(f){
-    return [tr('From','第'),input(f,'from_s'),tr('s to','秒至'),input(f,'to_s'),tr('s','秒')];
+    const parts=[];
+    if(f===q){
+      parts.push(menu('ask-period',t('period'),{custom:t('customSeconds'),round:t('fullRound'),match:t('fullMatch')},q.period,v=>{
+        q.period=v;changed(true);
+      }));
+      if(q.period==='round'){
+        const choices=Object.fromEntries((q.rounds||['1']).map(n=>[n,tr('Round '+n,'第 '+n+' 局')]));
+        parts.push(menu('ask-round',t('mapRound'),choices,q.round,n=>{q.round=n;changed();}));
+      }
+      if(q.period!=='custom')return parts;
+    }
+    return [...parts,tr('From','第'),input(f,'from_s'),tr('s to','秒至'),input(f,'to_s'),tr('s','秒')];
   }
   function linked(){
     const ev={kills:tr('Enemy kill','击杀敌人'),damage:tr('Enemy damage','对敌造成伤害'),grenades:tr('Throw','投掷道具'),plant:tr('Plant','下包'),defuse:tr('Defuse','拆包')};
@@ -162,6 +181,7 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
   function convert(){
     const cfg=buildQuestion();
     cfg.workspace='dataset';
+    if(cfg.filters.to_s===null)cfg.filters.to_s=300;
     cfg.cutoff=['trade','link'].includes(q.key)?20:cfg.fields.length?q.at:
       q.to_s===300?Math.max(20,q.from_s):q.to_s;
     if(!cfg.fields.length)cfg.fields=getPreset(map).fields;
@@ -189,6 +209,7 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
       }else line.append(q.key==='utility'?tr('released from','出手位置'):tr('at','行动者位置'));
       line.append(select(q,'place',places()));
       if(q.key==='combat')note+=tr(' First contact and opening kill are selected per round before filtering.',' 首次伤害和首杀先按整局确定，再做筛选。');
+      note+=' '+tr('Full round uses the chosen round. Full match covers all live rounds, from freeze end to each actual end.','整小局只看选中的一局，整场比赛覆盖所有正式小局。按每局冻结结束到实际结束统计。');
     }else if(q.key==='presence'||q.key==='gear'){
       line.append(tr('At','冻结结束后'),input(q,'at'),'s',select(q,'side',sideList()),tr('in','在'),select(q,'place',places()),
         q.key==='gear'?tr('total equipment of living players','存活队员的装备总值是多少？'):tr('how many are alive?','有多少人存活？'));
@@ -297,6 +318,9 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
     const tools=row(node('h2','',tr('Choose output tables','选择数据表')),button('ml-import',tr('Import template','导入模板'),()=>importFile.click(),'push'),
       importFile,button('ml-save',tr('Save template','保存模板'),share));
     panel.append(tools,groups,controls);
+    if(getPreset(map).excludedMatch){
+      panel.append(node('p','stWarning',tr('Match totals stay in Classic Tag → Period totals. They are excluded from training.','整场比赛的统计保留在「经典 Tag → 时段汇总」，不会加入训练表。')));
+    }
     if(has('features')){
       const details=node('details','stDetails');
       const actions=row(button('ml-current',tr('Use Classic Tag fields','使用经典 Tag 当前字段'),()=>{model.fields=getPreset(map).fields;changed(true);}));
@@ -433,6 +457,16 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
   function reviewOutput(results,files){
     const key=q.key;
     const rounds=Boolean(results[0].tables.features);
+    if(!rounds){
+      q.rounds=[...new Set(results.flatMap((r,i)=>!view.demo||+view.demo===i+1?Object.keys(r.winners):[]))].sort((a,b)=>a-b);
+      if(q.period==='round'){
+        if(!q.rounds.includes(q.round))q.round=q.rounds[0]||'1';
+        view.round=q.round;
+        const pick=$('ask-round');
+        pick.replaceChildren(...q.rounds.map(n=>new Option(tr('Round '+n,'第 '+n+' 局'),n)));
+        pick.value=q.round;
+      }
+    }
     const labels=groupNames(),csv=[],head=[];
     const winner=p=>p.win==null?'—':p.win?'CT':'T';
     const actor=(p,id='player_id')=>p[id]?(view.anon?p[id]:results[p.i].names?.[p[id]]||p[id]):tr('Unknown','未知');
@@ -452,7 +486,14 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
     results.forEach((r,i)=>{
       if(!view.demo||+view.demo===i+1)for(const n of Object.keys(r.winners))roundOpts[n]=tr('Round ','第 ')+n+tr('',' 局');
     });
-    actions.append(menu('review-round',tr('Round','回合'),roundOpts,view.round||'',v=>change('round',v)));
+    actions.append(menu('review-round',tr('Round','回合'),roundOpts,view.round||'',v=>{
+      if(!rounds&&q.period!=='custom'){
+        q.period=v?'round':'match';
+        if(v)q.round=v;
+        render(mode,map);
+      }
+      change('round',v);
+    }));
     if(!rounds){
       for(const p of rows)if(p.player_id&&(!view.demo||+view.demo===p.i+1))players[p.i+'/'+p.player_id]=(results.length>1?'D'+(p.i+1)+' · ':'')+actor(p);
       const seenNames=new Set();
@@ -547,7 +588,8 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
       const demo=results[chosen?Number(chosen[0]):Number(view.demo||1)-1];
       showMap({layer:spatial,id:demo.id,anon:view.anon,filters:{
         round:view.round||'',side:q.side==='any'?'':q.side,player:chosen?.[1]||'',place:q.place,weapon:q.weapon,
-        from:key==='presence'?q.at:q.from_s,to:key==='presence'?q.at:key==='trade'?'':q.to_s
+        from:key==='presence'?q.at:!rounds&&q.period!=='custom'?'':q.from_s,
+        to:key==='presence'?q.at:key==='trade'||(!rounds&&q.period!=='custom')?'':q.to_s
       }});
     },'stConvert'));
     actions.append(button('review-convert',tr('Use in dataset →','转换为机器学习数据 →'),convert,'push stConvert'));

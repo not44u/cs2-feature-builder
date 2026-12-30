@@ -1,6 +1,6 @@
 # CS2 Feature Builder
 
-**Local v1.3 preview 3** · [Tactical analysis and Dataset builder](WORKSPACES.md#english) · [2D radar and region selection](TACTICAL.md#tactical-map). Use the top bar to switch to Classic Tag for the v1.2 workflows below. The public download still contains v1.2.
+**Local v1.3 preview 4** · [Full round and full match](WORKSPACES.md#full-periods) · [Tactical analysis and Dataset builder](WORKSPACES.md#english) · [2D radar and region selection](TACTICAL.md#tactical-map). Select **Classic Tag → Round features → + Full round** or **+ Full match**. Try [the six-round example](examples/periods.json). The public download still contains v1.2.
 
 [简体中文说明](README.zh-CN.md) · [Download v1.2 for Windows x64](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [Release notes](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 
@@ -71,7 +71,7 @@ Open **First events** and keep the default event and per-player scope. You get t
 
 ### Where did everyone throw fire grenades between 5 and 20 seconds?
 
-1. Open **Grenades → Fire only**. Leave round, player, side and location unrestricted. Enter `5` in **From (s)** and `20` in **To (s)**. Click **All times** to include the entire match.
+1. Open **Grenades → Fire only**. Leave round, player, side and location unrestricted. Enter `5` in **From (s)** and `20` in **To (s)**. Click **Full match** (**All times** in v1.2) to include the entire match.
 2. Keep `round`, `time_s`, `event_id`, `player_name`, `side`, `weapon`, `place` and `x/y/z`. Add `effect_status` and effect coordinates and run the preview.
 3. There are **six throws**. In round 3, event `G00012` is a Molotov thrown by Player 06 from BombsiteB at 7.1875 s. The status is `unmatched` because an effect could not be linked unambiguously. The release is still recorded.
 
@@ -228,7 +228,7 @@ The editor attempts to read map names from demo headers. Check the map and resel
 
 **Why are there zero rows or blank values?**
 
-Check that at least one demo succeeded. Clear the player, location and round filters and click **All times**, then reapply filters individually. For round columns check **Availability** and **Later**. Labels are case-sensitive. Suggestions may come from warmup or another file. Keep missing observations separate from observed zeros.
+Check that at least one demo succeeded. Clear the player, location and round filters and click **Full match** (**All times** in v1.2), then reapply filters individually. For round columns check **Availability** and **Later**. Labels are case-sensitive. Suggestions may come from warmup or another file. Keep missing observations separate from observed zeros.
 
 **Can I use detail rows to predict an earlier outcome?**
 

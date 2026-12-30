@@ -20,6 +20,7 @@ __pycache__/
 !examples/inferno.json
 !examples/general.json
 !examples/fire.json
+!examples/periods.json
 !examples/first-hurt.json
 !examples/visits.json
 !examples/loadouts.json

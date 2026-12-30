@@ -4,6 +4,18 @@ import {placeName} from './rounds.js';
 
 export const coachKinds=['interval','trigger','link','distance','region'];
 export const coachLabels={
+  period:['Time range','统计时段'],customSeconds:['Custom seconds','自定义秒数'],
+  fullRound:['Full round','整小局'],fullMatch:['Full match','整场比赛'],
+  perRound:['Full round · one result per round','整小局 · 每小局单独统计'],
+  perMatch:['Full match · one result per demo','整场比赛 · 每份录像汇总一次'],
+  roundPeriodHint:['Freeze end to actual round end. Even short rounds count. See Period totals for all results.','每小局从冻结结束统计到实际结束，提前结束也按实统计。在「时段汇总」查看各小局结果。'],
+  matchPeriodHint:['All live rounds in one demo. Players are deduplicated. First times are given within their round. Only in Period totals.','每份录像的全部正式小局合计，人数跨回合去重。首次事件给出所在回合和局内秒数。结果仅供复盘，见「时段汇总」。'],
+  addRound:['＋ Full round','＋ 整小局'],addMatch:['＋ Full match','＋ 整场比赛'],
+  periodQuick:['Add an event count, then choose the event and filters.','快速新增事件统计，可再选事件与筛选条件。'],
+  periodValue:['Result','统计值'],periodStatus:['Status','状态'],periodTick:['Known at tick','可用 tick'],
+  summary:['Period totals','时段汇总'],
+  summaryHelp:['One row per field and round or match. First times use seconds from freeze end in the indicated round. Review only.','整小局按回合逐行列出，整场比赛每份录像每项一行。首次时间为所在小局冻结结束后的秒数。汇总表仅供复盘。'],
+  fieldKey:['Field','字段'],ending:['Match end','比赛结束'],
   interval:['Time range','时间区间统计'],trigger:['Positions around an event','事件前后站位统计'],
   optionalPlace:['Limit event location (optional)','限定事件地点（可选）'],
   impact:['Attacker → victim','攻击者 → 受害者'],firstMatch:['First match','首次匹配'],
@@ -42,7 +54,7 @@ export const coachLabels={
   triggerNote:['Negative offsets look back. The result is available at the later of the event and the snapshot. Damage includes utility hits.','偏移为负表示往回看。可用时点取触发与快照中较晚者。敌我伤害包含道具伤害。'],
   linkNote:['Only later ticks in this round count. A match gives 1, an expired window gives 0. Delay stays blank without a match.','只看本回合后续 tick，匹配记 1，窗口结束未匹配记 0。若统计间隔，无匹配时留空。'],
   distanceNote:['Straight-line XYZ distance in game units. Nearest ally excludes the victim. A wall can block line of sight.','三维直线距离，单位为游戏坐标。最近队友不含受害者本人。隔墙也可能很近，不能据此判断能否补枪。'],
-  regionNote:['Live samples every 0.25 s. Person-seconds add 0.25 per player present at each step. Returns require the same player to leave and re-enter.','每 0.25 秒采样存活选手。每人每次在场计 0.25 人秒。返回要求同一选手先离开再进入，死亡不算离开。'],
+  regionNote:['Living players sampled every 0.25 s. The final step stops at round end. A return requires the same player to leave and re-enter in one round.','每 0.25 秒采样存活选手，末段人秒最多计到回合结束。返回要求同一选手在同一局离开再进入，死亡不算离开。'],
   roundDetail:['Field review · first demo','本列复盘 · 首份录像'],observed:['Known at','可用时刻'],resultValue:['Value','结果'],why:['Status','状态'],
   ok:['Ready','可用'],no_event:['No event','未触发'],no_followup:['No match','无后续匹配'],ended:['Ended early','提前结束'],
   incomplete:['Incomplete','回合不全'],missing_tick:['Missing sample','缺少采样'],no_ally:['No living ally','无存活队友'],
@@ -61,7 +73,7 @@ const zoneLabel=(obj,t)=>obj.box?obj.box_name||t('box'):placeName(obj.place)||t(
 const eventLabel=(obj,t)=>[t(labelKey(obj.event)),obj.weapon&&t(obj.weapon),obj.side!=='any'&&obj.side,
   (obj.box||obj.place)&&combat(obj.event)&&t(obj.location||'actor'),zoneLabel(obj,t)].filter(Boolean).join(' · ');
 export function coachSummary(f,t) {
-  const range=f.from_s+'–'+f.to_s+' s';
+  const range=f.period?t(f.period==='round'?'fullRound':'fullMatch'):f.from_s+'–'+f.to_s+' s';
   const on=f.on&&eventLabel(f.on,t);
   const result=t(labelKey(f.measure));
   if(f.kind==='trigger')return on+' → '+(f.offset>0?'+':'')+f.offset+' s';
@@ -191,9 +203,27 @@ export function coachEditor(f,doc,values,boxes,t,update,showFirst) {
   }
   if(f.kind==='region'||f.kind==='interval') {
     group();
-    const step=f.kind==='region'?0.25:'any';
-    num(f,'from_s','from_s','from_s',0,300,step);
-    num(f,'to_s','to_s','to_s',0,300,step);
+    const period=control('period','period','select',true);
+    for(const [key,name] of [['custom','customSeconds'],['round','perRound'],['match','perMatch']])
+      period.add(new Option(t(name),key));
+    period.value=f.period||'custom';
+    period.onchange=()=>{
+      if(period.value==='custom'){
+        delete f.period;
+        Object.assign(f,savedTimes.get(f)||{from_s:0,to_s:30});
+      }else{
+        if(!f.period)savedTimes.set(f,{from_s:f.from_s,to_s:f.to_s});
+        delete f.from_s;delete f.to_s;
+        f.period=period.value;
+      }
+      update(true);
+    };
+    if(f.period)grid.append(text('p',t(f.period+'PeriodHint'),'wide periodHint'));
+    else {
+      const step=f.kind==='region'?0.25:'any';
+      num(f,'from_s','from_s','from_s',0,300,step);
+      num(f,'to_s','to_s','to_s',0,300,step);
+    }
   }
   if(f.kind==='trigger')root.append(text('p',t('triggerPurpose'),'triggerPurpose'));
   if(f.on){
@@ -235,6 +265,7 @@ export function coachEditor(f,doc,values,boxes,t,update,showFirst) {
   }
 }
 
+const savedTimes=new WeakMap();
 export function review(f,output,t) {
   const panel=$('review');
   const active=Boolean(f&&coachKinds.includes(f.kind));
@@ -246,6 +277,16 @@ export function review(f,output,t) {
   const grid=$('reviewGrid');
   grid.replaceChildren();
   if(!output)return;
+  if(f.period==='match'){
+    const row=output.tables.summary?.find(row=>row.field===f.id);
+    if(!row)return;
+    const value=row.value==null?'—':String(+row.value.toFixed(4));
+    grid.append(...['period','resultValue','observed','why'].map(k=>text('b',t(k))));
+    grid.append(text('span',t('fullMatch')),text('strong',value,'known'),
+      text('span',row.available_tick==null?'—':t('ending')),text('span',t(row.status)));
+    if(row.round!=null)grid.append(text('span',t('roundExample')+' '+row.round+' · '+value+' s','eventContext'));
+    return;
+  }
   grid.append(...['roundExample','resultValue','observed','why'].map(k=>text('b',t(k))));
   const rows=output.tables;
   const timing=new Map(rows.timing.filter(row=>row.field===f.id).map(row=>[row.round,row]));

@@ -16,6 +16,9 @@ const $ = id => document.getElementById(id);
 const words = {
   workspaceReview:['Tactical analysis','战术分析'], workspaceData:['Dataset builder','数据集构建'], workspaceEditor:['Classic Tag','经典 Tag'], workspaceMap:['2D map','2D 地图'],
   classicHint:['Classic field and event editor','原版标签、字段与公式编辑器'],
+  scopeAll:['All period results','全部时段结果'],scopeRounds:['Round totals only','仅看各小局'],
+  scopeMatch:['Match totals only','仅看整场比赛'],scopeLabel:['Preview and export scope','预览与导出范围'],
+  scopeNote:['Export uses the selected period filter across demos.','导出仅包含当前所选范围，批量时按同一局号筛选各份录像。'],
   zoneAdded:['Region added to Classic Tag. Edit the snapshot or save the template.','已添加到经典 Tag。可修改采样时点、阵营或保存模板。'],
   ...mapWords,
   ...labels, ...progressLabels, ...roundLabels, ...coachLabels, ...formulaLabels, ...locationLabels, ...nameLabels,
@@ -87,7 +90,7 @@ function initialMode(){
 }
 let workspace=initialMode();
 const studio=createStudio({t,download,post,dirty,run,changeWorkspace,error,lock,showMap,
-  getPreset:(map)=>structuredClone(draftFor(map,'rounds')),
+  getPreset:(map)=>trainingFields(draftFor(map,'rounds')),
   getCoach:map=>coaches[map]&&structuredClone(coaches[map]),
   editDoc:async doc=>{await useTemplate(doc);if(!doc.workspace)await changeWorkspace('');}});
 let catalog = {}, suggestions = {}, presets, coaches, reserved;
@@ -118,6 +121,12 @@ function draftFor(map,kind,carry=null) {
     delete doc.filters.player_id;
   }
   return doc;
+}
+function trainingFields(doc){
+  const copy=structuredClone(doc);
+  copy.fields=copy.fields.filter(f=>f.period!=='match');
+  copy.excludedMatch=copy.fields.length!==doc.fields.length;
+  return copy;
 }
 let dots = {}, items=[], running = false, revision = 0, busyIndex = 0;
 const known = new WeakMap();
@@ -220,11 +229,12 @@ for (const [i, label] of names.entries()) {
 function list() {
   $('count').textContent = template.fields.length;
   $('add').disabled = $('clone').disabled = template.fields.length >= 64;
+  $('add-match').disabled=$('add-round').disabled=$('add').disabled;
   $('remove').disabled = template.fields.length === 1;
   $('list').replaceChildren(...template.fields.map((f,i) => {
     const b = node('button','',f.kind);
     b.setAttribute('aria-pressed',i === index);
-    const hint = f.kind === 'snapshot' ? '+'+f.at+'s' : f.window ? f.window+'s' : f.to_s ? f.to_s+'s' : f.kind==='trigger'?f.offset+'s':'';
+    const hint = f.period?t(f.period==='round'?'fullRound':'fullMatch'):f.kind === 'snapshot' ? '+'+f.at+'s' : f.window ? f.window+'s' : f.to_s ? f.to_s+'s' : f.kind==='trigger'?f.offset+'s':'';
     const icons={interval:'Σ',trigger:'±t',distance:'↔',link:'→',region:'◎',formula:'ƒx',trade:'⇄'};
     b.append(node('b',f.kind === 'snapshot' ? (f.side === 'T' ? 'T' : f.side === 'CT' ? 'CT' : '•') : icons[f.kind], f.side === 'T' ? 't' : ''),
              node('span',f.box_name?f.box_name+' · '+f.id:f.id), node('em',hint));
@@ -380,6 +390,7 @@ function editor() {
   coachGuide(template,tags[0],t,addExamples);
   coachEditor(f,template,tags,template.fields.filter(validBox),t,(refresh,viewOnly)=>{
     if(viewOnly){editor();return;}
+    if(f.period)table='summary';
     dirty();
     if(refresh)editor();
     else { list();renderNames();explain(template,index,t,reserved); }
@@ -422,7 +433,7 @@ function editor() {
       el.setRangeText(id, el.selectionStart, el.selectionEnd, 'end');
       el.focus(); el.dispatchEvent(new Event('input'));
     };
-    const refs=template.fields.slice(0,index);
+    const refs=template.fields.slice(0,index).filter(f=>f.period!=='match');
     const picker=$('insertField');
     picker.setAttribute('aria-label',t('insertField'));
     picker.replaceChildren(new Option(t('insertField'),''),...refs.map(ref=>
@@ -458,6 +469,10 @@ function add(doc) {
 $('add').onclick = () => {
   add({kind:'snapshot',at:template.cutoff,id:newId()});
   pendingField=field();
+};
+for(const period of ['round','match'])$('add-'+period).onclick=()=>{
+  table='summary';
+  add({kind:'interval',id:newId(),period,on:{event:'grenades'},measure:'count'});
 };
 $('clone').onclick = () => add({...structuredClone(field()),id:newId()});
 $('tryAdd').onclick = () => add(trySnapshot(template.map));
@@ -659,13 +674,19 @@ function preview() {
     $('gearExample').textContent=t('roundExample')+' '+example.round+' · '+t('gearInputs')+
       ' · '+ct+' − '+tt+' = '+example[field().id];
   }
-  $('tabs').replaceChildren(...(dataset?[dataset]:tables).map(key=>{
+  const choices=dataset?[dataset]:template?.fields.every(f=>f.period==='match')?['summary']:
+    template?.fields.some(f=>f.period)?['summary',...tables]:tables;
+  if(!choices.includes(table))table=choices[0];
+  $('tabs').replaceChildren(...choices.map(key=>{
     const button = node('button',t(key));
     button.setAttribute('aria-pressed', key===table);
     button.onclick = () => { table = key; preview(); };
     return button;
   }));
   $('download').disabled = !results.length || running;
+  const scope=$('summary-scope');
+  scope.hidden=table!=='summary'||!results.length;
+  if(!results.length)scope.replaceChildren();
   $('help').textContent = t(table+'Help');
   $('preview').replaceChildren();
   $('status').textContent = running ? t('busy')+(files.length?' '+busyIndex+' / '+files.length:'') : t('dirty');
@@ -674,16 +695,35 @@ function preview() {
   const count = results.reduce((n,r)=>n+(dataset?r.count:r.tables.features.length),0);
   const reads = results.reduce((n,r)=>n+(dataset?Number(r.reads.fresh):r.reads.ticks),0);
   $('status').textContent = count+' '+t(dataset?'rowCount':'ready')+'  ·  '+(dataset?template.columns:template.fields).length+' '+t('columns')+(files.length?'  ·  '+reads+' '+t(dataset?'fresh':'reads'):'');
-  const rows = results.flatMap(r=>r.tables[table]);
+  let rows = results.flatMap(r=>r.tables[table]);
+  const summary=table==='summary';
+  if(summary){
+    const selected=scope.value;
+    const rounds=[...new Set(rows.filter(r=>r.period==='round').map(r=>r.round))].sort((a,b)=>a-b);
+    const opts=[new Option(t('scopeAll'),'')];
+    if(rows.some(r=>r.period==='match'))opts.push(new Option(t('scopeMatch'),'match'));
+    if(rounds.length)opts.push(new Option(t('scopeRounds'),'round'));
+    for(const n of rounds)opts.push(new Option(t('mapRound')+' '+n,String(n)));
+    scope.replaceChildren(...opts);
+    scope.setAttribute('aria-label',t('scopeLabel'));
+    scope.value=opts.some(o=>o.value===selected)?selected:'';
+    scope.onchange=preview;
+    if(scope.value){
+      rows=rows.filter(r=>r.period===scope.value||(r.period==='round'&&String(r.round)===scope.value));
+      $('note').textContent=t('scopeNote');
+    }
+    $('status').textContent=rows.length+' '+t('rowCount')+' · '+t('summary');
+  }
   if(!rows.length) $('note').textContent=t('emptyResult');
-  const cols = dataset ? template.columns : Object.keys(rows[0]);
+  const cols = dataset ? template.columns : summary?['demo','map','field','period','round','value','available_tick','status']:Object.keys(rows[0]);
   const active = dataset ? null : field().id;
   const grid = node('table',''), header = grid.createTHead().insertRow(), body = grid.createTBody();
   const first=dataset==='firsts';
   if(first)grid.className='firstTable';
   for(const key of cols) {
     const title=dataset?nameOf(key,dataset,lang,template.filters.event):key;
-    const th=node('th',first?title:key,key===active?'active':'');
+    const heading={field:'fieldKey',period:'period',round:'mapRound',value:'periodValue',available_tick:'periodTick',status:'periodStatus'};
+    const th=node('th',summary?t(heading[key]||key):first?title:key,key===active?'active':'');
     if(dataset) th.title=first?key:title;
     else if(['features','later'].includes(table)) {
       const idx=template.fields.findIndex(f=>f.id===key);
@@ -711,6 +751,9 @@ function preview() {
       const raw = row[key];
       const value = key === 'demo' ? raw.slice(0,8) : typeof raw === 'number' ? +raw.toFixed(4) : raw;
       const td = node('td',value ?? '—',raw === null?'null':key===active?'active':'');
+      if(summary&&key==='period')td.textContent=t(raw==='round'?'fullRound':'fullMatch');
+      if(summary&&key==='status')td.textContent=t(raw);
+      if(summary&&key==='field'&&value===active)td.classList.add('active');
       if(raw !== null) {
         const status = ['action','payment_status','exit_reason'].includes(key);
         td.title = status ? t(String(raw)) : String(raw);
@@ -758,7 +801,7 @@ function lock(busy) {
 async function changeWorkspace(key) {
   if(running||!template)return;
   if(workspace===key&&!mapping)return;
-  if(!workspace&&key==='dataset'&&!template.dataset)studio.useFields(template);
+  if(!workspace&&key==='dataset'&&!template.dataset)studio.useFields(trainingFields(template));
   try{localStorage.setItem('cs2fb.home',key||'classic');}catch{}
   workspace=key;
   if(mapping){
@@ -796,9 +839,10 @@ async function run() {
     $('errors').textContent = issues.join('\n');
     if(mapping||workspace)return;
     if(template.dataset) {
-      suggestions=Object.fromEntries(Object.keys(results[0]?.options || {}).map(k=>[
+      // Keep the editor's dropdowns and time shortcuts on the same live options.
+      Object.assign(suggestions,Object.fromEntries(Object.keys(results[0]?.options || {}).map(k=>[
         k,[...new Set(results.flatMap(r=>r.options[k]))].sort()
-      ]));
+      ])));
       suggestions.names=Object.assign({},...results.map(r=>r.names));
       updateSuggestions(suggestions,template,t,dirty);
       return;
@@ -824,8 +868,9 @@ function download(blob,name) {
 $('run').onclick = run;
 $('reviewRun').onclick = run;
 $('download').onclick = async () => {
-  const format = $('format').value, name = table+'.'+format;
-  try { download(await post('/download',{template,format,table,ids:results.map(r=>r.id)},true),name); }
+  const scope=table==='summary'?$('summary-scope').value:'';
+  const format = $('format').value, name = table+(scope?'-'+scope:'')+'.'+format;
+  try { download(await post('/download',{template,format,table,ids:results.map(r=>r.id),...(scope?{scope}:{})},true),name); }
   catch(e) { error(e); }
 };
 $('share').onclick = async () => {
@@ -867,20 +912,24 @@ async function showMap(request){
   openMap(template.map);
   await run();
 }
-async function regionToTag({map,at,box,name,side}){
+async function regionToTag({map,at,box,name,side,period,measure,weapon}){
   if(running||!mapping)return;
   const doc=draftFor(map,'rounds');
   if(doc.fields.length>=64)return error(new Error(t('fullList')));
   let n=1;
   while(doc.fields.some(f=>f.id==='zone_'+n))n++;
-  const f={kind:'snapshot',id:'zone_'+n,life:'alive',agg:'count',side:side||'any',at,box};
-  if(name)f.box_name=name;
+  const zone={box,side:side||'any'};
+  if(name)zone.box_name=name;
+  const f=!period?{kind:'snapshot',life:'alive',agg:'count',at,...zone}:
+    measure==='eventCount'?{kind:'interval',period,measure:'count',on:{event:'grenades',weapon,...zone}}:
+    {kind:'region',period,measure,...zone};
+  f.id='zone_'+n;
   doc.fields.push(f);
   workspace='';
   try{localStorage.setItem('cs2fb.home','classic');}catch{}
   activate(doc,false,doc.fields.length-1);
   await run();
-  if(!$('errors').textContent)$('note').textContent=t('zoneAdded');
+  if(!$('errors').textContent)$('note').textContent=t(period?period+'PeriodHint':'zoneAdded');
   $('list').lastElementChild?.scrollIntoView({block:'nearest'});
 }
 function openMap(map){
@@ -892,7 +941,7 @@ function activate(doc,isMap=false,selection=0) {
   mapping=isMap;
   focus=null;
   if(template?.map!==doc.map) {dots={};items=[];demoTags.clear();}
-  template=doc; index=selection; table=doc.dataset || 'features'; suggestions={};
+  template=doc; index=selection; table=doc.dataset || (doc.fields.some(f=>f.period)?'summary':'features'); suggestions={};
   if(!mapping)drafts.set(draftKey(doc.map,doc.dataset),doc);
   dirty(); render();
 }

@@ -7,7 +7,12 @@ const $ = id => document.getElementById(id);
 export const labels = {
   ...firstLabels,
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.3 preview 3','v1.3 本地预览 3'],
+  previewVersion:['v1.3 preview 4','v1.3 本地预览 4'],
+  clearRange:['Clear seconds','清空秒数'],autoStart:['Round start','自动取开局'],autoEnd:['Round end','自动取结束'],
+  emptyTimes:['Leave both seconds blank for the full selected round, or all rounds when none is selected.','起止秒数都留空时，按所选回合查整小局。回合选「不限」则查整场比赛。'],
+  periodRoundNote:['Full round · change Round to choose another.','整小局 · 可在「回合」下拉框切换局号。'],
+  periodMatchNote:['Full match · all rounds.','整场比赛 · 包括全部回合。'],
+  pointNote:['A snapshot uses one instant. Choose Movement or Region visits for full periods.','装备快照只看某一刻。要查整小局或整场轨迹，请用「移动轨迹」或「区域进出」。'],
   timeRange:['Time range · seconds','时间范围（秒）'],allTime:['All times','全部时段'],
   rosterHint:['Names come from the demo. Select ID columns instead to export anonymous data.','昵称取自录像，缺失时显示匿名编号。匿名导出请取消昵称列，改选 ID。'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],
@@ -21,7 +26,7 @@ export const labels = {
   defuse_start:['Begin defuse','开始拆包'],defuse_abort:['Abort defuse','取消拆包'],defuse:['Defuse','拆包成功'],explode:['Explode','爆炸'],
   matched:['Price matched','扣款与标价一致'],no_debit:['No debit','未扣款'],shared_tick:['Multiple items','同刻多件'],other:['Amount differs','金额不符'],unknown:['Unknown','未知'],
   label_change:['Label changed','区域标签变化'],left_box:['Left box','离开三维框'],signal_lost:['Observation ended','观测中断'],round_end:['Round ended','回合结束'],
-  negativeTime:['0 = freeze end. Negative times include the buy period. Leave both blank for the whole round.','0 表示冻结结束，负数包含冻结期。起止时间留空可查看整回合。'],
+  negativeTime:['0 = freeze end. Full periods also include recorded buy time (negative seconds).','0 表示冻结结束。完整时段也包含已记录的冻结期（负秒数）。'],
   fromBox:['Use a box drawn in Round features','使用逐回合特征中画好的框'],
   visitTime:['Time filters apply to entry. Specify an exact game label or use XYZ bounds to separate floors.','按进入时间筛选。可输入精确的区域标签，或用三维框区分上下层。'],
   snapTime:['Seconds from freeze end, 0–300. Rounds already over are omitted.','冻结结束后 0–300 秒。跳过该时刻已结束的回合。'],
@@ -117,7 +122,7 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes, showFirs
       for(const [value,caption] of options) input.add(new Option(caption,value));
     } else if(key.endsWith('_s')) {
       input.type='number'; input.min=frozen?'-3600':'0'; input.step='any';input.max=key==='at_s'?'300':'3600';
-      input.placeholder=key==='at_s'||(key==='from_s'&&!frozen)?'0':t('any');
+      input.placeholder=key==='from_s'?t('autoStart'):key==='to_s'?t('autoEnd'):'0';
     }
     input.value=f[key] ?? (key==='step_s'?1:key==='at_s'?0:'');
     if(options || input.type==='number') input.oninput=()=>{
@@ -152,7 +157,7 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes, showFirs
   if(!first||!['plant','defuse'].includes(f.event)||f.side){
     control('side',combat||first?title('side'):t('side'),[['',t('any')],['CT','CT'],['T','T']]);
   }
-  control('round',title('round'));
+  const round=control('round',title('round'));
   const player=control('player_id',combat||first?title('player_name'):t('playerName'),[['',t('any')]]);
   if(f.player_id){
     player.add(new Option(f.player_id,f.player_id));
@@ -192,18 +197,37 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes, showFirs
     const range=el('div','','timeRange');
     const presets=el('div','','row');
     const from=control('from_s',t('from_s')),to=control('to_s',t('to_s'));
-    range.append(el('b',t('timeRange')),from.parentNode,to.parentNode,presets);
+    const scopes=el('div','','row');
+    const note=el('span','','periodHint');
+    note.id='range-note';
+    for(const key of ['round','match']){
+      const b=action(t(key==='round'?'fullRound':'fullMatch'),()=>{
+        if(key==='match')delete f.round;
+        else f.round=f.round||Math.min(...(choices.round?.length?choices.round:[1]));
+        delete f.from_s;delete f.to_s;
+        from.value=to.value='';
+        updateSuggestions(choices,doc,t,dirty);
+        dirty();
+      });
+      b.className='periodBtn';b.id='range-'+key;
+      scopes.append(b);
+    }
+    scopes.append(note);
+    range.append(el('b',t('timeRange')),scopes,from.parentNode,to.parentNode,presets,el('p',t('emptyTimes'),'wide'));
+    for(const input of [from,to])input.addEventListener('input',()=>syncRange(f,t));
     inputs.append(range);
     for(const [a,b] of [[0,15],[0,30],[30,60],['','']]){
-      const button=action(b===''?t('allTime'):a+'–'+b+' s',()=>{
+      const button=action(b===''?t('clearRange'):a+'–'+b+' s',()=>{
         from.value=a; to.value=b;
         from.oninput(); to.oninput();
+        syncRange(f,t);
       });
       button.id='range-'+(b===''?'all':a+'-'+b);
       presets.append(button);
     }
   }
   panel.append(el('p',t(frozen?'negativeTime':kind==='loadouts'?'snapTime':kind==='visits'?'visitTime':'zero')));
+  if(kind==='loadouts')panel.append(el('p',t('pointNote')));
   const toolbar=el('div','','row heading'),count=el('span','','push');
   toolbar.append(el('h2',t('output')),count);
   const checks=el('div','','checks');
@@ -231,7 +255,16 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes, showFirs
   columns.append(toolbar,checks,el('p',t('rosterHint')));
   sync(); updateSuggestions(choices,doc,t,dirty);
 }
+function syncRange(f,t){
+  const note=$('range-note');
+  if(!note)return;
+  const full=f.from_s==null&&f.to_s==null;
+  $('range-match').setAttribute('aria-pressed',full&&!f.round);
+  $('range-round').setAttribute('aria-pressed',full&&!!f.round);
+  note.textContent=full?(f.round?'R'+f.round+' · '+t('periodRoundNote'):t('periodMatchNote')):t('customSeconds');
+}
 export function updateSuggestions(choices,doc,t,dirty) {
+  syncRange(doc.filters,t);
   const player=$('filter-player_id');
   if(player && choices.player_id){
     const selected=player.value, names=choices.names || {};
@@ -273,6 +306,7 @@ export function updateSuggestions(choices,doc,t,dirty) {
     choiceMenu(input,key==='round'?[...values].sort((a,b)=>a-b):values,doc.filters[key],t,value=>{
       if(value==='') delete doc.filters[key];
       else doc.filters[key]=value;
+      if(key==='round')syncRange(doc.filters,t);
       dirty();
     },options);
   }

@@ -42,7 +42,7 @@ function suggested(f) {
   const side=(f.side||'any').toLowerCase();
   const area=where(f);
   const life=f.life||'alive';
-  const range=(f.from_s?secs(f.from_s)+'_':'')+secs(f.to_s);
+  const range=f.period||((f.from_s?secs(f.from_s)+'_':'')+secs(f.to_s));
   if(f.kind==='snapshot'||f.kind==='trigger') {
     const metric=f.metric||'current_equip_value';
     const what=!f.agg||f.agg==='count'?'':join(f.agg,metric==='current_equip_value'?'gear':snake(metric));

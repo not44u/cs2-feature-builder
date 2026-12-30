@@ -259,9 +259,31 @@ class Request(BaseHTTPRequestHandler):
                         and 1 <= len(ids) <= 2000,
                         "Invalid export / 导出参数无效",
                     )
+                    scope = payload.get("scope")
+                    if scope is not None:
+                        check(
+                            table == "summary"
+                            and isinstance(scope, str)
+                            and (
+                                scope in ("match", "round")
+                                or (
+                                    scope.isascii()
+                                    and scope.isdigit()
+                                    and 0 < len(scope) <= 8
+                                )
+                            ),
+                            "Invalid period filter / 时段范围无效",
+                        )
                     rows = []
                     for key in dict.fromkeys(ids):
                         rows.extend(results(doc, self.cached(doc, key)[0])[table])
+                    if scope is not None:
+                        rows = [
+                            r
+                            for r in rows
+                            if r["period"] == scope
+                            or (r["period"] == "round" and str(r["round"]) == scope)
+                        ]
                     return self.send_body(
                         200, encode(rows, fmt, doc.get("columns")), FORMATS[fmt]
                     )
@@ -343,14 +365,26 @@ class Request(BaseHTTPRequestHandler):
         self.send_body(200, result)
 
 
-def serve(port, auto_open):
+class LocalServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR lets two previews bind to the same address.
+    allow_reuse_address = False
+
+
+def local_server(port, auto_open):
     try:
-        local = ThreadingHTTPServer(("127.0.0.1", port), Request)
+        return LocalServer(("127.0.0.1", port), Request)
     except OSError as exc:
-        if not (auto_open and exc.errno == errno.EADDRINUSE):
+        busy = exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) in (
+            10048,
+            10013,
+        )
+        if not (port and auto_open and busy):
             raise
-        local = ThreadingHTTPServer(("127.0.0.1", 0), Request)
-    with local as server:
+        return LocalServer(("127.0.0.1", 0), Request)
+
+
+def serve(port, auto_open):
+    with local_server(port, auto_open) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(url, flush=True)
         if auto_open:

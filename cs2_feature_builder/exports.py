@@ -26,7 +26,11 @@ def validate(doc):
 
 
 def tables(doc):
-    return (doc["dataset"],) if "dataset" in doc else TABLES
+    if "dataset" in doc:
+        return (doc["dataset"],)
+    if all(f.get("period") == "match" for f in doc["fields"]):
+        return ("summary",)
+    return TABLES + (("summary",) if any("period" in f for f in doc["fields"]) else ())
 
 
 def sample(doc):
@@ -89,6 +93,8 @@ def encode(rows, fmt, columns=None, *, column_types=None):
             "status": pa.string(),
             "winner": pa.string(),
         }
+        if not columns and "period" in headers and "field" in headers:
+            types.update(period=pa.string(), available_tick=pa.int64())
         if columns:
             mapping = {"text": pa.string(), "int": pa.int64(), "bool": pa.bool_()}
             mapping["float"] = pa.float64()
@@ -233,7 +239,7 @@ def run(args):
             seen.add(data["demo"])
             for table, rows in batch.items():
                 rows.extend(result[table])
-            first = next(iter(result))
+            first = next(iter(batch))
             print(data["demo"], len(result[first]), doc.get("dataset", "rounds"), reads)
         except BaseException as exc:
             if (
