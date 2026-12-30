@@ -124,6 +124,8 @@ def package():
         "README.md",
         "README.zh-CN.md",
         "README.en.md",
+        "media/inferno-fire.gif",
+        "media/inferno-fire.zh-CN.gif",
         "builder.png",
         "builder.zh-CN.png",
         "guide.png",

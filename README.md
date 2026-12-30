@@ -2,7 +2,11 @@
 
 [简体中文说明](README.zh-CN.md) · [Download v1.2 for Windows x64](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [Release notes](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 
-**Turn a CS2 demo into a table you can use in a team review or a dataset.** Find the first player to lose HP each round, see where every Molotov came from, or define a rule like “at least two CTs on Ramp and exactly one Outside at 20 seconds.” Run it across a folder of demos and export CSV, Parquet or Excel. Parsing runs locally. The editor supports English and Simplified Chinese.
+**CS2 Feature Builder is a free, offline CS2 demo analyzer for coaches, players and researchers.** Find the first player to lose HP, check where every Molotov came from or count living CTs on Ramp at 20 seconds. Run the same rules across multiple demos and export CSV, Excel or Parquet without writing code.
+
+![Inferno example showing how to filter fire grenades thrown 5–20 seconds after freeze end and export the six results to Excel](media/inferno-fire.gif)
+
+**Try it without a demo.** Select Inferno → Grenades → Fire only, set the range to 5–20 seconds and run the preview. The six synthetic rounds give you six throws. In round 3, Player 06 released a Molotov from BombsiteB at 7.1875 s. [See the full exercise](#where-did-everyone-throw-fire-grenades-between-5-and-20-seconds)
 
 [Practice walkthrough](PREVIEW.md#try-it-in-english) · [All map presets](MAPS.md) · [Command reference](README.en.md) · [Field definitions](#rules-and-timing)
 
@@ -63,9 +67,9 @@ Open **First events** and keep the default event and per-player scope. You get t
 
 ![Time, victim and attacker positions in First events](firsts.png)
 
-### Where did everyone throw fire grenades between 5 and 10 seconds?
+### Where did everyone throw fire grenades between 5 and 20 seconds?
 
-1. Open **Grenades → Fire only**. Leave round, player, side and location unrestricted. Enter `5` in **From (s)** and `10` in **To (s)**. Click **All times** to include the entire match.
+1. Open **Grenades → Fire only**. Leave round, player, side and location unrestricted. Enter `5` in **From (s)** and `20` in **To (s)**. Click **All times** to include the entire match.
 2. Keep `round`, `time_s`, `event_id`, `player_name`, `side`, `weapon`, `place` and `x/y/z`. Add `effect_status` and effect coordinates and run the preview.
 3. There are **six throws**. In round 3, event `G00012` is a Molotov thrown by Player 06 from BombsiteB at 7.1875 s. The status is `unmatched` because an effect could not be linked unambiguously. The release is still recorded.
 

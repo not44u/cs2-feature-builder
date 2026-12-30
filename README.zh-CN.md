@@ -2,7 +2,11 @@
 
 [English](README.md) · [下载 v1.2 Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 
-**从一份或一批 CS2 录像里，找出每回合谁在什么时候做了什么。** 可以直接查第一次受伤、投火位置、进点路线和装备，也可以把自己的战术问题写成逐回合数据列，导出 CSV、Parquet 或 Excel。界面支持简体中文和英文，解析与计算都在本机进行。
+**CS2 Feature Builder 是一款免费的离线 CS2 录像分析工具。** 查每回合谁最先受伤、每颗火从哪里扔出，或统计开局 20 秒铁板有几名 CT 存活。无需编程，同一套规则可批量分析多份录像，导出 CSV、Excel 或 Parquet。界面支持简体中文和英文。
+
+![在 Inferno 合成样例中筛选冻结结束后 5–20 秒的投火记录，将 6 条结果导出到 Excel](media/inferno-fire.zh-CN.gif)
+
+**没有录像也能试。** 选 Inferno →「道具投掷」→「只看燃烧类」，起止秒数填 5 和 20，点「运行预览」。六个合成回合一共查到 6 次投火。其中第 3 局，Player 06 在第 7.1875 秒从 B 包点扔出燃烧瓶。[查看完整练习](#2-第-5-到-20-秒所有人都从哪里扔火)
 
 [跟着样例练习](PREVIEW.md) · [新增字段指南](FIELDS.zh-CN.md) · [九图模板索引](MAPS.md) · [命令行参考](README.en.md)
 
@@ -63,9 +67,9 @@ Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
 
 ![事件触发快照中的时间、位置和双方队员](firsts.zh-CN.png)
 
-### 2. 第 5 到 10 秒，所有人都从哪里扔火
+### 2. 第 5 到 20 秒，所有人都从哪里扔火
 
-1. 点「道具投掷」→「只看燃烧类」。回合、队员、阵营、地点都保持不限。起始秒数填 `5`，截止秒数填 `10`。想看整场就点「全部时段」。
+1. 点「道具投掷」→「只看燃烧类」。回合、队员、阵营、地点都保持不限。起始秒数填 `5`，截止秒数填 `20`。想看整场就点「全部时段」。
 2. 在导出字段中勾选 `round`、`time_s`、`event_id`、`player_name`、`side`、`weapon`、`place`、`x/y/z`。再选 `effect_status` 和生效坐标，运行预览。
 3. 六局共 **6 次投火**。其中第 3 局 `G00012` 是 Player 06 在第 7.1875 秒从 B 包点投出的燃烧瓶。`unmatched` 表示没找到唯一的生效事件，仍然保留出手记录。
 
