@@ -124,7 +124,7 @@ function playerLabels(c,points,name){
   return used;
 }
 
-export function radar(canvas,describe,onBox){
+export function radar(canvas,describe,onBox,onPoint){
   canvas.width=W;canvas.height=H;
   const c=canvas.getContext('2d');
   let cache=null,boxMode=false,outline=null;
@@ -216,6 +216,7 @@ export function radar(canvas,describe,onBox){
       const [a,b]=project({x:box[0],y:box[2]}),[u,v]=project({x:box[1],y:box[3]});
       c.save();
       c.fillStyle='#6af1c222';c.fillRect(a,b,u-a,v-b);
+      c.strokeStyle='#091924bd';c.lineWidth=6;c.strokeRect(a,b,u-a,v-b);
       c.strokeStyle=mint;c.lineWidth=3;c.setLineDash([10,5]);c.strokeRect(a,b,u-a,v-b);c.restore();
       for(const x of [a,u])for(const y of [b,v])circle(c,x,y,4,mint);
     }
@@ -246,6 +247,7 @@ export function radar(canvas,describe,onBox){
     if(drag[4]){
       const [x,y]=coords(e),box=selection(x,y);
       if(Math.abs(x-drag[0])>=5&&Math.abs(y-drag[1])>=5&&box[0]<box[1]&&box[2]<box[3])onBox(box);
+      else if(Math.hypot(x-drag[0],y-drag[1])<5)onPoint?.(...inverse(x,y));
     }
     drag=null;outline=null;schedule();
   };
@@ -267,6 +269,14 @@ export function radar(canvas,describe,onBox){
   };
   canvas.onpointerleave=()=>describe(picked);
   return {
+    center(point,magnification=3){
+      if(!data)return;
+      const [cx,cy,scale]=data.fit;
+      zoom=magnification;
+      panX=(cx-point.x)*scale*zoom;
+      panY=(point.y-cy)*scale*zoom;
+      draw();
+    },
     selectBox(value){boxMode=value;canvas.style.cursor=value?'crosshair':'grab';},
     copyTo(target,x,y){
       if(data?.background?.native)draw(true);
@@ -279,7 +289,9 @@ export function radar(canvas,describe,onBox){
       picked=null;
       if(!next){data=null;points=[];cancelAnimationFrame(frame);return;}
       const fit=bounds(next.background?.extent||next.extent);
-      const resetView=data?.extent!==next.extent||data.background!==next.background;
+      // Switching layers of a single calibrated map keeps the same camera.
+      const sameMap=next.background?.native&&data?.background?.extent===next.background.extent;
+      const resetView=data?.extent!==next.extent||(!sameMap&&data?.background!==next.background);
       data={...next,fit};
       if(resetView)reset();else draw();
     },

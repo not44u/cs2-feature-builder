@@ -8,6 +8,8 @@ import {mapView, mapWords} from './tactical.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 import {eventLabel} from './firsts.js';
 import {createStudio} from './studio.js';
+import {tabLabel,cutoffText,resultText,timingStatus,timingHeader,cellInfo} from './availability.js';
+import {pickSpot,spotWords,floorLabel} from './spots.js';
 
 import {progressLabels, progressPanel, extractFile} from './progress.js';
 import {roundLabels, mapNames, loadPlaces, canonicalMap, mapTitle, placeLabels, placeName, detectMap, explain, trySnapshot, tryFormula, tryTrade, openingGear} from './rounds.js';
@@ -20,7 +22,7 @@ const words = {
   scopeMatch:['Match totals only','仅看整场比赛'],scopeLabel:['Preview and export scope','预览与导出范围'],
   scopeNote:['Export uses the selected period filter across demos.','导出仅包含当前所选范围，批量时按同一局号筛选各份录像。'],
   zoneAdded:['Region added to Classic Tag. Edit the snapshot or save the template.','已添加到经典 Tag。可修改采样时点、阵营或保存模板。'],
-  ...mapWords,
+  ...mapWords,...spotWords,
   ...labels, ...progressLabels, ...roundLabels, ...coachLabels, ...formulaLabels, ...locationLabels, ...nameLabels,
   customValue:['Other…','其他…'], chooseOne:['Choose…','请选择…'],
   exactValue:['Enter the exact item or weapon name (1–64 characters).','请输入完整的物品或武器名称，限 1–64 个字符。'],
@@ -29,7 +31,10 @@ const words = {
   intro:['Build one row per round from local CS2 demos.','从本地 CS2 录像提取特征，每回合一行。'],
   sample:['example','示例'], choose:['＋ Choose .dem files','＋ 选择录像（可多选）'],
   synthetic:['Synthetic','合成示例'], files:['demos','份录像'],
-  map:['Map','地图'], cutoff:['Feature cutoff','特征截止'], templates:['My templates','我的模板'],
+  map:['Map','地图'], cutoff:['Prediction cutoff','预测截止时间'], templates:['My templates','我的模板'],
+  explainCutoff:['See a 20 s example','用第 20 秒举例'],
+  cutoffExample:['Suppose you predict at 20 s. A ramp count at 20 s is already known. If the round ends at 56 s, its complete fire count is known only at 56 s. A snapshot at 60 s is unavailable because the round ended. For a review of all full-period values, open Period totals.',
+    '假设在第 20 秒预测。第 20 秒铁板有 2 人，这个数当时就知道。如果第 56 秒才结束，整局扔了几颗火要到第 56 秒才能确定。要看第 60 秒的站位，这一局已经结束，两张表都会留空。只想复盘整局统计时，直接看「时段汇总」。'],
   save:['Save','保存'], import:['Import','导入'], share:['Export JSON','导出 JSON'],
   fields:['Fields','字段'], add:['＋ Add field','＋ 新增字段'], edit:['Field settings','字段设置'],
   copy:['Duplicate','复制'], del:['Remove','删除'], type:['Field type','字段类型'],
@@ -50,11 +55,7 @@ const words = {
   positions:['Position preview','位置预览'], plotHint:['Living players across rounds in the first demo. Drag to set an XY box.','首份录像各回合的存活选手。拖动框选 XY 范围。'],
   noPlot:['Run a snapshot to see positions.','请先预览此时间点的快照。'], selectSnap:['Select a snapshot field to draw a region.','选择快照字段后可以框选区域。'],
   run:['▶ Run preview','▶ 运行预览'], download:['↓ Export table','↓ 导出当前表'],
-  features:['Features','特征'], later:['Later','截止后'], timing:['Availability','可用时点'], outcomes:['Outcomes','回合结果'],
-  featuresHelp:['Only values known by the cutoff. A dash means missing or later. See Availability for the reason.','仅含截止时刻已知的值。横线表示缺失或尚不可用，原因见「可用时点」。'],
-  laterHelp:['Values first available after the cutoff. Keep these out of model inputs.','截止时刻之后才可用的值。不要当作截止前的模型输入。'],
-  timingHelp:['Seconds from freeze end. ended = round over, missing_tick = incomplete snapshot, missing_input = unavailable operand.','相对冻结结束的秒数。ended 表示已结束，missing_tick 表示快照不全，missing_input 表示公式缺少输入。'],
-  outcomesHelp:['Round duration and winner. Join labels using demo, map and round.','回合时长和胜方。用 demo、map 和 round 关联标签。'],
+  features:['Known by cutoff','截止时已知'], later:['Known later','截止后才知道'], timing:['When & why','何时知道 / 为何留空'], outcomes:['Duration & winner','时长与胜方'],
   privacy:['Local only · 5v5 · 64 ticks/s','仅本地处理 · 5v5 · 每秒 64 tick'],
   dirty:['Preview needed','请运行预览'], busy:['Reading locally…','正在本地读取…'], ready:['rounds','个回合'], columns:['fields','个字段'],
   reads:['new ticks','个新增时间点'], saved:['Template saved','模板已保存'], title:['Save as','另存为'],
@@ -75,6 +76,8 @@ const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
 let mapping = false;
 let previousEditor=null;
+const autoZones=new WeakMap();
+let observations=[];
 const tactics = mapView(t,download,post,regionToTag);
 function initialMode(){
   if(['#tactical','#classic'].includes(location.hash)||location.pathname==='/builder')return '';
@@ -117,6 +120,7 @@ function draftFor(map,kind,carry=null) {
   if(!rounds && carry && carry.map!=='*') {
     // Keep event choices like Fire only, but never transfer a different map's geometry.
     delete doc.filters.box;
+    delete doc.filters.box_name;
     delete doc.filters.place;
     delete doc.filters.player_id;
   }
@@ -220,6 +224,35 @@ function snapshotOptions() {
 function validBox(f) {
   return f.box?.every(Number.isFinite) && [0,2,4].every(i=>f.box[i]<f.box[i+1]);
 }
+function chooseSpot(obj,title){
+  if(running||template.map==='*')return;
+  const points=observations.length?observations:Object.values(dots).flat().map(([x,y,z,side,place])=>({x,y,z,place}));
+  pickSpot({map:template.map,obj,title,points,synthetic:!files.length,t,post,
+    apply:(box,name,level)=>{
+      resetScope(obj);
+      delete obj.place;
+      obj.box=box;
+      if(name)obj.box_name=name;else delete obj.box_name;
+      autoZones.set(obj,level);
+      focus=null;
+      dirty();
+      if(template.dataset)render();else editor();
+    }
+  }).catch(error);
+}
+function mapButton(obj,id,title){
+  const level=autoZones.get(obj);
+  const suffix=level&&level!=='both'&&obj.box?floorLabel(template.map,level,t):'';
+  const detail=id==='pickSpot'?field().kind==='trigger'?t('targetPlayers'):null:obj.box_name||title;
+  const btn=node('button',[t(obj.box?'spotEdit':'pickSpot'),detail].filter(Boolean).join(' · '),'spotButton wide');
+  if(suffix)btn.append(node('span',' · '+suffix,'spotFloor'));
+  btn.id=id;
+  btn.disabled=template.map==='*';
+  btn.title=t(btn.disabled?'noMixedZone':'spotIntro');
+  if(btn.disabled)btn.textContent+=' · '+btn.title;
+  btn.onclick=()=>chooseSpot(obj,title);
+  return btn;
+}
 for (const [i, label] of names.entries()) {
   const wrapper = node('label',label);
   const input = document.createElement('input');
@@ -246,6 +279,7 @@ function list() {
 }
 function render() {
   const dataset=template.dataset;
+  $('cutoffIntro').hidden=Boolean(workspace||dataset);
   for(const [id,key] of [['openReview','review'],['openData','dataset'],['openEditor','']]){
     $(id).setAttribute('aria-pressed',!mapping&&workspace===key);
     $(id).onclick=()=>changeWorkspace(key);
@@ -301,7 +335,7 @@ function render() {
   }
   if(dataset) {
     const boxes=(drafts.get(draftKey(template.map,'rounds'))?.fields || []).filter(validBox);
-    return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes,showFirst);
+    return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes,showFirst,mapButton,autoZones);
   }
   $('cutoff').value = template.cutoff;
   editor();
@@ -394,7 +428,7 @@ function editor() {
     dirty();
     if(refresh)editor();
     else { list();renderNames();explain(template,index,t,reserved); }
-  },showFirst);
+  },showFirst,mapButton,autoZones);
   const isSnap=['snapshot','trigger'].includes(f.kind);
   $('snapshot').hidden=!isSnap;
   $('at').parentElement.hidden=f.kind==='trigger';
@@ -416,7 +450,9 @@ function editor() {
     });
     if(savedZones.childElementCount)$('area').append(savedZones);
     $('placeLabel').hidden = region !== 'tag';
-    $('bounds').hidden = region !== 'box';
+    $('pickSpot').replaceWith(mapButton(f,'pickSpot',f.id));
+    $('positionNumbers').hidden = region !== 'box';
+    $('positionNumbers').open=region==='box'&&!autoZones.has(f);
     $('zoneLabel').hidden=region!=='box';
     $('box_name').value=f.box_name || '';
     snapshotOptions();
@@ -499,6 +535,7 @@ $('area').onchange = () => {
   const f = field();
   const mode=$('area').value;
   resetScope(f);
+  autoZones.delete(f);
   delete f.place; delete f.box; delete f.box_name;
   if (mode === 'box') f.box = [...defaults];
   if (mode === 'tag') f.place = labelChoices()[0] || '';
@@ -519,7 +556,14 @@ for (const id of ['cutoff','at','life','side','agg','metric','box_name','gear','
       if(v.trim())field().box_name=v.trim();
       else delete field().box_name;
     }
-    else if (id.startsWith('axis')) field().box[Number(id.slice(-1))] = v;
+    else if (id.startsWith('axis')) {
+      const i=Number(id.slice(-1));
+      field().box[i]=v;
+      if(i>=4){
+        autoZones.delete(field());
+        $('pickSpot').querySelector('.spotFloor')?.remove();
+      }
+    }
     else field()[id] = v;
     if (id === 'agg') $('metricLabel').hidden = v === 'count';
     dirty();
@@ -648,6 +692,7 @@ canvas.onpointerup = e => {
     $('box_name').focus();
     return;
   }
+  autoZones.delete(f);
   f.box=pending;
   delete f.place; dirty(); editor();
 };
@@ -663,6 +708,8 @@ function preview() {
     return;
   }
   const dataset=template?.dataset;
+  $('cellInfo').hidden=true;
+  if(!dataset)$('cutoffHint').textContent=cutoffText(template?.cutoff);
   review(template && !dataset ? field() : null,results[0],t);
   formulaPanel(template && !dataset?template:null,index,results[0],t);
   const inputs=template && !dataset && openingGear(template,index);
@@ -678,7 +725,9 @@ function preview() {
     template?.fields.some(f=>f.period)?['summary',...tables]:tables;
   if(!choices.includes(table))table=choices[0];
   $('tabs').replaceChildren(...choices.map(key=>{
-    const button = node('button',t(key));
+    const button = node('button',dataset?t(key):tabLabel(key,template?.cutoff,t));
+    button.dataset.table=key;
+    if(!dataset)button.title=resultText(key,template?.cutoff)||t(key+'Help');
     button.setAttribute('aria-pressed', key===table);
     button.onclick = () => { table = key; preview(); };
     return button;
@@ -687,7 +736,7 @@ function preview() {
   const scope=$('summary-scope');
   scope.hidden=table!=='summary'||!results.length;
   if(!results.length)scope.replaceChildren();
-  $('help').textContent = t(table+'Help');
+  $('help').textContent = resultText(table,template?.cutoff)||t(table+'Help');
   $('preview').replaceChildren();
   $('status').textContent = running ? t('busy')+(files.length?' '+busyIndex+' / '+files.length:'') : t('dirty');
   $('note').textContent = t('note');
@@ -719,11 +768,25 @@ function preview() {
   const active = dataset ? null : field().id;
   const grid = node('table',''), header = grid.createTHead().insertRow(), body = grid.createTBody();
   const first=dataset==='firsts';
+  const audit=table==='timing'||table==='outcomes';
+  const explainCells=!dataset&&['features','later'].includes(table);
+  const timings=new Map();
+  if(explainCells){
+    const visible=new Set(rows.slice(0,200).map(row=>row.demo+'|'+row.round));
+    for(const r of results){
+      if(!r.tables.features.some(row=>visible.has(row.demo+'|'+row.round)))break;
+      for(const time of r.tables.timing){
+        if(!visible.has(time.demo+'|'+time.round))break;
+        timings.set(time.demo+'|'+time.round+'|'+time.field,time);
+      }
+    }
+  }
   if(first)grid.className='firstTable';
   for(const key of cols) {
     const title=dataset?nameOf(key,dataset,lang,template.filters.event):key;
     const heading={field:'fieldKey',period:'period',round:'mapRound',value:'periodValue',available_tick:'periodTick',status:'periodStatus'};
-    const th=node('th',summary?t(heading[key]||key):first?title:key,key===active?'active':'');
+    const th=node('th',summary?t(heading[key]||key):audit?timingHeader(key):first?title:key,key===active?'active':'');
+    if(audit)th.title=key;
     if(dataset) th.title=first?key:title;
     else if(['features','later'].includes(table)) {
       const idx=template.fields.findIndex(f=>f.id===key);
@@ -754,9 +817,24 @@ function preview() {
       if(summary&&key==='period')td.textContent=t(raw==='round'?'fullRound':'fullMatch');
       if(summary&&key==='status')td.textContent=t(raw);
       if(summary&&key==='field'&&value===active)td.classList.add('active');
+      const time=explainCells&&timings.get(row.demo+'|'+row.round+'|'+key);
+      if(time){
+        const info=cellInfo(time,template.cutoff,table,t);
+        td.title=info;
+        td.tabIndex=0;
+        td.setAttribute('aria-label',(value??'—')+' · '+info);
+        td.onclick=()=>{
+          $('cellInfo').textContent=info;
+          $('cellInfo').hidden=false;
+          grid.querySelector('.inspected')?.classList.remove('inspected');
+          td.classList.add('inspected');
+        };
+        td.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();td.click();}};
+      }
       if(raw !== null) {
         const status = ['action','payment_status','exit_reason'].includes(key);
-        td.title = status ? t(String(raw)) : String(raw);
+        if(!time)td.title = status ? t(String(raw)) : String(raw);
+        if(table==='timing'&&key==='status')td.textContent=timingStatus(raw,t);
         if(status && lang!=='en') {td.textContent=td.title; td.title=String(raw);}
         if(first){
           if(key==='place'||key==='other_place')td.textContent=placeName(raw);
@@ -838,6 +916,7 @@ async function run() {
     }
     $('errors').textContent = issues.join('\n');
     if(mapping||workspace)return;
+    observations=(results[0]?.spot_points||[]).map(([x,y,z,place])=>({x,y,z,place}));
     if(template.dataset) {
       // Keep the editor's dropdowns and time shortcuts on the same live options.
       Object.assign(suggestions,Object.fromEntries(Object.keys(results[0]?.options || {}).map(k=>[
@@ -940,7 +1019,7 @@ function activate(doc,isMap=false,selection=0) {
   if(mapping)tactics.clear();
   mapping=isMap;
   focus=null;
-  if(template?.map!==doc.map) {dots={};items=[];demoTags.clear();}
+  if(template?.map!==doc.map) {dots={};items=[];demoTags.clear();observations=[];}
   template=doc; index=selection; table=doc.dataset || (doc.fields.some(f=>f.period)?'summary':'features'); suggestions={};
   if(!mapping)drafts.set(draftKey(doc.map,doc.dataset),doc);
   dirty(); render();
@@ -995,7 +1074,7 @@ $('files').onchange = async e => {
   e.target.value='';
   if(!selected.length) return error(new Error(t('missing')));
   studio.resetView();
-  files=selected; focus=null; dots={}; items=[]; demoTags.clear(); suggestions={}; dirty(); render();
+  files=selected; focus=null; dots={}; items=[]; observations=[];demoTags.clear(); suggestions={}; dirty(); render();
   lock(true);
   try {
     const map=await detectMap(files,(i,n)=>{
@@ -1012,7 +1091,7 @@ $('files').onchange = async e => {
 };
 async function example() {
   if(template && !confirm(t(mapping?'mapResetFile':'reset'))) return;
-  files=[]; dots={}; items=[];demoTags.clear();
+  files=[]; dots={}; items=[];observations=[];demoTags.clear();
   studio.resetView();
   if(!presets) {
     lock(true);

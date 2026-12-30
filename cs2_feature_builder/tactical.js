@@ -1,3 +1,4 @@
+import {loadOverview,splitFor,heightBand,floorLabel,pointBox} from './spots.js';
 import {makeReport,reportWords} from './report.js';
 import {radar,located} from './radar.js';
 import {placeName,mapTitle} from './rounds.js';
@@ -10,16 +11,17 @@ export const mapWords={
   radarAbsent:['No local radar found. Showing observed positions.','未找到本机雷达，使用轨迹底图。'],
   radarUnsupported:['Unavailable map or texture version. Showing observed positions.','地图或纹理版本不支持，使用轨迹底图。'],
   nativeNote:['Check the installed map version against the demo. Game art is omitted from PNG exports.','请核对安装的地图与录像版本。导出 PNG 不含游戏底图。'],
-  atlasHint:['Zoom or draw a region. Choose a demo to see real positions.','可缩放、平移或框选区域。选择录像即可叠加实际站位。'],
+  atlasHint:['Choose Select area, then click a spot or drag a rectangle. Load a demo for actual positions.','点「选点 / 框选」，再单击一个位置或拖框。选择录像即可查看实际站位。'],
   atlasFixture:['The other layers use fictional samples on a separate backdrop.','当前未选录像。其他图层展示合成记录，使用独立的轨迹底图。'],
   floor:['Floor','楼层'],upper:['Upper','上层'],lower:['Lower','下层'],bothFloors:['Both floors','全部楼层'],
-  mapBox:['Draw region','框选区域'],cancelBox:['Cancel drawing','取消框选'],boxClear:['Clear','清除'],
+  mapBox:['Select area','选点 / 框选'],cancelBox:['Cancel drawing','取消框选'],boxClear:['Clear','清除'],
   useRegion:['Add to Classic Tag','添加到经典 Tag'],boxClock:['Snapshot · s','快照秒数'],
   boxPeriod:['Tag time range','Tag 统计时段'],oneTime:['Snapshot','指定时刻'],
   mapFullNote:['Blank times cover the selected round or all rounds. Replay shows one round.','起止留空查选中整小局，回合选全部则查整场。回放一次看一局。'],
   boxPeriodNote:['Uses this box, height and side over every full round. Other map filters stay here.','按选框、高度和阵营统计。仅使用存活采样，不带入当前单人、单局、武器或秒数筛选。'],
   boxFireNote:['Counts releases from this zone using the selected utility and side. Player and round filters stay on the map.','按选框内的出手位置、道具类型和阵营统计投掷次数。不带入单人、单局或秒数筛选。'],
-  boxHint:['Drag diagonally on the map. Set optional height bounds on the left.','在地图上沿对角线拖动，可在左侧设置高度范围。'],
+  boxHint:['Click for a small square or drag a rectangle. The selected floor sets the height.','单击选小范围，拖动画框。高度跟随所选楼层。'],
+  floorHint:['The floor sets the height automatically. Use both floors to include vertically overlapping positions.','选楼层后自动限定高度。选「全部楼层」会把上下重叠的位置一起计算。'],
   boxFilter:['The box filters actor positions. Tag creates an alive count at one time with this box and side only.','选框按行动者位置筛选。转到 Tag 时仅带入选框、高度和阵营，统计指定时刻存活人数。'],
   boxError:['Check the box, Z range and time (0–300 s).','请检查选框、高度范围与快照时间（0–300 秒）。'],
   mapBase:['Backdrop','底图'],observedBase:['Observed paths','轨迹范围'],
@@ -48,7 +50,7 @@ export const mapWords={
   thrower:['Thrower','投掷者'],
   mapPlace:['Exact place','精确标签'],
   mapRange:['Seconds after freeze','冻结结束后（秒）'],
-  mapHeight:['Height in world units','Z 高度（世界坐标）'],
+  mapHeight:['Extra Z limits (optional)','额外限制高度（可留空）'],
   mapInvalid:['Check the time and Z range.','请检查时间和高度上下限。'],
   mapReset:['Reset filters','重置筛选'],
   mapFit:['Fit','复位'],
@@ -243,7 +245,6 @@ const layout=`
     <div class="row"><h2 data-v="mapFilters"></h2><button class="push" id="tm-reset" data-v="mapReset"></button></div>
     <label id="tm-file"><span data-v="mapDemo"></span><select id="tm-demo"></select></label>
     <label id="tm-backdrop"><span data-v="mapBase"></span><select id="tm-base"></select></label>
-    <label id="tm-level" hidden><span data-v="floor"></span><select id="tm-floor"></select></label>
     <div class="tm-pair"><label class="tm-data"><span data-v="mapRound"></span><select id="tm-round"></select></label>
       <label><span data-v="side"></span><select id="tm-side"></select></label></div>
     <label class="tm-data"><span id="tm-personTitle"></span><select id="tm-player"></select></label>
@@ -270,10 +271,12 @@ const layout=`
    </aside>
    <section class="panel tm-board">
     <div class="row tm-head"><h2 id="tm-title"></h2><div class="push row">
+      <label id="tm-level" hidden><span data-v="floor"></span> <select id="tm-floor"></select></label>
       <button id="tm-draw" data-v="mapBox"></button>
       <label class="tm-check"><input type="checkbox" checked id="tm-labels"><span data-v="mapLabels"></span></label>
       <button id="tm-minus" aria-label="Zoom out">−</button><button id="tm-plus" aria-label="Zoom in">+</button><button id="tm-fit" data-v="mapFit"></button>
     </div></div>
+    <p id="tm-floorNote" hidden></p>
     <div id="tm-timeline" class="row" hidden>
      <button id="tm-play" data-v="mapPlay"></button><input type="range" id="tm-clock" step="0.25" min="0" value="0">
      <span id="tm-time"></span>
@@ -345,14 +348,14 @@ export function mapView(t,download,post,toTag){
   const filterKeys=['round','side','player','weapon','place','from','to','low','high'];
   const browse=()=>layer==='atlas';
   const useGame=()=>local?.main&&(browse()||(!isSample()&&$('base').value==='local'));
-  const floor=()=>useGame()&&local.lower?$('floor').value:'';
-  const backing=()=>useGame()?local[floor()||'main']:browse()?null:bg;
+  const split=()=>splitFor(data.map,local);
+  const floor=()=>Number.isFinite(split())?$('floor').value:'';
+  const backing=()=>useGame()?local[floor()]||local.main:browse()?null:bg;
   function range(){
     const lo=$('low').value===''?-65536:$('low').valueAsNumber;
     const hi=$('high').value===''?65536:$('high').valueAsNumber;
-    // Source overviews split the two floors at a half-open altitude boundary.
-    return [Math.max(lo,floor()==='main'?local.split:-65536),
-      Math.min(hi,floor()==='lower'?local.split-0.000001:65536)];
+    const [bottom,top]=heightBand(floor(),split());
+    return [Math.max(lo,bottom),Math.min(hi,top)];
   }
   function arm(value){
     drawing=value;
@@ -376,7 +379,8 @@ export function mapView(t,download,post,toTag){
     $('region').hidden=!region;
     if(!region)return;
     const [x,u,y,v]=region,[a,b]=range();
-    $('coords').textContent='X '+x+' … '+u+'   Y '+y+' … '+v;
+    $('coords').textContent=(floor()?floorLabel(data.map,floor(),t)+' · ':'')+(u-x)+' × '+(v-y);
+    $('coords').title='X '+x+' … '+u+'   Y '+y+' … '+v+'   Z '+a+' … '+b;
     const at=$('at').valueAsNumber, full=Boolean($('period').value);
     $('at').parentElement.hidden=full;
     $('measure').parentElement.hidden=!full;
@@ -396,48 +400,7 @@ export function mapView(t,download,post,toTag){
     const current=++generation, map=data.map;
     local=null;
     sourceHint();
-    let result;
-    try{
-      const meta=map.startsWith('de_')?await post('/local-radar',{map}):null;
-      if(!meta?.main)result={reason:meta?.reason||'unsupported'};
-      else {
-        const {x,y,scale,sites,split}=meta;
-        const radius=1024*scale;
-        const extent=[{x,y},{x:x+radius,y:y-radius}];
-        const make=(image,marks)=>({image,x,y,scale,extent,native:true,sites:marks});
-        async function decode(key){
-          const img=new Image();
-          img.src='data:image/png;base64,'+meta[key];
-          await img.decode();
-          return img;
-        }
-        const main=await decode('main');
-        result={main:make(main,sites),split};
-        if(meta.lower){
-          const lower=await decode('lower'),both=control('canvas');
-          both.width=main.width;both.height=main.height;
-          const ctx=both.getContext('2d');
-          ctx.globalAlpha=.55;ctx.drawImage(lower,0,0,both.width,both.height);
-          ctx.globalAlpha=1;ctx.drawImage(main,0,0);
-          result.lower=make(lower,sites.filter(([site])=>map!=='de_nuke'||site==='B'));
-          if(map==='de_nuke')result.main.sites=sites.filter(([site])=>site==='A');
-          result.both=make(both,sites);
-        }
-        // Use a stable camera on both floors. Fit the opaque map, not the texture margins.
-        const preview=control('canvas'),n=160;
-        preview.width=n;preview.height=n;
-        const ctx=preview.getContext('2d');ctx.drawImage((result.both||result.main).image,0,0,n,n);
-        const pixels=ctx.getImageData(0,0,n,n).data;
-        let minX=n,minY=n,maxX=0,maxY=0;
-        for(let j=0;j<n;j++)for(let i=0;i<n;i++)if(pixels[(j*n+i)*4+3]>60){
-          minX=Math.min(i,minX);maxX=Math.max(i,maxX);minY=Math.min(j,minY);maxY=Math.max(j,maxY);
-        }
-        if(maxX>minX&&maxY>minY){
-          extent[0]={x:x+radius*minX/n,y:y-radius*minY/n};
-          extent[1]={x:x+radius*(maxX+1)/n,y:y-radius*(maxY+1)/n};
-        }
-      }
-    }catch{result={reason:'unsupported'};}
+    const result=await loadOverview(map,post);
     if(generation!==current||!data)return;
     local=result;
     if(!local.main&&browse())layer='heat';
@@ -505,7 +468,8 @@ export function mapView(t,download,post,toTag){
     $('how').hidden=!browse();
     $('fixture').hidden=!isSample();
     $('backdrop').hidden=browse()||isSample()||!local?.main||Boolean(bg);
-    $('level').hidden=!useGame()||!local?.lower;
+    $('level').hidden=$('floorNote').hidden=!local||!Number.isFinite(split());
+    $('floorNote').textContent=t('floorHint')+(!Number.isFinite(local?.split)?' '+t('spotFallback'):'');
     $('labels').parentElement.hidden=browse();
     $('custom').hidden=browse();
     sourceHint();
@@ -540,7 +504,7 @@ export function mapView(t,download,post,toTag){
     select($('place'),[['',t('anyLabel')],...unique([...source.map(p=>p.place),$('place').value]).map(k=>[k,place(k)])],$('place').value);
     select($('weapon'),[['',t('any')],['fire',t('allFire')],...unique([...data.grenades.map(p=>p.weapon),$('weapon').value]).filter(k=>k!=='fire').map(k=>[k,t(k)])],$('weapon').value);
     select($('base'),[['local',t('localMaps')],['observed',t('observedBase')]],$('base').value);
-    select($('floor'),[['both',t('bothFloors')],['main',t('upper')+' · Z ≥ '+local?.split],['lower',t('lower')+' · Z < '+local?.split]],$('floor').value);
+    select($('floor'),['both','main','lower'].map(key=>[key,floorLabel(data.map,key,t)]),$('floor').value);
     $('speed').setAttribute('aria-label',t('mapRate'));
     select($('period'),[['',t('oneTime')],['round',t('fullRound')],['match',t('fullMatch')]],$('period').value);
     applyRequest(request?.layer?request:null);
@@ -695,7 +659,7 @@ export function mapView(t,download,post,toTag){
   }
   function init(){
     root.innerHTML=layout;
-    board=radar($('canvas'),describe,setBox);
+    board=radar($('canvas'),describe,setBox,(x,y)=>setBox(pointBox(x,y)));
     $('draw').onclick=()=>arm(!drawing);
     $('clearbox').onclick=()=>setBox(null);
     $('base').onchange=()=>{heading();refresh();};

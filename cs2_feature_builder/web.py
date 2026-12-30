@@ -20,7 +20,18 @@ from .exports import validate as validate_template
 from .features import EXAMPLE, example_template, positions
 from .frames import NeedsDemo, parser_for, source
 from .maps import BASIC, COACH, PLACES
-from .recipe import RESERVED, check
+from .recipe import RESERVED, check, number
+
+
+def spot_points(data, fallback=()):
+    """Bounded visual context from already parsed data, never used to count."""
+    rows = data.get("datasets", {}).get("movement") or fallback
+    step = max(1, (len(rows) + 2999) // 3000)
+    return [
+        [row["x"], row["y"], row["z"], row.get("place")]
+        for row in rows[::step]
+        if all(number(row.get(k), -65536, 65536) for k in "xyz")
+    ]
 
 
 def validate(doc):
@@ -96,10 +107,12 @@ class Request(BaseHTTPRequestHandler):
             "/builder": ("builder.html", "text/html"),
             "/builder.css": ("builder.css", "text/css"),
             "/builder.js": ("builder.js", "text/javascript"),
+            "/availability.js": ("availability.js", "text/javascript"),
             "/studio.js": ("studio.js", "text/javascript"),
             "/studio.css": ("studio.css", "text/css"),
             "/tactical.js": ("tactical.js", "text/javascript"),
             "/radar.js": ("radar.js", "text/javascript"),
+            "/spots.js": ("spots.js", "text/javascript"),
             "/report.js": ("report.js", "text/javascript"),
             "/tactical.css": ("tactical.css", "text/css"),
             "/events.js": ("events.js", "text/javascript"),
@@ -315,6 +328,7 @@ class Request(BaseHTTPRequestHandler):
                         "id": data["demo"],
                         "reads": stats,
                         "options": options,
+                        "spot_points": spot_points(data, candidates),
                         "names": {
                             pid: data.get("roster", {}).get(pid, pid)
                             for pid in options["player_id"]
@@ -327,6 +341,7 @@ class Request(BaseHTTPRequestHandler):
                 "id": data["demo"],
                 "reads": stats,
                 "dots": positions(data, doc),
+                "spot_points": spot_points(data),
                 "place_names": data.get("place_names", []),
                 "inventory": sorted(
                     {

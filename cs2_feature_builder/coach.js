@@ -51,15 +51,15 @@ export const coachLabels={
   distanceHow:['Select Enemy kill and Victim to nearest living ally. XYZ distance in game units cannot establish visibility or a trade opportunity.','选敌我击杀和受害者到最近存活队友。三维直线距离按游戏单位计算，无法判断视线、掩体或能否补枪。'],
   regionHow:['Choose CT, a place and 0–30 s. Entry requires a change from outside to inside. First presence includes players already there.','选 CT、区域和 0–30 秒。进入需要观察到从外到内的变化。起始时已在区域内，请选首次在场。'],
   intervalNote:['Counts and sums require the full range. Throw positions are measured at release. Damage is the raw game value, including overkill.','计数和合计需要完整区间。投掷地点取出手位置。伤害取游戏原始值，可能超过剩余血量。'],
-  triggerNote:['Negative offsets look back. The result is available at the later of the event and the snapshot. Damage includes utility hits.','偏移为负表示往回看。可用时点取触发与快照中较晚者。敌我伤害包含道具伤害。'],
+  triggerNote:['Negative offsets look back. Wait until both event and snapshot have occurred. Damage includes utility hits.','偏移为负表示往回看。触发事件和快照都发生后，才能确定结果。敌我伤害包含道具伤害。'],
   linkNote:['Only later ticks in this round count. A match gives 1, an expired window gives 0. Delay stays blank without a match.','只看本回合后续 tick，匹配记 1，窗口结束未匹配记 0。若统计间隔，无匹配时留空。'],
   distanceNote:['Straight-line XYZ distance in game units. Nearest ally excludes the victim. A wall can block line of sight.','三维直线距离，单位为游戏坐标。最近队友不含受害者本人。隔墙也可能很近，不能据此判断能否补枪。'],
   regionNote:['Living players sampled every 0.25 s. The final step stops at round end. A return requires the same player to leave and re-enter in one round.','每 0.25 秒采样存活选手，末段人秒最多计到回合结束。返回要求同一选手在同一局离开再进入，死亡不算离开。'],
-  roundDetail:['Field review · first demo','本列复盘 · 首份录像'],observed:['Known at','可用时刻'],resultValue:['Value','结果'],why:['Status','状态'],
+  roundDetail:['Field review · first demo','本列复盘 · 首份录像'],observed:['Known at','确定时间'],resultValue:['Value','结果'],why:['Status','状态'],
   ok:['Ready','可用'],no_event:['No event','未触发'],no_followup:['No match','无后续匹配'],ended:['Ended early','提前结束'],
   incomplete:['Incomplete','回合不全'],missing_tick:['Missing sample','缺少采样'],no_ally:['No living ally','无存活队友'],
   before_freeze:['Before start','早于开局'],empty:['No players','无人符合'],missing_input:['Missing input','输入缺失'],math_error:['Math error','计算错误'],no_opening:['No opener','无首杀'],
-  reviewHint:['Run preview for values, timing and missing reasons. Later values stay out of Features.','运行预览后查看数值、可用时刻和留空原因。标为「截止后」的值不进入特征表。'],
+  reviewHint:['Run preview to see values, when they became known and why some are missing. Late values are for review only.','运行预览后查看结果、确定时间和留空原因。预测截止后才知道的值仅供复盘。'],
   chooseRegion:['Select a specific region first.','请先选择具体区域。'], examplePlace:['the chosen area','所选区域'],
 };
 const $=id=>document.getElementById(id);
@@ -113,7 +113,7 @@ export function coachGuide(doc,place,t,add) {
   $('coachAdd').onclick=()=>add(examples);
 }
 
-export function coachEditor(f,doc,values,boxes,t,update,showFirst) {
+export function coachEditor(f,doc,values,boxes,t,update,showFirst,mapButton,autoZones) {
   const root=$('coachSettings');
   root.replaceChildren();
   root.hidden=!coachKinds.includes(f.kind);
@@ -142,6 +142,7 @@ export function coachEditor(f,doc,values,boxes,t,update,showFirst) {
     const el=control(title,id,'input');
     el.type='number';el.step=step;el.min=low;el.max=high;el.value=obj[key]??'';
     el.oninput=()=>{obj[key]=el.value===''?null:Number(el.value);update(false);};
+    return el;
   }
   function zone(obj,prefix,title,required=false) {
     const group=control('district',prefix+'-group');
@@ -149,11 +150,13 @@ export function coachEditor(f,doc,values,boxes,t,update,showFirst) {
     locationMenu({map:doc.map,obj,group,input,values,t,required,box:true,boxes,doc,
       select:(value,viewOnly)=>{
       if(viewOnly)return update(true,true);
+      autoZones.delete(obj);
       if(value.startsWith('#copy-')) {
         const source=doc.fields[Number(value.slice(6))];
         if(!source?.box)return update(true);
         delete obj.place;obj.box=source.box.slice();obj.box_name=source.box_name||source.id;
       } else if(value==='#box') {
+        delete obj.box_name;
         delete obj.place;obj.box=[-1000,1000,-1000,1000,-1000,1000];
       } else {
         delete obj.box;delete obj.box_name;
@@ -163,9 +166,23 @@ export function coachEditor(f,doc,values,boxes,t,update,showFirst) {
       update(true);
     }});
     if(!group.parentElement.hidden)grid.append(text('p',t('scopeHint'),'placeScope'));
+    if(required)grid.append(mapButton(obj,'coach-'+prefix+'-map',t(title)));
     if(obj.box) {
-      for(const [i,key] of ['X min','X max','Y min','Y max','Z min','Z max'].entries())
-        num(obj.box,i,key,prefix+'-axis'+i,-65536,65536);
+      const parent=grid;
+      if(autoZones.has(obj)){
+        const details=text('details','','spotNumbers');
+        grid=text('div','');
+        details.append(text('summary',t('spotAdvanced')),grid);
+        parent.append(details);
+      }
+      for(const [i,key] of ['X min','X max','Y min','Y max','Z min','Z max'].entries()){
+        const input=num(obj.box,i,key,prefix+'-axis'+i,-65536,65536);
+        if(i>=4)input.addEventListener('input',()=>{
+          autoZones.delete(obj);
+          $('coach-'+prefix+'-map').querySelector('.spotFloor')?.remove();
+        });
+      }
+      grid=parent;
     }
   }
   function event(key) {
@@ -188,12 +205,14 @@ export function coachEditor(f,doc,values,boxes,t,update,showFirst) {
     location.append(text('summary',t('optionalPlace')+' · '+(active?zoneLabel(obj,t):t('allLocations'))));
     grid=text('div','','grid');
     location.append(grid);
-    outer.append(location);
+    const target=obj.event==='grenades'?'throwPlace':isCombat?obj.location||'actor':'eventZone';
+    outer.append(mapButton(obj,'coach-'+key+'-map',t(target)),location);
     if(active&&isCombat)menu(obj,'location',['actor','victim'],'location',key+'-location',null,true);
     zone(obj,key,obj.event==='grenades'?'throwPlace':'eventZone');
     if(active){
       const clear=text('button',t('clearZone'),'wide');
       clear.onclick=()=>{
+        autoZones.delete(obj);
         delete obj.box;delete obj.box_name;delete obj.place;delete obj.location;
         update(true);
       };

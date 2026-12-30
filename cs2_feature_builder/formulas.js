@@ -6,7 +6,7 @@ export const formulaLabels={
   formulaTitle:['What this formula means','公式含义'],
   actualValues:['Worked example','代入本局数值'],
   needPreview:['Run a preview to see a worked example from the first demo.','运行预览后显示首份录像中的一局算式。'],
-  noCalculation:['No complete example in the first demo. Check Availability.','首份录像没有可代入的完整回合，请查看「可用时点」。'],
+  noCalculation:['No complete example in the first demo. Check When & why.','首份录像没有可代入的完整回合，请查看「何时知道 / 为何留空」。'],
   formulaLater:['This example uses values known after the cutoff.','该局使用了截止后才知道的值。'],
   missingRef:['Check the expression and earlier column names.','请检查表达式和前面引用的列名。'],
   conditionHelp:['1 means the rule holds, 0 means it does not. Missing inputs leave a blank.','条件成立记 1，不成立记 0。缺少输入时留空。'],

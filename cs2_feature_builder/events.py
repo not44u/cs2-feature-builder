@@ -236,8 +236,11 @@ def validate(doc):
     allowed = {"round", "side", "player_id", "place"} | tracking.EXTRA.get(kind, set())
     if kind == "firsts":
         allowed = {"event", "scope", "round", "side", "player_id"}
-    elif "weapon" in fields:
-        allowed.add("weapon")
+    else:
+        if {"x", "y", "z"}.issubset(fields):
+            allowed.update(("box", "box_name"))
+        if "weapon" in fields:
+            allowed.add("weapon")
     if kind != "loadouts":
         allowed.update(("from_s", "to_s"))
     check(
@@ -286,6 +289,10 @@ def project(doc, data):
         if not f.get("from_s", -math.inf) <= row["time_s"] <= f.get("to_s", math.inf):
             continue
         if f.get("side", "any") not in ("any", row["side"]):
+            continue
+        # Visits need the entire track to determine entry and exit. Those
+        # rows are already segmented by this box in tracking.visits.
+        if "box" in f and kind != "visits" and not tracking.region_of(row, f["box"]):
             continue
         if any(
             f.get(key) and f[key] != row.get(key)

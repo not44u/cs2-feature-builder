@@ -15,6 +15,62 @@ class EventTests(unittest.TestCase):
         self.doc = events.template("grenades")
         self.data = exports.sample(self.doc)
 
+    def test_spot_filters_release_even_when_coordinates_are_not_exported(self):
+        self.doc["columns"] = ["event_id"]
+        self.doc["filters"] = {
+            "weapon": "fire",
+            "box_name": "B",
+            "box": [-10, 10, -10, 10, -65536, -495.000001],
+        }
+        base = dict(
+            self.data["datasets"]["grenades"][0],
+            weapon="molotov",
+            x=10,
+            y=-10,
+            effect_z=-400,
+        )
+        self.data["datasets"]["grenades"] = [
+            dict(base, z=-600, event_id="lower"),
+            dict(base, z=-495, effect_z=-600, event_id="upper"),
+            dict(base, z=None, event_id="unknown"),
+            dict(base, z=-600, x=11, event_id="outside"),
+        ]
+        self.assertEqual(events.project(self.doc, self.data), [{"event_id": "lower"}])
+        self.doc["filters"]["box"][-2:] = [-495, 65536]
+        self.assertEqual(events.project(self.doc, self.data), [{"event_id": "upper"}])
+
+    def test_spot_validation_and_event_tables(self):
+        area = [-15, 15, -25, 25, -500, 500]
+        for bad in [
+            {"box_name": "No box"},
+            {"box": area, "box_name": "a\nb"},
+            {"box": area, "box_name": "a" * 41},
+            {"box": area, "place": "Ramp"},
+            {"box": area[:-1]},
+            {"box": [1, 2, 3, 4, 6, 5]},
+            {"box": [0, 1, 2, 3, 4, True]},
+        ]:
+            with self.subTest(filters=bad), self.assertRaises(ValueError):
+                events.validate(dict(self.doc, filters=bad))
+        for kind in events.FIELDS:
+            doc = events.template(kind)
+            doc["filters"].update(box=area, box_name="B")
+            if kind == "firsts":
+                with self.assertRaises(ValueError):
+                    events.validate(doc)
+            else:
+                events.validate(doc)
+
+    def test_spot_preview_uses_bounded_anonymous_context(self):
+        from cs2_feature_builder.web import spot_points
+
+        row = {"x": 0, "y": -4, "z": -400, "place": "Ramp", "player_id": "private"}
+        data = {"datasets": {"movement": [row] * 6100}}
+        points = spot_points(data)
+        self.assertLessEqual(len(points), 3000)
+        self.assertEqual(points[0], [0, -4, -400, "Ramp"])
+        self.assertEqual(spot_points({}, [dict(row, z=None)]), [])
+
     def test_fire_example_and_stable_ids(self):
         fire = exports.load_template(Path("examples/fire.json"))
         rows = events.project(fire, self.data)

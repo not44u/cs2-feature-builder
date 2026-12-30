@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 export const labels = {
   ...firstLabels,
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.3 preview 4','v1.3 本地预览 4'],
+  previewVersion:['v1.3 preview 5','v1.3 本地预览 5'],
   clearRange:['Clear seconds','清空秒数'],autoStart:['Round start','自动取开局'],autoEnd:['Round end','自动取结束'],
   emptyTimes:['Leave both seconds blank for the full selected round, or all rounds when none is selected.','起止秒数都留空时，按所选回合查整小局。回合选「不限」则查整场比赛。'],
   periodRoundNote:['Full round · change Round to choose another.','整小局 · 可在「回合」下拉框切换局号。'],
@@ -88,7 +88,7 @@ function action(label,fn) {
   button.onclick=fn;
   return button;
 }
-export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes, showFirst) {
+export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes, showFirst, mapButton, autoZones) {
   const kind=doc.dataset, f=doc.filters, root=$('eventEditor');
   const first=kind==='firsts';
   const title=key=>nameOf(key,kind,lang,f.event);
@@ -163,28 +163,55 @@ export function eventsEditor(doc, spec, lang, t, dirty, choices, boxes, showFirs
     player.add(new Option(f.player_id,f.player_id));
     player.value=f.player_id;
   }
+  const useBox=box=>{
+    resetScope(f);
+    autoZones.delete(f);
+    delete f.place;
+    delete f.box_name;
+    if(box)f.box=box.slice();
+    else delete f.box;
+    dirty();eventsEditor(doc,spec,lang,t,dirty,choices,boxes,showFirst,mapButton,autoZones);
+  };
   if(kind==='visits') {
     const mode=control('region',t('area'),[['label',t('tag')],['box',t('box')]]);
     mode.value=f.box?'box':'label';
-    const useBox=box=>{
-      resetScope(f);
-      delete f.place;
-      if(box) f.box=box.slice();
-      else delete f.box;
-      dirty(); eventsEditor(doc,spec,lang,t,dirty,choices,boxes,showFirst);
-    };
     mode.oninput=()=>useBox(mode.value==='box'?[-1000,1000,-1000,1000,-500,-300]:null);
     if(boxes.length) {
       const choose=control('reuse',t('fromBox'),[['','—'],...boxes.map((field,i)=>[i,field.box_name?field.box_name+' · '+field.id:field.id])]);
       choose.oninput=()=>{if(choose.value!=='') useBox(boxes[Number(choose.value)].box);};
     }
   }
+  if(!first){
+    const launch=el('div','','spotLaunch');
+    const target=grenades?'throwPlace':combat?'actor':kind==='visits'?'area':'eventPlace';
+    launch.append(mapButton(f,'event-pickSpot',t(target)));
+    if(f.box){
+      const clear=action(t('spotClear'),()=>useBox(null));
+      clear.id='event-clearSpot';launch.append(clear);
+    }
+    launch.append(el('p',t(grenades?'spotThrow':kind==='visits'?'spotVisit':'spotWithin')));
+    inputs.append(launch);
+  }
   if(f.box) {
+    let fields=inputs;
+    if(autoZones.has(f)){
+      const details=el('details','','spotNumbers');
+      fields=el('div');
+      details.append(el('summary',t('spotAdvanced')),fields);
+      inputs.append(details);
+    }
     for(const [i,title] of ['X min','X max','Y min','Y max','Z min','Z max'].entries()){
       const label=el('label'), n=el('input');
       n.type='number'; n.step='any'; n.id='filter-axis'+i; n.value=f.box[i];
-      n.oninput=()=>{f.box[i]=n.value===''?null:Number(n.value);dirty();};
-      label.append(el('span',title),n); inputs.append(label);
+      n.oninput=()=>{
+        f.box[i]=n.value===''?null:Number(n.value);
+        if(i>=4){
+          autoZones.delete(f);
+          $('event-pickSpot').querySelector('.spotFloor')?.remove();
+        }
+        dirty();
+      };
+      label.append(el('span',title),n); fields.append(label);
     }
   } else if(!first) {
     control('group',t('district'));

@@ -1,4 +1,4 @@
-# 战术分析与数据集 · v1.3 本地预览 4
+# 战术分析与数据集 · v1.3 本地预览 5
 
 [English](#english) · [中文首页](README.zh-CN.md) · [原有字段指南](FIELDS.zh-CN.md)
 
@@ -20,9 +20,11 @@
 4. 选「组合条件」再切换 Nuke。默认条件是开局 20 秒 CT 铁板至少 2 人、CT 外场正好 1 人。六个演示回合中第 1、5、6 局符合。第 3 局在 14 秒结束，无法观测。可以组合 1–6 个人数条件，选择全部或任一成立。任一输入缺失时整条条件留空。
 5. 表格上方可以选择胜方或回合。按胜方对比事件时显示记录占比，站位及装备显示对应均值，条件显示各组成立比例。这些统计只能说明样本内的关联。
 
-位置来自 `last_place_name`。只有同一回合、同一队员、同一阵营且间隔恰为 0.25 秒的两条存活采样发生已知标签变化时，才生成「从 A 移动到 B」。时间是首次观测到新标签的时间。标签可能滞后，也可能覆盖多处掩体。缺帧不连线，无法从粗略的 B 包点标签推断后点、棺材位等精确点位。可在经典 Tag 给已有坐标设置 XYZ 范围。
+位置来自 `last_place_name`。只有同一回合、同一队员、同一阵营且间隔恰为 0.25 秒的两条存活采样发生已知标签变化时，才生成「从 A 移动到 B」。时间是首次观测到新标签的时间。标签可能滞后，也可能覆盖多处掩体。缺帧不连线，无法从粗略的 B 包点标签推断后点、棺材位等精确点位。可在经典 Tag 用[地图选点](TACTICAL.md#在地图上选楼层和位置)单独定义要统计的区域。
 
 ## 用同一问题导出训练样本
+
+「经典 Tag」保留每小局的记录，便于检查提前结束和超过截止时间的情况。「数据集构建」只保留预测时仍在进行的回合。两处都能用「何时知道 / 为何留空」检查数值何时确定。用[合成示例对照三张表](FIELDS.zh-CN.md#读懂结果表)。
 
 ![逐回合、逐队员和坐标表](media/dataset.zh-CN.png)
 
@@ -48,6 +50,8 @@
 - 切换工作区可复用已有缓存。缺少的快照或事件表会要求使用原始录像。批量文件较多时可分批处理，预览只展示前 100 行，ZIP 会包含全部匹配行。复盘昵称只在本地进程和自选的复盘导出里使用。自定义字段名、点位名与配方也可能包含敏感信息，分享前请检查。
 
 ## English
+
+Use **When & why** to check when a field could be known and why it is blank. Classic Tag retains early finishes for review. Dataset builder keeps only rounds still live at the prediction cutoff. To select a precise spot, open a field in Classic Tag, choose **Choose on map**, select a floor and click or drag. Return to Dataset builder to include the edited field.
 
 ### Full periods
 

@@ -125,6 +125,15 @@ def validate_snapshot(f):
             and (not text or text.isprintable()),
             f"Invalid / 无效 {key}",
         )
+    validate_box(f)
+    check(
+        f.get("agg", "count") in ("count", "sum", "mean", "min", "max", "median", "std")
+        and f.get("metric", "current_equip_value") in METRICS,
+        "Invalid metric / 聚合无效",
+    )
+
+
+def validate_box(f):
     if "box_name" in f:
         name = f["box_name"]
         check(
@@ -145,11 +154,6 @@ def validate_snapshot(f):
             and all(a < b for a, b in zip(bounds[::2], bounds[1::2])),
             "Use a place OR an ordered XYZ box / 请选择标签或有效的三维框",
         )
-    check(
-        f.get("agg", "count") in ("count", "sum", "mean", "min", "max", "median", "std")
-        and f.get("metric", "current_equip_value") in METRICS,
-        "Invalid metric / 聚合无效",
-    )
 
 
 def validate(doc):

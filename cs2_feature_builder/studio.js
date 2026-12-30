@@ -1,6 +1,7 @@
 // Guided review and reproducible, cutoff-bounded exports share the builder transport.
 import {placeLabels,placeName} from './rounds.js';
 import {describeField,formulaMeaning} from './formulas.js';
+import {timingHeader,timingStatus,cutoffText,resultText} from './availability.js';
 
 const $=id=>document.getElementById(id);
 const tr=(en,zh)=>document.documentElement.lang==='zh-CN'?zh:en;
@@ -27,7 +28,7 @@ const tableNames=()=>({
   features:tr('Round features','逐回合特征'),players:tr('Player rounds','逐队员汇总'),
   positions:tr('Position series','坐标时间序列'),events:tr('Events','事件明细'),
   transitions:tr('Place changes','地点变化'),grid:tr('3D cells','空间网格'),
-  labels:tr('Outcome labels','胜负标签'),timing:tr('Availability audit','时点审核'),
+  labels:tr('Outcome labels','胜负标签'),timing:tr('When & why','何时知道 / 为何留空'),
   dictionary:tr('Field dictionary','字段字典')
 });
 const groupNames=()=>({
@@ -317,7 +318,9 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
     };
     const tools=row(node('h2','',tr('Choose output tables','选择数据表')),button('ml-import',tr('Import template','导入模板'),()=>importFile.click(),'push'),
       importFile,button('ml-save',tr('Save template','保存模板'),share));
-    panel.append(tools,groups,controls);
+    const how=node('p','',cutoffText(model.cutoff,true));
+    controls.querySelector('#ml-cutoff').addEventListener('input',()=>{how.textContent=cutoffText(model.cutoff,true);});
+    panel.append(tools,groups,controls,how);
     if(getPreset(map).excludedMatch){
       panel.append(node('p','stWarning',tr('Match totals stay in Classic Tag → Period totals. They are excluded from training.','整场比赛的统计保留在「经典 Tag → 时段汇总」，不会加入训练表。')));
     }
@@ -429,13 +432,16 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
     panel.append(tabs);
     const schema=results[0].schema;
     if(tab==='dictionary'){
-      panel.append(grid([tr('Table','表'),tr('Column','字段'),tr('Meaning','含义'),tr('Type','类型'),tr('Unit','单位'),tr('Role','角色'),tr('Available','可用时点')],
+      panel.append(grid([tr('Table','表'),tr('Column','字段'),tr('Meaning','含义'),tr('Type','类型'),tr('Unit','单位'),tr('Role','角色'),tr('Known at','何时知道')],
         schema.map(k=>[names[k.table],k.column,tr(k.en,k.zh),k.type,k.unit,k.role,k.availability]),true));
     }else{
       const columns=schema.filter(s=>s.table===tab);
       const rows=results.flatMap((r,i)=>r.tables[tab].map(p=>({...p,demo:'D'+String(i+1).padStart(3,'0')}))).slice(0,100);
       if(['timing','labels'].includes(tab))panel.append(node('p','stWarning',tr('Do not train on these columns.','这些列不得作为模型输入。')));
-      panel.append(grid(columns.map(k=>k.column),rows.map(p=>columns.map(k=>p[k.column])),false,columns.map(k=>tr(k.en,k.zh)+' · '+k.unit)));
+      if(tab==='timing'){
+        panel.append(node('p','stWarning',resultText('timing',last.cutoff)));
+        panel.append(grid(columns.map(k=>timingHeader(k.column)),rows.map(p=>columns.map(k=>k.column==='status'?timingStatus(p.status,t):p[k.column])),true,columns.map(k=>k.column)));
+      }else panel.append(grid(columns.map(k=>k.column),rows.map(p=>columns.map(k=>p[k.column])),false,columns.map(k=>tr(k.en,k.zh)+' · '+k.unit)));
       if(!rows.length)panel.append(node('p','stWarning',t('emptyResult')));
     }
     const format=menu('ml-format','Format',{parquet:'Parquet',csv:'CSV',xlsx:'Excel'},fmt,v=>{fmt=v;});

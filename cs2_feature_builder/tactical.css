@@ -9,6 +9,9 @@
 #tm-coords{font-size:12px;color:var(--mint)}
 #tm-canvas{display:block}
 #tm-base,#tm-floor{max-width:100%}
+#tm-floorNote{margin:0 14px 9px;font-size:13px;line-height:1.5}
+#tm-level{color:var(--mint);font-size:13px}
+#tm-floor{border-color:#387261;background:#1a3832;color:var(--mint);height:34px;font-size:13px}
 #tm-layers{gap:4px}
 .tm-periods{margin:8px 0}
 .tm-periods button{padding:5px 2px;font-size:12px}

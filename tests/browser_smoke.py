@@ -338,7 +338,7 @@ def coach_checks(page, directory):
     expect(page.locator("#reviewNote")).to_contain_text("0.25")
     page.fill("#cutoff", "20")
     page.click("#run")
-    expect(page.locator("#reviewGrid")).to_contain_text("Later")
+    expect(page.locator("#reviewGrid")).to_contain_text("Known later")
     expect(page.locator("tbody tr:first-child td:last-child")).to_have_text("—")
     page.select_option("#coach-region-group", "*")
     page.select_option("#coach-region-place", "#box")

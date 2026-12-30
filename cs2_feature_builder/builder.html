@@ -35,13 +35,17 @@
     <span id="source"></span>
     <label class="row"><span data-t="map"></span><select id="map"></select></label>
     <label class="row" id="presetLabel"><span data-t="preset"></span><select id="preset"></select></label>
-    <label class="row"><span data-t="cutoff"></span><input id="cutoff" type="number" min="0" max="300" step="any"> s</label>
+    <label class="row"><span data-t="cutoff"></span><input id="cutoff" type="number" min="0" max="300" step="any" aria-describedby="cutoffHint"> s</label>
     <div class="push row">
       <select id="saved"></select>
       <button id="save" data-t="save"></button>
       <button id="import" data-t="import"></button><input id="json" type="file" accept=".json" hidden>
       <button id="share" data-t="share"></button>
     </div>
+  </div>
+  <div id="cutoffIntro" hidden>
+    <span id="cutoffHint"></span>
+    <details><summary data-t="explainCutoff"></summary><p data-t="cutoffExample"></p></details>
   </div>
   <section id="parsePanel" hidden>
     <div class="row progressLine">
@@ -116,6 +120,7 @@
         <p data-t="nameHelp" id="nameHint"></p>
         <div id="coachSettings" hidden></div>
         <div id="snapshot">
+          <div class="spotLaunch"><button id="pickSpot" class="spotButton"></button><p data-t="spotIntro"></p></div>
           <div class="grid">
             <label><span data-t="at"></span><input id="at" type="number" min="0" max="300" step="any"></label>
             <label><span data-t="side"></span><select id="side"></select></label>
@@ -127,7 +132,10 @@
             <label id="zoneLabel" class="wide" hidden><span data-t="zoneName"></span><input id="box_name" maxlength="40" autocomplete="off"></label>
             <label id="metricLabel" class="wide"><span data-t="metric"></span><select id="metric"></select></label>
           </div>
-          <div id="bounds"></div>
+          <details id="positionNumbers" hidden>
+            <summary data-t="spotAdvanced"></summary>
+            <div id="bounds"></div>
+          </details>
           <details id="placeBrowser" hidden>
             <summary id="placeCount"></summary>
             <div id="placeGroups"></div>
@@ -195,8 +203,9 @@
         <button id="download" data-t="download"></button>
       </div>
     </div>
-    <div id="preview"></div>
     <p id="help"></p>
+    <p id="cellInfo" role="status" hidden></p>
+    <div id="preview"></div>
   </section>
   <footer class="row"><span data-t="privacy"></span><span class="push">demoparser2 0.42.2 · MIT</span></footer>
 </main>

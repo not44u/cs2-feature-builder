@@ -1,6 +1,6 @@
 # CS2 Feature Builder
 
-**Local v1.3 preview 4** · [Full round and full match](WORKSPACES.md#full-periods) · [Tactical analysis and Dataset builder](WORKSPACES.md#english) · [2D radar and region selection](TACTICAL.md#tactical-map). Select **Classic Tag → Round features → + Full round** or **+ Full match**. Try [the six-round example](examples/periods.json). The public download still contains v1.2.
+**Local v1.3 preview 5** · [Reading the results](#rules-and-timing) · [Picking a floor and a spot](TACTICAL.md#tactical-map) · [Full round and full match](WORKSPACES.md#full-periods) · [Tactical analysis and Dataset builder](WORKSPACES.md#english). In **Classic Tag → Round features**, click a value or dash for an explanation. Use **Choose on map** to set a location without typing coordinates. The public download still contains v1.2.
 
 [简体中文说明](README.zh-CN.md) · [Download v1.2 for Windows x64](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [Release notes](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 
@@ -124,14 +124,14 @@ Click a formula in the field list or click its column header to inspect the inpu
 ### Choose a location precisely
 
 - **Find a game label.** On Nuke, **Area → Outside** offers `Outside`, `Garage` and `Silo`. The group organizes the menu. Choosing Garage counts only `Garage`. To combine all three, create one column per label and sum them. Choose **All labels** for the full list or a custom value. [See the menu](locations.png)
-- **Separate floors or cover positions.** The game can retain a player's previous label after departure. Select `ct_banana_20s`, click **Define a spot**, hover to inspect the round and XYZ, then drag an XY box to create a column. Check Z bounds, name the spot and save the template. Box membership is independent of the game label. Calibrate against a real demo of the same map version. Practice coordinates are fictional and individual cover boundaries are not built in.
+- **Separate floors or cover positions.** In preview 5, duplicate a field and use **Choose on map**. On Nuke, try **Lower · B → Zoom to B**, click or drag and choose **Use this area → Run preview**. The floor sets the height automatically. Save the template to reuse the area. **Define a spot** still works on the scatter plot. Box membership is independent of the game label. Check a real demo of the same map version. Practice coordinates are fictional and individual cover boundaries are not built in.
 - **Change maps.** Nuke, Inferno, Mirage, Dust2, Ancient, Anubis, Train, Overpass and Vertigo each have [Basic and Coach presets](MAPS.md). Basic has 8 fields with a 20 s cutoff. Coach has 10 with a 30 s cutoff. All nine have synthetic tests. Vertigo still needs a real-demo check. Use the [general template](examples/general.json) for other maps or mixed batches.
 
 ### Look back from an engagement
 
 Choose **Inferno → Coach** or import the [Inferno coach template](examples/coach-inferno.json). Select a coach field to review each round of the first successful demo, including when the result became available and why a cell is blank. To keep existing fields, append the five coach examples from the field guide. That raises the cutoff to at least 30 s.
 
-- **Round 1.** The first enemy hit on a victim at Banana occurs at 8 s. `ct_before_banana_hit` looks back two seconds and finds zero CTs there at 6 s. The trigger is only known at 8 s. Lower the cutoff to 7 s, run again and find this zero in **Later**.
+- **Round 1.** The first enemy hit on a victim at Banana occurs at 8 s. `ct_before_banana_hit` looks back two seconds and finds zero CTs there at 6 s. The trigger is only known at 8 s. Lower the cutoff to 7 s, run again and find this zero in **Known after 7 s**.
 - **Round 1.** CT occupancy at Banana in the first 30 seconds is **44.5 player-seconds** in `ct_banana_person_s`. Two players present for one second contribute two player-seconds.
 - **Round 2.** A player takes damage at 17 s, dies at 18 s and is traded at 25 s. `hit_to_kill_5s` is 1 because the same victim died within five seconds of the hit. `trade_5s` is 0 because it took seven seconds to kill the opener.
 
@@ -183,6 +183,12 @@ The CLI accepts multiple paths and searches folders recursively. Round mode defa
 
 ## Rules and timing
 
+Suppose you predict the winner 20 seconds after freeze end. In preview 5, **Known by 20 s** includes the Ramp count at that instant. **Known after 20 s** holds later results, such as the complete number of throws in a round that ends at 56 s. **When & why** records when each value became known or why it is missing. Click a value or dash in either results table to inspect it. Export keys stay the same. For full-period review use **Period totals** and the [six-round example](examples/periods.json).
+
+![Round 3 ends at 14 s, so the 20 s count is blank](media/timing.png)
+
+Snapshot and loadout reads exclude players explicitly flagged as team coaches. Dead competitors remain in the lineup. Older caches with more than five people on a side require the source demo to refresh affected observations. Unresolved lineup problems still leave the affected aggregates blank.
+
 The [v1 JSON template](examples/nuke.json) targets 64-tick competitive 5v5 CS2 demos. Use 1–64 unique column names starting with an ASCII letter followed by letters, digits or underscores, up to 40 characters. Avoid Python keywords and reserved output columns such as `demo`, `map` and `round`. Templates can be up to 128 KiB. Use the same game version and coordinate system when comparing maps.
 
 | Field kind | Definition |
@@ -228,7 +234,7 @@ The editor attempts to read map names from demo headers. Check the map and resel
 
 **Why are there zero rows or blank values?**
 
-Check that at least one demo succeeded. Clear the player, location and round filters and click **Full match** (**All times** in v1.2), then reapply filters individually. For round columns check **Availability** and **Later**. Labels are case-sensitive. Suggestions may come from warmup or another file. Keep missing observations separate from observed zeros.
+Check that at least one demo succeeded. Clear the player, location and round filters and click **Full match** (**All times** in v1.2), then reapply filters individually. For round columns click a dash or check **When & why**. Labels are case-sensitive. Suggestions may come from warmup or another file. Keep missing observations separate from observed zeros.
 
 **Can I use detail rows to predict an earlier outcome?**
 

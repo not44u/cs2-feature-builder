@@ -19,7 +19,7 @@ export const roundLabels={
   splitZone:['Define a spot','细分点位'], focusBox:['Zoom to spot','放大点位'], resetPlot:['Full view','返回全图'],
   splitHint:['Drag to add a new XYZ column. The original stays intact. Check the round and coordinates against the demo.','拖框新增一列，保留原字段。悬停看回合和坐标，请对照录像确认点位。'],
   tagPlotHint:['Use Define a spot to zoom in and add a column. Dragging here edits the current field.','点「细分点位」放大并新增一列。直接在全图拖框会修改当前字段。'],
-  zoneHint:['XYZ only, including boundaries. Refine height with Z. Saving the template keeps the name and bounds.','按 XYZ 单独统计，含边界。用 Z 限定高度，保存模板会保留点位名和范围。'],
+  zoneHint:['Uses the selected area and height, including edges. Save the template to reuse this spot.','按所选范围和高度统计，包含边界。保存模板后可复用点位名称和范围。'],
   reuseZone:['Copy a spot in this template','复用本模板的点位'],
   noPoints:['No live positions with this label at this time. Try another time.','此时没有该标签的存活选手坐标，可换个时刻。'],
   fullList:['The template already has 64 fields.','已达到 64 个字段的上限。'],
@@ -29,7 +29,7 @@ export const roundLabels={
   snapQuestion:['At 30 s, how many living Ts are in {place}?','第 30 秒，{place}有几名存活的 T？'],
   snapInput:['Pick {id} under Column name or click Add this snapshot. For manual setup choose Player snapshot, 30 s after freeze (0–300 s), T, Alive and Count.','在「列名」下拉选 {id} 或点「添加示例快照」。手动设置时选「选手快照」，冻结结束后填 30（0–300 秒），选 T、存活、人数。'],
   snapRule:['Choose Game label, an area and one exact label, or use All regions. For a sum or mean, also select a measure.','选「游戏区域标签」，依次选所属大区、精确标签。统计全图就选「全图」。合计或平均还需选数值字段。'],
-  snapResult:['Set Feature cutoff to 30 s. The count is zero when no player matches. A round already over leaves a blank.','把「特征截止」设为 30 秒。符合的人数是结果，无人符合为 0，已结束的回合留空。'],
+  snapResult:['Set Prediction cutoff to 30 s. The count is zero when no player matches. A round already over leaves a blank.','把「预测截止时间」设为 30 秒。符合的人数是结果，无人符合为 0，已结束的回合留空。'],
   guideFormulaTitle:['2 · Formula / rule','2 · 公式 / 条件组合'],
   calcQuestion:['Do earlier columns meet a condition?','已有列的数值是否满足指定条件？'],
   calcAlive:['At 20 s, are at least four CTs and at most three Ts alive?','第 20 秒，是否至少 4 名 CT 存活且 T 最多剩 3 人？'],
@@ -44,8 +44,8 @@ export const roundLabels={
   tradeResult:['If a teammate of the first victim kills the opener in this round within the window, the result is 1. Otherwise 0. No opening kill leaves a blank.','首位受害者的队友在同回合窗口内击杀首杀者记 1，未补枪记 0。正好第 3 秒也计入，无首杀留空。'],
   tryAdd:['Add this snapshot','添加示例快照'], tryFormula:['Add this formula','添加示例公式'], tryTrade:['Add this trade','添加示例补枪'],
   alreadyAdded:['Column name already in use','该列名已存在'],
-  readRule:['Run preview and look at the last column. Check Later for observations after the cutoff and Availability for missing values. To review throws over a time range, use Grenades.','点「运行预览」，在「特征」表最右侧找新增列。晚于特征截止的值看「截止后」，空白原因看「可用时点」。查一段时间内的投掷明细请用「道具投掷」。'],
-  afterCutoff:['This time is after the cutoff. Open Later or raise the cutoff.','这个时刻晚于特征截止，请看「截止后」或调高截止秒数。'],
+  readRule:['Run the preview. Click a value or dash to see when it was known or why it is missing. To review individual throws use Grenades.','点「运行预览」，点击表中的数值或横线，查看何时确定或为什么为空。查每次投掷的明细请用「道具投掷」。'],
+  afterCutoff:['Some results may only be known after the cutoff. Check “Known after {s} s”.','部分结果可能在预测截止后才确定，请看「{s} 秒后才知道」。'],
   nameError:['Start with a letter. Use 1–40 letters, digits and underscores. Avoid reserved names.','请以英文字母开头，限 1–40 位英文字母、数字和下划线，避开保留字。'],
   duplicate:['Choose a different name. This one is already used.','已有同名字段，请换一个列名。'],
   firstRef:['Add an earlier field before writing a formula.','公式至少要引用一个前面的字段，请先建立基础列。'],
@@ -172,7 +172,7 @@ export function explain(doc,idx,t,reserved) {
   $('name').setAttribute('aria-invalid',String(Boolean(issue)));
   const timed=['interval','region'].includes(f.kind);
   $('ruleWarning').textContent=issue || (f.kind==='region' && !f.place && !f.box?t('chooseRegion'):
-    (f.kind==='snapshot' && f.at>doc.cutoff)||(timed && f.to_s>doc.cutoff)?t('afterCutoff'):
+    (f.kind==='snapshot' && f.at>doc.cutoff)||(timed && f.to_s>doc.cutoff)?t('afterCutoff').replace('{s}',doc.cutoff??'…'):
     ['trigger','snapshot'].includes(f.kind) && 'place' in f && !f.place?t('labelsMissing'):
     f.kind==='formula' && !idx?t('firstRef'):'');
   let summary;

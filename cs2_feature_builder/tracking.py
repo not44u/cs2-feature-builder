@@ -3,8 +3,8 @@
 import math
 from collections import defaultdict
 
-from .frames import RATE, silent
-from .recipe import check, number
+from .frames import COACH_TEAM, RATE, silent
+from .recipe import check, number, validate_box
 
 STEP = RATE // 4
 PAYMENT = ("matched", "no_debit", "shared_tick", "other", "unknown")
@@ -147,7 +147,6 @@ TYPES = {
 }
 EXTRA = {
     "movement": {"step_s"},
-    "visits": {"box"},
     "loadouts": {"at_s"},
     "bomb": {"action"},
     "purchases": {"item", "payment_status"},
@@ -161,16 +160,7 @@ def validate(kind, f):
             type(step) in (int, float) and step in (0.25, 0.5, 1, 2, 5),
             "Step / 采样间隔 0.25, 0.5, 1, 2, 5 s",
         )
-    if kind == "visits" and "box" in f:
-        box = f["box"]
-        check(
-            not f.get("place")
-            and isinstance(box, list)
-            and len(box) == 6
-            and all(number(n, -65536, 65536) for n in box)
-            and all(low < high for low, high in zip(box[::2], box[1::2])),
-            "Check XYZ bounds or clear the place filter / 请检查三维框范围，标签与框选二选一",
-        )
+    validate_box(f)
     if kind == "loadouts":
         check(number(f.get("at_s", 0)), "Loadout time / 装备快照 0–300 s")
     if kind == "purchases":
@@ -344,6 +334,7 @@ def read_samples(parser, data, offset=None):
     ]
     if offset is not None:
         props += [
+            COACH_TEAM,
             "current_equip_value",
             "balance",
             "armor_value",
@@ -353,6 +344,8 @@ def read_samples(parser, data, offset=None):
     df = parser.parse_ticks(props, ticks=sorted(select))
     out = []
     for raw in df.to_dict("records"):
+        if raw.get(COACH_TEAM) in (2, 3):
+            continue
         tick = int(raw["tick"])
         r = select.get(tick)
         if not r or raw.get("total_rounds_played") != r["round"] - 1:

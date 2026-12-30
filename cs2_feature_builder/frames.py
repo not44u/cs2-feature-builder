@@ -9,11 +9,13 @@ import re
 import tempfile
 import threading
 import zlib
+from collections import Counter
 from pathlib import Path
 
 from .recipe import check
 
 RATE = 64
+COACH_TEAM = "CCSPlayerController.m_iCoachingTeam"
 VERSION = "frames-1-demoparser2-0.42.2-64hz"
 SUFFIX = ".cs2cache.gz"
 # Reuse an existing v1 snapshot cache without moving or duplicating match data.
@@ -171,6 +173,21 @@ def target(r, f):
     return r["start"] + round(f["at"] * RATE)
 
 
+def legacy_lineups(data):
+    """Only re-read oversized sides cached before coaches were distinguished."""
+    keys = [
+        tick
+        for tick, people in data.get("frames", {}).items()
+        if any(n > 5 for n in Counter(p.get("team_num") for p in people).values())
+    ]
+    for key, rows in data.get("datasets", {}).items():
+        if key.startswith("loadouts-"):
+            counts = Counter((r["round"], r["side"]) for r in rows)
+            if any(n > 5 for n in counts.values()):
+                keys.append(key)
+    return keys
+
+
 def needed(data, doc):
     from .coach import dynamic_ticks
 
@@ -183,11 +200,16 @@ def needed(data, doc):
                 if r["end"] and target(r, f) < r["end"]
             )
     deaths = "deaths" not in data and any(f["kind"] == "trade" for f in doc["fields"])
-    missing_ticks = {t for t in ticks if str(t) not in data["frames"]}
+    stale = set(data.get("lineup_refresh", ()))
+    missing_ticks = {
+        t for t in ticks if str(t) not in data["frames"] or str(t) in stale
+    }
     for tick, needs_ids in dynamic_ticks(data, doc):
         players = data["frames"].get(str(tick))
-        if players is None or (
-            needs_ids and any("player_id" not in p for p in players)
+        if (
+            players is None
+            or str(tick) in stale
+            or (needs_ids and any("player_id" not in p for p in players))
         ):
             missing_ticks.add(tick)
     return sorted(missing_ticks), deaths
@@ -217,9 +239,15 @@ def extend(data, parser, ticks, deaths, progress=silent):
 
     if ticks:  # demoparser2 treats an empty list as ALL ticks.
         progress("snapshots", len(ticks))
-        rows = parser.parse_ticks(BASE + ["inventory"], ticks=ticks).to_dict("records")
+        rows = parser.parse_ticks(
+            BASE + ["inventory", COACH_TEAM], ticks=ticks
+        ).to_dict("records")
         frames = {str(t): [] for t in ticks}
         for row in rows:
+            # A coach may have the same team_num as the five competitors.
+            # Dead competitors still belong to the lineup.
+            if row.get(COACH_TEAM) in (2, 3):
+                continue
             key = str(row["tick"])
             if key not in frames or row.get("team_num") not in (2, 3):
                 continue
@@ -229,6 +257,9 @@ def extend(data, parser, ticks, deaths, progress=silent):
             p["inventory"] = None if missing(items) else list(items)
             frames[key].append(p)
         data["frames"].update(frames)
+        data["lineup_refresh"] = sorted(
+            set(data.get("lineup_refresh", ())) - frames.keys()
+        )
     if deaths:
         progress("trades")
         df = parser.parse_event(
@@ -306,6 +337,8 @@ def source(
         from . import coach, firsts, tracking
         from .events import NAME_FIELDS, extract, read_roster
 
+        if "lineup_refresh" not in data:
+            data["lineup_refresh"] = legacy_lineups(data)
         kind = doc.get("dataset")
         if tactical:
             from .tactics import SOURCES
@@ -330,7 +363,7 @@ def source(
                 and tables.get(key) == []
                 and not data.get("projectiles_checked")
             )
-            fresh = key not in tables or stale
+            fresh = key not in tables or stale or key in data["lineup_refresh"]
             if fresh:
                 if path is None:
                     raise NeedsDemo(NEED_SOURCE)
@@ -345,6 +378,8 @@ def source(
                 )
                 if source_kind == "grenades":
                     data["projectiles_checked"] = True
+                if key in data["lineup_refresh"]:
+                    data["lineup_refresh"].remove(key)
             elif source_kind == "grenades":
                 for row in tables[key]:
                     row.setdefault("throw_source", "grenade_thrown")

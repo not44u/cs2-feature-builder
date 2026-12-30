@@ -21,6 +21,73 @@ class FeatureTests(unittest.TestCase):
     def row(self, index=0):
         return compute(self.doc, self.data)["features"][index]
 
+    def test_coach_fix_refreshes_only_oversized_cached_lineups(self):
+        from cs2_feature_builder import events
+
+        tick = 11280
+        participants = [
+            dict(p, tick=tick, steamid=i + 1, **{frames.COACH_TEAM: 0})
+            for i, p in enumerate(self.data["frames"][str(tick)])
+        ]
+        people = participants + [
+            dict(
+                participants[0],
+                team_num=team,
+                steamid=100 + team,
+                is_alive=False,
+                **{frames.COACH_TEAM: team},
+            )
+            for team in (2, 3)
+        ]
+        self.data["frames"][str(tick)].extend(people[-2:])
+        self.data["datasets"] = {"loadouts-1280": [{"side": "CT", "round": 1}] * 6}
+        self.doc["fields"].append(
+            {"kind": "snapshot", "id": "dead", "at": 20, "life": "dead"}
+        )
+        parser = Mock()
+        parser.parse_ticks.return_value.to_dict.return_value = people
+        loadout = events.template("loadouts")
+        loadout["filters"]["at_s"] = 20
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            demo = home / "sample.dem"
+            demo.write_bytes(b"sample")
+            digest = frames.sha256(demo)
+            archive = home / (digest + frames.SUFFIX)
+            self.data.update(demo=digest, version=frames.VERSION)
+            frames.save(archive, self.data)
+
+            def load(doc, path):
+                return frames.source(doc, path, cache=home, factory=lambda _: parser)[0]
+
+            with self.assertRaises(frames.NeedsDemo):
+                load(self.doc, archive)
+            fresh = load(self.doc, demo)
+            self.assertEqual(parser.parse_ticks.call_args.kwargs["ticks"], [tick])
+            self.assertIn(frames.COACH_TEAM, parser.parse_ticks.call_args.args[0])
+            self.assertEqual(fresh["lineup_refresh"], ["loadouts-1280"])
+            row = compute(self.doc, load(self.doc, archive))["features"][0]
+            self.assertEqual((row["ct_ramp"], row["dead"]), (2, 2))
+            with self.assertRaises(frames.NeedsDemo):
+                load(loadout, archive)
+            fresh = load(loadout, demo)
+            self.assertEqual(fresh["lineup_refresh"], [])
+            self.assertIn(frames.COACH_TEAM, parser.parse_ticks.call_args.args[0])
+            rows = load(loadout, archive)["datasets"]["loadouts-1280"]
+            self.assertEqual(len(rows), 10)
+            self.assertTrue(all(r["team_equip"] is not None for r in rows))
+            self.assertEqual(parser.parse_ticks.call_count, 2)
+
+    def test_extra_unmarked_player_keeps_snapshot_unknown(self):
+        tick = 11280
+        squad = self.data["frames"][str(tick)]
+        rows = [dict(p, tick=tick) for p in squad + [squad[0]]]
+        parser = Mock()
+        parser.parse_ticks.return_value.to_dict.return_value = rows
+        frames.extend(self.data, parser, [tick], False)
+        self.assertIsNone(self.row()["ct_ramp"])
+        self.assertEqual(self.row()["t_ramp"], 0)
+
     def test_inferno_setup_and_later_snapshot(self):
         doc = example_template("de_inferno")
         doc["fields"].append(
