@@ -8,7 +8,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import coach, events, firsts, package, study, tactics, tracking
+from . import coach, events, firsts, overviews, package, study, tactics, tracking
 from .exports import (
     FORMATS,
     encode,
@@ -191,6 +191,7 @@ class Request(BaseHTTPRequestHandler):
             "/extract",
             "/demo-map",
             "/package",
+            "/local-radar",
         ):
             return self.send_body(404, {})
         host = self.headers.get("Host")
@@ -227,6 +228,11 @@ class Request(BaseHTTPRequestHandler):
                 )
                 payload = json.loads(self.rfile.read(size))
                 check(isinstance(payload, dict), "Invalid request / 请求无效")
+                if self.path == "/local-radar":
+                    check(
+                        set(payload) == {"map"}, "Expected a map ID / 只能传入地图标识"
+                    )
+                    return self.send_body(200, overviews.local_radar(payload["map"]))
                 doc = payload["template"]
                 validate(doc)
                 if self.path == "/validate":

@@ -4,6 +4,22 @@ import {placeName,mapTitle} from './rounds.js';
 
 export const mapWords={
   ...reportWords,
+  atlas:['Map overview','雷达底图'],
+  localMaps:['CS2 radar · this PC','本机 CS2 雷达'],
+  radarLoading:['Reading local radar…','正在读取本机雷达…'],
+  radarAbsent:['No local radar found. Showing observed positions.','未找到本机雷达，使用轨迹底图。'],
+  radarUnsupported:['Unavailable map or texture version. Showing observed positions.','地图或纹理版本不支持，使用轨迹底图。'],
+  nativeNote:['Check the installed map version against the demo. Game art is omitted from PNG exports.','请核对安装的地图与录像版本。导出 PNG 不含游戏底图。'],
+  atlasHint:['Zoom or draw a region. Choose a demo to see real positions.','可缩放、平移或框选区域。选择录像即可叠加实际站位。'],
+  atlasFixture:['The other layers use fictional samples on a separate backdrop.','当前未选录像。其他图层展示合成记录，使用独立的轨迹底图。'],
+  floor:['Floor','楼层'],upper:['Upper','上层'],lower:['Lower','下层'],bothFloors:['Both floors','全部楼层'],
+  mapBox:['Draw region','框选区域'],cancelBox:['Cancel drawing','取消框选'],boxClear:['Clear','清除'],
+  useRegion:['Add to Classic Tag','添加到经典 Tag'],boxClock:['Snapshot · s','快照秒数'],
+  boxHint:['Drag diagonally on the map. Set optional height bounds on the left.','在地图上沿对角线拖动，可在左侧设置高度范围。'],
+  boxFilter:['The box filters actor positions. Tag creates an alive count at one time with this box and side only.','选框按行动者位置筛选。转到 Tag 时仅带入选框、高度和阵营，统计指定时刻存活人数。'],
+  boxError:['Check the box, Z range and time (0–300 s).','请检查选框、高度范围与快照时间（0–300 秒）。'],
+  mapBase:['Backdrop','底图'],observedBase:['Observed paths','轨迹范围'],
+  mapRate:['Replay speed','播放倍速'],mapDrawing:['Selection','当前选区'],
   mapRound:['Round','回合'],
   playback:['Round replay','逐秒回放'],
   playHint:['Living positions every 0.25 s. Gaps are left empty. Select one round.','每 0.25 秒显示存活位置，缺失时不插值。单次播放一个回合。'],
@@ -43,7 +59,7 @@ export const mapWords={
   mapLocal:['Custom radar','自定义雷达图'],
   mapClear:['Clear image','移除底图'],
   mapHintMove:['Hover for coordinates · Drag to pan · Wheel to zoom','悬停看坐标 · 拖动平移 · 滚轮缩放'],
-  mapViewNote:['Filters apply to the actor at the time of the event. The backdrop uses all rounds in the selected height band.','筛选按行动者当时的位置计算。底图使用所选高度内全部回合的轨迹。'],
+  mapViewNote:['Filters apply to the actor. Local game art is for viewing only. The observed backdrop uses all rounds in the selected height band.','按行动者的位置筛选。本机雷达仅用于查看，轨迹底图取所选高度内全部回合的轨迹。'],
   mapObservations:['Position samples','位置采样数'],
   mapRounds:['Rounds with matches','符合条件的回合'],
   mapPeople:['Players','队员数'],
@@ -63,7 +79,7 @@ export const mapWords={
   mapCombat:['Solid = attacker. Ring = victim. First per round before filters. Includes utility.','实心点是攻击者，空心圈是受害者。先取每局首次再筛选，包含道具伤害。'],
   mapTradeNote:['First enemy kill per round. A trade needs a teammate to kill the opener within 5 s. Unknowns are excluded.','先取每局首个敌我击杀。队友在 5 秒内击杀首杀者算补枪，未知不计入分母。'],
   mapOcc:['Observed presence','区域人数走势'],
-  mapOccNote:['Mean observed living players per side at each second. Rounds must still be live and the side observed. Filters for time, round, place and Z apply.','每秒按仍在进行、观测到该阵营的回合计算平均存活人数。仅跟随时间、回合、地点和高度。'],
+  mapOccNote:['Mean observed living players per side at each second. Filters for time, round, place, box and height apply.','统计当秒仍在进行且有观测的回合。跟随时间、回合、地点、选框与高度。'],
   mapOff:['Unconfirmed','未确认'],
   mapTradeYes:['Traded','补枪成功'],
   mapTradeNo:['Untraded','未及时补枪'],
@@ -165,7 +181,7 @@ function presence(data,f){
     if(!side)continue;
     if(!side.has(p.round))side.set(p.round,0);
     if(side.get(p.round)==null)continue;
-    if((f.place&&!p.place)||(f.z&&!Number.isFinite(p.z))){side.set(p.round,null);continue;}
+    if((f.place&&!p.place)||(f.box&&!located(p))||(f.z&&!Number.isFinite(p.z))){side.set(p.round,null);continue;}
     if(f.spatial(p))side.set(p.round,side.get(p.round)+1);
   }
   const out=[];
@@ -211,7 +227,7 @@ function chart(canvas,series){
 }
 const layout=`
   <div class="tm-bar row"><div class="row" id="tm-layers"></div>
-    <div class="push row"><button id="tm-full" class="primary" data-v="fullReport"></button><button id="tm-png" data-v="mapPNG"></button><button id="tm-csv" data-v="mapCSV"></button></div>
+    <div class="push row tm-data"><button id="tm-full" class="primary" data-v="fullReport"></button><button id="tm-png" data-v="mapPNG"></button><button id="tm-csv" data-v="mapCSV"></button></div>
   </div>
   <dialog id="tm-dialog" aria-labelledby="tm-reportHeading"><div class="row">
     <h2 id="tm-reportHeading" data-v="fullReport"></h2>
@@ -222,19 +238,22 @@ const layout=`
    <aside class="panel tm-filters">
     <div class="row"><h2 data-v="mapFilters"></h2><button class="push" id="tm-reset" data-v="mapReset"></button></div>
     <label id="tm-file"><span data-v="mapDemo"></span><select id="tm-demo"></select></label>
-    <div class="tm-pair"><label><span data-v="mapRound"></span><select id="tm-round"></select></label>
+    <label id="tm-backdrop"><span data-v="mapBase"></span><select id="tm-base"></select></label>
+    <label id="tm-level" hidden><span data-v="floor"></span><select id="tm-floor"></select></label>
+    <div class="tm-pair"><label class="tm-data"><span data-v="mapRound"></span><select id="tm-round"></select></label>
       <label><span data-v="side"></span><select id="tm-side"></select></label></div>
-    <label><span id="tm-personTitle"></span><select id="tm-player"></select></label>
+    <label class="tm-data"><span id="tm-personTitle"></span><select id="tm-player"></select></label>
     <label id="tm-type"><span data-v="eventType"></span><select id="tm-weapon"></select></label>
-    <label><span data-v="mapPlace"></span><select id="tm-place"></select></label>
-    <div><div data-v="mapRange"></div><div class="tm-pair">
+    <label class="tm-data"><span data-v="mapPlace"></span><select id="tm-place"></select></label>
+    <div class="tm-data"><div data-v="mapRange"></div><div class="tm-pair">
      <input type="number" id="tm-from" min="0" step="any" placeholder="0">
      <input type="number" id="tm-to" min="0" step="any"></div></div>
     <div><div data-v="mapHeight"></div><div class="tm-pair">
      <input type="number" id="tm-low" step="any" placeholder="Z min">
      <input type="number" id="tm-high" step="any" placeholder="Z max"></div></div>
     <div id="tm-invalid" hidden data-v="mapInvalid" role="alert"></div>
-    <label class="tm-check"><input type="checkbox" id="tm-anon"><span data-v="mapNoName"></span></label>
+    <label class="tm-check tm-data"><input type="checkbox" id="tm-anon"><span data-v="mapNoName"></span></label>
+    <p id="tm-sourceHint"></p>
     <details id="tm-custom"><summary data-v="mapImport"></summary>
       <p data-v="mapRadarHint"></p><input type="file" id="tm-image" accept="image/png,image/jpeg,image/webp">
       <div class="tm-pair"><label>pos_x<input type="number" id="tm-ox" step="any"></label><label>pos_y<input type="number" id="tm-oy" step="any"></label></div>
@@ -245,12 +264,14 @@ const layout=`
    </aside>
    <section class="panel tm-board">
     <div class="row tm-head"><h2 id="tm-title"></h2><div class="push row">
+      <button id="tm-draw" data-v="mapBox"></button>
       <label class="tm-check"><input type="checkbox" checked id="tm-labels"><span data-v="mapLabels"></span></label>
       <button id="tm-minus" aria-label="Zoom out">−</button><button id="tm-plus" aria-label="Zoom in">+</button><button id="tm-fit" data-v="mapFit"></button>
     </div></div>
     <div id="tm-timeline" class="row" hidden>
      <button id="tm-play" data-v="mapPlay"></button><input type="range" id="tm-clock" step="0.25" min="0" value="0">
      <span id="tm-time"></span>
+     <select id="tm-speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>4×</option><option>8×</option></select>
     </div>
     <div class="tm-stage"><canvas id="tm-canvas"></canvas></div>
     <div id="tm-hover" class="tm-hover"></div>
@@ -258,8 +279,17 @@ const layout=`
       <p id="tm-note"></p><p id="tm-count"></p></div>
    </section>
    <aside class="tm-sidebar">
-    <section class="panel tm-card"><div class="tm-stats" id="tm-stats"></div><div id="tm-top"></div></section>
-    <section class="panel tm-card"><div class="row"><h2 data-v="mapOcc"></h2><span class="push ct">● CT</span><span class="t">● T</span></div>
+    <section id="tm-region" class="panel tm-card" hidden>
+      <div class="row"><h2 data-v="mapDrawing"></h2><button id="tm-clearbox" class="push" data-v="boxClear"></button></div>
+      <code id="tm-coords"></code>
+      <label><span data-v="zoneName"></span><input id="tm-boxName" maxlength="40" autocomplete="off"></label>
+      <label><span data-v="boxClock"></span><input id="tm-at" type="number" min="0" max="300" step="any" value="20"></label>
+      <button class="primary" id="tm-toTag" data-v="useRegion"></button>
+      <p id="tm-boxState" role="status" data-v="boxFilter"></p>
+    </section>
+    <section id="tm-how" class="panel tm-card" hidden><h2 data-v="workspaceMap"></h2><p data-v="atlasHint"></p><p id="tm-fixture" data-v="atlasFixture"></p></section>
+    <section class="panel tm-card tm-data"><div class="tm-stats" id="tm-stats"></div><div id="tm-top"></div></section>
+    <section class="panel tm-card tm-data"><div class="row"><h2 data-v="mapOcc"></h2><span class="push ct">● CT</span><span class="t">● T</span></div>
       <canvas id="tm-chart" width="600" height="245"></canvas>
       <div id="tm-chartTip"></div><p data-v="mapOccNote"></p>
     </section>
@@ -268,9 +298,9 @@ const layout=`
   <div class="tm-bottom row"><strong data-v="mapQuestion"></strong><button id="tm-fire" data-v="mapQFire"></button>
    <button id="tm-entry" data-v="mapQEntry"></button><button id="tm-trade" data-v="mapQTrade"></button>
    <span class="muted" data-v="mapViewNote"></span></div>
-  <section class="panel tm-log"><div class="heading row"><h2 data-v="mapCases"></h2><p data-v="mapHelp"></p></div><div id="tm-list"></div></section>
+  <section class="panel tm-log tm-data"><div class="heading row"><h2 data-v="mapCases"></h2><p data-v="mapHelp"></p></div><div id="tm-list"></div></section>
 `;
-export function mapView(t,download){
+export function mapView(t,download,post,toTag){
   const root=document.getElementById('tactical');
   let timer=null, ticks=null;
   function stop(){
@@ -296,23 +326,132 @@ export function mapView(t,download){
     timer=setInterval(()=>{
       if(input.valueAsNumber>=+input.max){stop();return;}
       input.stepUp();seek();
-    },250);
+    },250/parseFloat($('speed').value));
   }
   let layer='heat',board,items=[],data,shown,records=[],series=[],fileIds=[],bg=null,token=0;
+  let pending=null,local=null,generation=0,region=null,drawing=false;
   const isSample=()=>items[+$('demo').value]?.id==='sample';
   const isCombat=()=>['contact','opening'].includes(layer);
   const player=id=>!id?'—':!$('anon').checked&&data.roster[id]||id;
   const place=label=>placeName(label)||t('mapUnknown');
   const filterKeys=['round','side','player','weapon','place','from','to','low','high'];
+  const browse=()=>layer==='atlas';
+  const useGame=()=>local?.main&&(browse()||(!isSample()&&$('base').value==='local'));
+  const floor=()=>useGame()&&local.lower?$('floor').value:'';
+  const backing=()=>useGame()?local[floor()||'main']:browse()?null:bg;
+  function range(){
+    const lo=$('low').value===''?-65536:$('low').valueAsNumber;
+    const hi=$('high').value===''?65536:$('high').valueAsNumber;
+    // Source overviews split the two floors at a half-open altitude boundary.
+    return [Math.max(lo,floor()==='main'?local.split:-65536),
+      Math.min(hi,floor()==='lower'?local.split-0.000001:65536)];
+  }
+  function arm(value){
+    drawing=value;
+    board.selectBox(value);
+    $('draw').textContent=t(value?'cancelBox':'mapBox');
+    $('draw').setAttribute('aria-pressed',value);
+    if(value){stop();$('hover').textContent=t('boxHint');}
+    else describe(null);
+  }
+  function setBox(box){
+    region=box;
+    arm(false);
+    $('boxName').value='';
+    if(box){
+      $('place').value='';
+      $('at').value=layer==='playback'?$('clock').value:$('from').value!==''&&$('from').value===$('to').value?$('from').value:20;
+    }
+    refresh();
+  }
+  function regionControls(f){
+    $('region').hidden=!region;
+    if(!region)return;
+    const [x,u,y,v]=region,[a,b]=range();
+    $('coords').textContent='X '+x+' … '+u+'   Y '+y+' … '+v;
+    const at=$('at').valueAsNumber;
+    const ok=f.valid&&a<b&&a>=-65536&&b<=65536&&at>=0&&at<=300;
+    $('toTag').disabled=!ok;
+    $('boxState').textContent=t(ok?'boxFilter':'boxError');
+  }
+  function sourceHint(){
+    $('sourceHint').textContent=t(!local?'radarLoading':local.reason?local.reason==='missing'?'radarAbsent':'radarUnsupported':
+      useGame()?'nativeNote':isSample()?'atlasFixture':'mapViewNote');
+  }
+  async function readLocal(){
+    const current=++generation, map=data.map;
+    local=null;
+    sourceHint();
+    let result;
+    try{
+      const meta=map.startsWith('de_')?await post('/local-radar',{map}):null;
+      if(!meta?.main)result={reason:meta?.reason||'unsupported'};
+      else {
+        const {x,y,scale,sites,split}=meta;
+        const radius=1024*scale;
+        const extent=[{x,y},{x:x+radius,y:y-radius}];
+        const make=(image,marks)=>({image,x,y,scale,extent,native:true,sites:marks});
+        async function decode(key){
+          const img=new Image();
+          img.src='data:image/png;base64,'+meta[key];
+          await img.decode();
+          return img;
+        }
+        const main=await decode('main');
+        result={main:make(main,sites),split};
+        if(meta.lower){
+          const lower=await decode('lower'),both=control('canvas');
+          both.width=main.width;both.height=main.height;
+          const ctx=both.getContext('2d');
+          ctx.globalAlpha=.55;ctx.drawImage(lower,0,0,both.width,both.height);
+          ctx.globalAlpha=1;ctx.drawImage(main,0,0);
+          result.lower=make(lower,sites.filter(([site])=>map!=='de_nuke'||site==='B'));
+          if(map==='de_nuke')result.main.sites=sites.filter(([site])=>site==='A');
+          result.both=make(both,sites);
+        }
+        // Use a stable camera on both floors. Fit the opaque map, not the texture margins.
+        const preview=control('canvas'),n=160;
+        preview.width=n;preview.height=n;
+        const ctx=preview.getContext('2d');ctx.drawImage((result.both||result.main).image,0,0,n,n);
+        const pixels=ctx.getImageData(0,0,n,n).data;
+        let minX=n,minY=n,maxX=0,maxY=0;
+        for(let j=0;j<n;j++)for(let i=0;i<n;i++)if(pixels[(j*n+i)*4+3]>60){
+          minX=Math.min(i,minX);maxX=Math.max(i,maxX);minY=Math.min(j,minY);maxY=Math.max(j,maxY);
+        }
+        if(maxX>minX&&maxY>minY){
+          extent[0]={x:x+radius*minX/n,y:y-radius*minY/n};
+          extent[1]={x:x+radius*(maxX+1)/n,y:y-radius*(maxY+1)/n};
+        }
+      }
+    }catch{result={reason:'unsupported'};}
+    if(generation!==current||!data)return;
+    local=result;
+    if(!local.main&&browse())layer='heat';
+    if(local.main&&!bg)$('base').value='local';
+    setup();
+  }
+  function applyRequest(request){
+    if(!request)return;
+    layer=request.layer;
+    if(!isSample()&&layer==='atlas')layer='heat';
+    if(request.anon!=null)$('anon').checked=request.anon;
+    for(const [k,v] of Object.entries(request.filters||{})){
+      if(!filterKeys.includes(k))continue;
+      const el=$(k);
+      if(v&&el.tagName==='SELECT'&&![...el.options].some(option=>option.value===String(v)))el.append(new Option(v,v));
+      el.value=v;
+    }
+  }
   function clear(){
     stop();ticks=null;
+    generation++;local=null;region=null;drawing=false;
     token++;bg?.image.close();bg=null;data=null;shown=null;items=[];records=[];fileIds=[];series=[];
     board?.set(null);board=null;root.replaceChildren();
   }
   function describe(p,end=false,xy){
     if(!data)return;
     if(!p){
-      $('hover').textContent=xy?'X '+Math.round(xy[0])+'   Y '+Math.round(xy[1]):t('mapHintMove');
+      $('hover').textContent=xy?'X '+Math.round(xy[0])+'   Y '+Math.round(xy[1]):t(drawing?'boxHint':'mapHintMove');
       return;
     }
     const prefix=end?(isCombat()?'victim_':'effect_'):'';
@@ -323,32 +462,47 @@ export function mapView(t,download){
   }
   function filter(){
     const get=(id,fallback)=>$(id).value===''?fallback:$(id).valueAsNumber;
-    const from=get('from',0),to=get('to',Infinity),low=get('low',-Infinity),high=get('high',Infinity);
+    const from=get('from',0),to=get('to',Infinity),[low,high]=range();
     const round=+$('round').value,side=$('side').value,player=$('player').value;
-    const place=$('place').value,weapon=$('weapon').value,z=Number.isFinite(low)||Number.isFinite(high);
+    const place=$('place').value,weapon=$('weapon').value,z=low> -65536||high<65536;
     const altitude=p=>!z||Number.isFinite(p.z)&&p.z>=low&&p.z<=high;
-    const spatial=p=>(!place||p.place===place)&&altitude(p);
+    const spatial=p=>(!place||p.place===place)&&altitude(p)&&(!region||located(p)&&p.x>=region[0]&&p.x<=region[1]&&p.y>=region[2]&&p.y<=region[3]);
     const valid=from>=0&&to>=from&&low<=high&&!['from','to','low','high'].some(k=>$(k).validity.badInput);
     const accept=p=>valid&&(!round||round===p.round)&&(!player||player===p.player_id)&&(!side||side===p.side)&&
      p.time_s>=from&&p.time_s<=to&&spatial(p)&&(layer!=='grenades'||!weapon||
       (weapon==='fire'?['molotov','incgrenade','fire'].includes(p.weapon):weapon===p.weapon));
-    return {valid,from,to,low,high,round,side,place,player,weapon,z,accept,spatial,altitude};
+    return {valid,from,to,low,high,round,side,place,player,weapon,z,accept,spatial,altitude,box:region};
   }
   function reset(){
     for(const k of filterKeys)$(k).value='';
+    region=null;arm(false);$('floor').value='both';$('clock').value=0;
     board.reset();
   }
   function legend(){
     const box=$('legend');
     box.replaceChildren();
+    if(browse())return;
     if(layer==='heat')box.append(control('span',t('mapLow')),control('i',null,'tm-scale'),control('span',t('mapHigh')));
     else box.append(control('span','● CT','ct'),control('span','● T','t'));
   }
   function heading(){
-    $('layers').replaceChildren(...layers.map(key=>{
+    root.classList.toggle('tm-atlas',browse());
+    $('draw').disabled=browse()&&!local?.main;
+    $('how').hidden=!browse();
+    $('fixture').hidden=!isSample();
+    $('backdrop').hidden=browse()||isSample()||!local?.main||Boolean(bg);
+    $('level').hidden=!useGame()||!local?.lower;
+    $('labels').parentElement.hidden=browse();
+    $('custom').hidden=browse();
+    sourceHint();
+    $('layers').replaceChildren(...(local?.main||browse()?['atlas',...layers]:layers).map(key=>{
       const b=control('button',t(key));
       b.id='tm-'+key;b.setAttribute('aria-pressed',String(layer===key));
-      b.onclick=()=>{layer=key;heading();refresh();};return b;
+      b.onclick=()=>{
+        if(isSample()&&browse()!==(key==='atlas'))reset();
+        if(key==='atlas')reset();
+        layer=key;heading();refresh();
+      };return b;
     }));
     $('timeline').hidden=layer!=='playback';
     $('round').options[0].disabled=layer==='playback';
@@ -357,10 +511,10 @@ export function mapView(t,download){
     $('personTitle').textContent=t(isCombat()?'actor':layer==='grenades'?'thrower':'mapPlayer');
     $('title').textContent=mapTitle(data.map,t)+' · '+t(layer);
     $('canvas').setAttribute('aria-label',$('title').textContent);
-    $('note').textContent=t(({heat:'mapSample',routes:'mapTrack',playback:'playHint',grenades:'mapEffect',contact:'mapCombat',opening:'mapTradeNote'})[layer]);
+    $('note').textContent=t(({atlas:'atlasHint',heat:'mapSample',routes:'mapTrack',playback:'playHint',grenades:'mapEffect',contact:'mapCombat',opening:'mapTradeNote'})[layer]);
     legend();
   }
-  function setup(){
+  function setup(request=null){
     select($('demo'),items.map((r,i)=>[i,fileIds[i]]),items.indexOf(shown));
     $('file').hidden=items.length<2;
     select($('round'),[['',t('anyRound')],...Object.keys(data.rounds).map(k=>[k,'R'+k])],$('round').value);
@@ -368,14 +522,18 @@ export function mapView(t,download){
     const source=[...data.positions,...data.grenades,...data.opening,...data.contact];
     const names=unique(source.map(p=>p.player_id)),used=new Set(),duplicates=new Set();
     for(const id of names){if(used.has(player(id)))duplicates.add(player(id));used.add(player(id));}
-    select($('player'),[['',t('anyPlayer')],...names.map(id=>[id,player(id)+(duplicates.has(player(id))?' · '+id:'')])],$('player').value);
-    select($('place'),[['',t('anyLabel')],...unique(source.map(p=>p.place)).map(k=>[k,place(k)])],$('place').value);
-    select($('weapon'),[['',t('any')],['fire',t('allFire')],...unique(data.grenades.map(p=>p.weapon)).filter(k=>k!=='fire').map(k=>[k,t(k)])],$('weapon').value);
+    select($('player'),[['',t('anyPlayer')],...unique([...names,$('player').value]).map(id=>[id,player(id)+(duplicates.has(player(id))?' · '+id:'')])],$('player').value);
+    select($('place'),[['',t('anyLabel')],...unique([...source.map(p=>p.place),$('place').value]).map(k=>[k,place(k)])],$('place').value);
+    select($('weapon'),[['',t('any')],['fire',t('allFire')],...unique([...data.grenades.map(p=>p.weapon),$('weapon').value]).filter(k=>k!=='fire').map(k=>[k,t(k)])],$('weapon').value);
+    select($('base'),[['local',t('localMaps')],['observed',t('observedBase')]],$('base').value);
+    select($('floor'),[['both',t('bothFloors')],['main',t('upper')+' · Z ≥ '+local?.split],['lower',t('lower')+' · Z < '+local?.split]],$('floor').value);
+    $('speed').setAttribute('aria-label',t('mapRate'));
+    applyRequest(request?.layer?request:null);
     $('to').placeholder=String(data.max);
     $('demo').title=fileIds[items.indexOf(shown)];
     for(const [k,l] of [['from','from_s'],['to','to_s'],['low','min'],['high','max']])$(k).setAttribute('aria-label',t(l));
     root.querySelectorAll('[data-v]').forEach(el=>el.textContent=t(el.dataset.v));
-    heading();refresh();
+    arm(drawing);heading();refresh();
   }
   function stats(){
     const groups=summary(layer,records,t);
@@ -427,17 +585,23 @@ export function mapView(t,download){
     stop();ticks=null;
     if(layer==='playback'&&!$('round').value&&$('round').options.length>1)$('round').selectedIndex=1;
     const f=filter(),source=data[layer]||data.positions;
-    records=source.filter(f.accept);
+    records=browse()?[]:source.filter(f.accept);
+    regionControls(f);
     const rows=records.filter(located);
     $('invalid').hidden=f.valid;
     $('png').disabled=!rows.length;
     $('csv').disabled=!records.length;
     $('count').textContent=t('mapped')+' '+rows.length+' / '+records.length+
       (rows.length!==records.length?' · '+t('mapUnsure'):'')+(data.incomplete?' · '+t('unfinished')+' '+data.incomplete:'');
-    $('origin').textContent=t(isSample()?'mapDemoOnly':bg?'mapLocal':'mapFootprint');
-    board.set({layer,rows:layer==='playback'?[]:rows,name:player,context:data.positions.filter(p=>located(p)&&f.altitude(p)),extent:data.extent,
-      labels:$('labels').checked,background:bg,empty:t('mapEmpty')});
+    $('origin').textContent=t(useGame()?'localMaps':isSample()?'mapDemoOnly':bg?'mapLocal':'mapFootprint');
+    board.set({layer,rows:layer==='playback'?[]:rows,name:player,context:browse()?[]:data.positions.filter(p=>located(p)&&f.altitude(p)),extent:data.extent,
+      labels:$('labels').checked,background:backing(),box:region,empty:t('mapEmpty')});
     describe(null);
+    if(browse()){
+      $('count').textContent=local?.main?[mapTitle(data.map,t),floor()?$('floor').selectedOptions[0].text:'','scale '+local.main.scale].filter(Boolean).join('  ·  '):t('radarLoading');
+      $('list').replaceChildren();
+      return;
+    }
     series=f.valid?presence(data,f):[];
     chart($('chart'),series);
     if(layer==='playback'){
@@ -468,10 +632,10 @@ export function mapView(t,download){
     write('CS2 Feature Builder    /    '+$('title').textContent,32,49,32,'#72edc1');
     const range=layer==='playback'?$('time').textContent:seconds(f.from)+' – '+seconds(Math.min(f.to,data.max));
     const filters=[f.round?'R'+f.round:t('anyRound'),f.side||t('anySide'),f.player?player(f.player):'',placeName(f.place)||t('anyLabel'),
-      layer==='grenades'&&f.weapon?(f.weapon==='fire'?t('allFire'):t(f.weapon)):'',range,f.z?'Z '+$('low').value+' … '+$('high').value:''];
+      layer==='grenades'&&f.weapon?(f.weapon==='fire'?t('allFire'):t(f.weapon)):'',range,f.z?'Z '+f.low+' … '+f.high:'',region?$('coords').textContent:''];
     write(filters.filter(Boolean).join('   /   '),32,90);
-    c.drawImage($('canvas'),26,116);
-    write($('origin').textContent,1132,156,20,'#ffbe74',312);
+    board.copyTo(c,26,116);
+    write(useGame()?t('mapFootprint'):$('origin').textContent,1132,156,20,'#ffbe74',312);
     for(const [i,[label,value]] of summary(layer,records,t).entries()){
       write(label,1132,216+101*i,20,'#a4bbcb',315);
       write(value,1132,260+101*i,32,'#ffffff',315);
@@ -507,12 +671,26 @@ export function mapView(t,download){
       if(id!==token){image.close();return;}
       if(image.width!==image.height||image.width>4096){image.close();throw Error();}
       bg?.image.close();bg={x,y,scale,image};
-      $('imageError').textContent='';refresh();
+      $('imageError').textContent='';heading();refresh();
     }catch{if(id===token)$('imageError').textContent=t('mapBadImage');}
   }
   function init(){
     root.innerHTML=layout;
-    board=radar($('canvas'),describe);
+    board=radar($('canvas'),describe,setBox);
+    $('draw').onclick=()=>arm(!drawing);
+    $('clearbox').onclick=()=>setBox(null);
+    $('base').onchange=()=>{heading();refresh();};
+    $('floor').onchange=refresh;
+    $('speed').onchange=()=>{if(timer){stop();toggle();}};
+    $('at').oninput=()=>regionControls(filter());
+    $('toTag').onclick=()=>{
+      if(!region)return;
+      const f=filter();
+      regionControls(f);
+      if($('toTag').disabled)return;
+      stop();
+      toTag({map:data.map,at:$('at').valueAsNumber,box:[...region,...range()],side:f.side,name:$('boxName').value.trim()});
+    };
     $('clock').oninput=()=>{stop();seek();};
     $('play').onclick=toggle;
     $('full').onclick=()=>{
@@ -531,13 +709,13 @@ export function mapView(t,download){
     $('minus').onclick=()=>board.magnify(.8);
     $('plus').onclick=()=>board.magnify(1.25);
     for(const k of [...filterKeys,'labels'])$(k).oninput=refresh;
-    $('anon').onchange=setup;
+    $('anon').onchange=()=>setup();
     $('reset').onclick=()=>{reset();refresh();};
     $('demo').onchange=()=>{
-      reset();clearImage();shown=items[+$('demo').value];data=getData(shown.tactical);setup();
+      reset();clearImage();shown=items[+$('demo').value];data=getData(shown.tactical);readLocal();setup();
     };
     $('apply').onclick=importImage;
-    $('remove').onclick=()=>{clearImage();refresh();};
+    $('remove').onclick=()=>{clearImage();heading();refresh();};
     $('chart').onpointermove=e=>{
       const rect=$('chart').getBoundingClientRect();
       const i=Math.round(((e.clientX-rect.left)/rect.width*600-45)/525*(series.length-1));
@@ -554,15 +732,18 @@ export function mapView(t,download){
       };
     }
   }
-  return {clear,show(results,files,known,busy){
+  return {clear,request(value){pending=value;},show(results,files,known,busy){
     if(!results.length){
       clear();root.textContent=busy?t('mapWait'):t('emptyResult');return;
     }
     if(!board)init();
     if(!shown||!results.includes(shown)){
-      items=results;shown=items[0];data=getData(shown.tactical);
+      items=results;shown=items.find(item=>item.id===pending?.id)||items[0];data=getData(shown.tactical);
       fileIds=items.map(item=>files.find(file=>known.get(file)===item.id)?.name||item.id);
+      if(!isSample()&&browse())layer='heat';
+      if(pending?.anon!==undefined)$('anon').checked=pending.anon;
+      readLocal();
     }
-    setup();
+    setup(pending);pending=null;
   }};
 }

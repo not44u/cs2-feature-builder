@@ -1,8 +1,8 @@
-# 两个工作区 · v1.3 本地预览 2
+# 战术分析与数据集 · v1.3 本地预览 3
 
 [English](#english) · [中文首页](README.zh-CN.md) · [原有字段指南](FIELDS.zh-CN.md)
 
-完整解压后打开 `CS2-Feature-Builder.exe`。保持终端打开，切换到中文。默认的 Inferno 六局演示完全由合成数据构成。示例动作和坐标用于演示不同的数据表，不能推断真实比赛路线。旧版各个单表和公式页面保留在「高级编辑器」。此版本的主要入口没有 2D 地图。
+完整解压后打开 `CS2-Feature-Builder.exe`。保持终端打开，切换到中文。默认的 Inferno 六局演示完全由合成数据构成。示例动作和坐标用于演示不同的数据表，不能推断真实比赛路线。旧版各个单表和公式页面保留在「经典 Tag」。[2D 地图与框选区域](TACTICAL.md) 可以查看本机雷达并将区域转成新字段。下方工作区截图来自预览 2，预览 3 的顶栏已增加地图入口。
 
 ## 先从一名队员开始
 
@@ -14,7 +14,7 @@
 4. 选「组合条件」再切换 Nuke。默认条件是开局 20 秒 CT 铁板至少 2 人、CT 外场正好 1 人。六个演示回合中第 1、5、6 局符合。第 3 局在 14 秒结束，无法观测。可以组合 1–6 个人数条件，选择全部或任一成立。任一输入缺失时整条条件留空。
 5. 表格上方可以选择胜方或回合。按胜方对比事件时显示记录占比，站位及装备显示对应均值，条件显示各组成立比例。这些统计只能说明样本内的关联。
 
-位置来自 `last_place_name`。只有同一回合、同一队员、同一阵营且间隔恰为 0.25 秒的两条存活采样发生已知标签变化时，才生成「从 A 移动到 B」。时间是首次观测到新标签的时间。标签可能滞后，也可能覆盖多处掩体。缺帧不连线，无法从粗略的 B 包点标签推断后点、棺材位等精确点位。可在高级编辑器给已有坐标设置 XYZ 范围。
+位置来自 `last_place_name`。只有同一回合、同一队员、同一阵营且间隔恰为 0.25 秒的两条存活采样发生已知标签变化时，才生成「从 A 移动到 B」。时间是首次观测到新标签的时间。标签可能滞后，也可能覆盖多处掩体。缺帧不连线，无法从粗略的 B 包点标签推断后点、棺材位等精确点位。可在经典 Tag 给已有坐标设置 XYZ 范围。
 
 ## 用同一问题导出训练样本
 
@@ -43,7 +43,7 @@
 
 ## English
 
-Choose **Tactical analysis** for readable actions, **Dataset builder** for numerical observations and **Advanced editor** for the original tables, custom XYZ regions and formulas. Run the extracted executable and leave its console open. The opening six rounds are synthetic.
+Choose **Tactical analysis** for readable actions, **Dataset builder** for numerical observations and **Classic Tag** for the original tables, custom XYZ regions and formulas. Run the extracted executable and leave its console open. The opening six rounds are synthetic. The screenshots show preview 2. The top bar in preview 3 also links to [2D map and drawn regions](TACTICAL.md#tactical-map).
 
 ![Synthetic player timeline](media/workspaces.png)
 
@@ -53,7 +53,7 @@ Choose **Tactical analysis** for readable actions, **Dataset builder** for numer
 
 ![Dataset preview and output options](media/dataset.png)
 
-Select round features, observed player totals, sampled positions, event rows, place transitions or occupied 3D cells. Multiple tables can be exported together. Open **Round rules and quick features** for equipment difference, HP median and population deviation, coordinate means and deviations, damage share and throw frequency. Changing the cutoff leaves existing measurement times fixed. Edit complex formulas in **Advanced editor**, then return to **Dataset builder**.
+Select round features, observed player totals, sampled positions, event rows, place transitions or occupied 3D cells. Multiple tables can be exported together. Open **Round rules and quick features** for equipment difference, HP median and population deviation, coordinate means and deviations, damage share and throw frequency. Changing the cutoff leaves existing measurement times fixed. Edit complex formulas in **Classic Tag**, then return to **Dataset builder**.
 
 Only rounds with a confirmed end strictly after the cutoff enter the dataset. Time starts at freeze end. Detail filters apply to events and arrivals. Throws omit later effects. Gaps break movement segments. Grid indices are the floor of world coordinates divided by the selected width. Absent cells cannot establish zero. Optional numeric columns keep raw values and add a CT flag and XYZ divided by 1024.
 

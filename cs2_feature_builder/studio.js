@@ -55,7 +55,7 @@ const downloadCSV=(headers,lines)=>{
   return new Blob(['\ufeff',[headers,...lines].map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
 };
 
-export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lock,getPreset,getCoach,editDoc}){
+export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lock,getPreset,getCoach,editDoc,showMap}){
   const root=$('studio'), out=$('studioOutput');
   let map,mode,q,model,last,view={},tab='features',fmt='parquet',page=0;
   const drafts=new Map(), questions=new Map(),seen=new Map();
@@ -283,7 +283,7 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
         const file=importFile.files[0];if(!file)return;
         if(file.size>131072)throw new Error(t('bad'));
         const doc=JSON.parse(await file.text());
-        if(doc?.workspace!=='dataset')throw new Error(tr('Choose a dataset template.json. Use Advanced for single-table templates.','请选择数据集的 template.json，单表模板请用高级编辑器导入。'));
+        if(doc?.workspace!=='dataset')throw new Error(tr('Choose a dataset template.json. Use Classic Tag for single-table templates.','请选择数据集的 template.json，单表模板请用经典 Tag 导入。'));
         await editDoc(doc);
       }catch(e){error(e);}
     };
@@ -299,7 +299,7 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
     panel.append(tools,groups,controls);
     if(has('features')){
       const details=node('details','stDetails');
-      const actions=row(button('ml-current',tr('Use current editor fields','使用高级编辑器当前字段'),()=>{model.fields=getPreset(map).fields;changed(true);}));
+      const actions=row(button('ml-current',tr('Use Classic Tag fields','使用经典 Tag 当前字段'),()=>{model.fields=getPreset(map).fields;changed(true);}));
       if(getCoach(map))actions.append(button('ml-coach',tr('Use coach preset','使用教练模板'),()=>{model.fields=getCoach(map).fields;changed(true);}));
       actions.append(button('ml-edit',tr('Edit fields & formulas','编辑字段和公式'),async()=>{
         try{await editDoc({map,version:1,cutoff:model.cutoff,fields:structuredClone(model.fields)});}
@@ -540,6 +540,16 @@ export function createStudio({t,download,post,dirty,run,changeWorkspace,error,lo
       }
       compare.prepend(node('p','',metric?tr('Condition rate by winning side','按胜方比较条件成立比例'):rounds?tr('Mean · ','平均 · ')+descriptors.at(-1):tr('Share of records by round winner','按胜方比较记录占比')));
     }
+    const spatial={utility:'grenades',moves:'routes',presence:'heat',timeline:'playback',
+      combat:q.event==='opener'?'opening':q.event==='contact'?'contact':null,trade:q.window===5?'opening':null}[key];
+    if(spatial)actions.append(button('review-map',tr('View on 2D map','查看 2D 地图'),()=>{
+      const chosen=view.player?.split('/');
+      const demo=results[chosen?Number(chosen[0]):Number(view.demo||1)-1];
+      showMap({layer:spatial,id:demo.id,anon:view.anon,filters:{
+        round:view.round||'',side:q.side==='any'?'':q.side,player:chosen?.[1]||'',place:q.place,weapon:q.weapon,
+        from:key==='presence'?q.at:q.from_s,to:key==='presence'?q.at:key==='trade'?'':q.to_s
+      }});
+    },'stConvert'));
     actions.append(button('review-convert',tr('Use in dataset →','转换为机器学习数据 →'),convert,'push stConvert'));
     panel.append(actions,compare);
     const limit=50;

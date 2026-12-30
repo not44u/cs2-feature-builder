@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 export const labels = {
   ...firstLabels,
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.3 preview 2','v1.3 本地预览 2'],
+  previewVersion:['v1.3 preview 3','v1.3 本地预览 3'],
   timeRange:['Time range · seconds','时间范围（秒）'],allTime:['All times','全部时段'],
   rosterHint:['Names come from the demo. Select ID columns instead to export anonymous data.','昵称取自录像，缺失时显示匿名编号。匿名导出请取消昵称列，改选 ID。'],
   movement:['Movement','移动轨迹'], visits:['Region visits','区域进出'], bomb:['Bomb','雷包事件'], loadouts:['Loadouts','装备快照'], purchases:['Item records','购买明细'],

@@ -1,6 +1,6 @@
 # CS2 Feature Builder
 
-**v1.3 本地预览 2** · [战术分析与数据集构建教程](WORKSPACES.md)。默认进入战术分析，选择「数据集构建」导出训练表。下方 v1.2 教程中的原有功能可在「高级编辑器」找到。预览 2 尚未公开发布。
+**v1.3 本地预览 3** · [战术分析与数据集](WORKSPACES.md) · [2D 地图与框选区域](TACTICAL.md)。顶部可切换「经典 Tag」使用下方 v1.2 教程中的字段与单表编辑器。预览 3 尚未公开发布。
 
 [English](README.md) · [下载 v1.2 Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 

@@ -1,7 +1,9 @@
 #modes{gap:4px}
 #modes button,.stNav button,.stTabs button{color:#b5c5d6;background:transparent;border-color:transparent;padding:7px 11px}
 #modes button[aria-pressed=true],.stNav button[aria-pressed=true],.stTabs button[aria-pressed=true]{background:#203b35;color:var(--mint);border-color:#326357}
-#modes #openEditor{font-size:13px;color:#aab8c6}
+#modes #openEditor{font-size:13px;border-left-color:#465463}
+#modes #openEditor:not([aria-pressed=true]){color:#b6c8da}
+#modes #dataset-tactical{font-weight:650}
 #modes button:hover,.stNav button:hover,.stTabs button:hover{border-color:var(--mint)}
 #studio,#studioOutput{display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
 .stAsk,.stData{display:grid;gap:17px;padding:17px 20px;grid-template-columns:minmax(0,1fr)}

@@ -14,7 +14,9 @@ import {roundLabels, mapNames, loadPlaces, canonicalMap, mapTitle, placeLabels, 
 
 const $ = id => document.getElementById(id);
 const words = {
-  workspaceReview:['Tactical analysis','战术分析'], workspaceData:['Dataset builder','数据集构建'], workspaceEditor:['Advanced editor','高级编辑器'],
+  workspaceReview:['Tactical analysis','战术分析'], workspaceData:['Dataset builder','数据集构建'], workspaceEditor:['Classic Tag','经典 Tag'], workspaceMap:['2D map','2D 地图'],
+  classicHint:['Classic field and event editor','原版标签、字段与公式编辑器'],
+  zoneAdded:['Region added to Classic Tag. Edit the snapshot or save the template.','已添加到经典 Tag。可修改采样时点、阵营或保存模板。'],
   ...mapWords,
   ...labels, ...progressLabels, ...roundLabels, ...coachLabels, ...formulaLabels, ...locationLabels, ...nameLabels,
   customValue:['Other…','其他…'], chooseOne:['Choose…','请选择…'],
@@ -69,9 +71,22 @@ const names = ['X min','X max','Y min','Y max','Z min','Z max'];
 const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
 let mapping = false;
-const tactics = mapView(t,download);
-let workspace=location.hash==='#tactical'||location.pathname==='/builder'?'':location.hash==='#dataset'?'dataset':'review';
-const studio=createStudio({t,download,post,dirty,run,changeWorkspace,error,lock,
+let previousEditor=null;
+const tactics = mapView(t,download,post,regionToTag);
+function initialMode(){
+  if(['#tactical','#classic'].includes(location.hash)||location.pathname==='/builder')return '';
+  if(location.hash==='#dataset')return 'dataset';
+  if(location.hash!=='#review'){
+    try{
+      const last=localStorage.getItem('cs2fb.home');
+      if(last==='classic')return '';
+      if(last==='dataset')return last;
+    }catch{}
+  }
+  return 'review';
+}
+let workspace=initialMode();
+const studio=createStudio({t,download,post,dirty,run,changeWorkspace,error,lock,showMap,
   getPreset:(map)=>structuredClone(draftFor(map,'rounds')),
   getCoach:map=>coaches[map]&&structuredClone(coaches[map]),
   editDoc:async doc=>{await useTemplate(doc);if(!doc.workspace)await changeWorkspace('');}});
@@ -222,11 +237,14 @@ function list() {
 function render() {
   const dataset=template.dataset;
   for(const [id,key] of [['openReview','review'],['openData','dataset'],['openEditor','']]){
-    $(id).setAttribute('aria-pressed',workspace===key);
+    $(id).setAttribute('aria-pressed',!mapping&&workspace===key);
     $(id).onclick=()=>changeWorkspace(key);
   }
   $('studio').hidden=$('studioOutput').hidden=!workspace;
-  $('datasets').hidden=Boolean(workspace);
+  $('openEditor').title=t('classicHint');
+  $('dataset-tactical').setAttribute('aria-pressed',mapping);
+  $('dataset-tactical').onclick=()=>showMap();
+  $('datasets').hidden=Boolean(workspace)||mapping;
   $('run').parentElement.hidden=mapping||Boolean(workspace);
   const title=mapTitle(template.map,t);
   $('example').textContent=title+' '+t('sample');
@@ -239,15 +257,14 @@ function render() {
     studio.render(workspace,template.map);
     return;
   }
-  const active=mapping?'tactical':dataset||'rounds';
-  $('datasets').replaceChildren(...['rounds',...(location.hash==='#tactical'?['tactical']:[]),'firsts',...Object.keys(catalog).filter(k=>k!=='firsts')].map(key=>{
+  const active=dataset||'rounds';
+  $('datasets').replaceChildren(...['rounds','firsts',...Object.keys(catalog).filter(k=>k!=='firsts')].map(key=>{
     const b=node('button',t(key)); b.id='dataset-'+key;
     b.setAttribute('aria-pressed',key===active);
     b.onclick=async()=>{
       if(running || key===active) return;
       if(key==='firsts')discardUnusedField();
-      if(key==='tactical')openMap(template.map);
-      else activate(draftFor(template.map,key));
+      activate(draftFor(template.map,key));
       await run();
     };
     return b;
@@ -742,8 +759,12 @@ async function changeWorkspace(key) {
   if(running||!template)return;
   if(workspace===key&&!mapping)return;
   if(!workspace&&key==='dataset'&&!template.dataset)studio.useFields(template);
+  try{localStorage.setItem('cs2fb.home',key||'classic');}catch{}
   workspace=key;
-  if(mapping)activate(draftFor(template.map,'rounds'));
+  if(mapping){
+    const saved=previousEditor?.doc.map===template.map?previousEditor:null;
+    activate(saved?.doc||draftFor(template.map,'rounds'),false,saved?.index);
+  }
   else {dirty();render();}
   await run();
 }
@@ -839,15 +860,39 @@ async function useTemplate(doc) {
   if(!doc.dataset)importedActive.add(doc.map);
   activate(structuredClone(doc));
 }
+async function showMap(request){
+  if(running||!template||mapping)return;
+  workspace='';
+  tactics.request(request||{layer:files.length?'heat':'atlas'});
+  openMap(template.map);
+  await run();
+}
+async function regionToTag({map,at,box,name,side}){
+  if(running||!mapping)return;
+  const doc=draftFor(map,'rounds');
+  if(doc.fields.length>=64)return error(new Error(t('fullList')));
+  let n=1;
+  while(doc.fields.some(f=>f.id==='zone_'+n))n++;
+  const f={kind:'snapshot',id:'zone_'+n,life:'alive',agg:'count',side:side||'any',at,box};
+  if(name)f.box_name=name;
+  doc.fields.push(f);
+  workspace='';
+  try{localStorage.setItem('cs2fb.home','classic');}catch{}
+  activate(doc,false,doc.fields.length-1);
+  await run();
+  if(!$('errors').textContent)$('note').textContent=t('zoneAdded');
+  $('list').lastElementChild?.scrollIntoView({block:'nearest'});
+}
 function openMap(map){
+  if(!mapping&&template)previousEditor={doc:template,index};
   activate({...structuredClone(catalog.movement.template),map},true);
 }
-function activate(doc,isMap=false) {
+function activate(doc,isMap=false,selection=0) {
   if(mapping)tactics.clear();
   mapping=isMap;
   focus=null;
   if(template?.map!==doc.map) {dots={};items=[];demoTags.clear();}
-  template=doc; index=0; table=doc.dataset || 'features'; suggestions={};
+  template=doc; index=selection; table=doc.dataset || 'features'; suggestions={};
   if(!mapping)drafts.set(draftKey(doc.map,doc.dataset),doc);
   dirty(); render();
 }

@@ -39,7 +39,7 @@ function footprint(c,points,project,scale,labels) {
     const item=record.cells.get(cell);
     item.hits++;item.x+=x;item.y+=y;
   }
-  for(const [expand,color] of [[4,'#385260'],[2,'#213745']]){
+  if(c)for(const [expand,color] of [[4,'#385260'],[2,'#213745']]){
     c.fillStyle=color;
     for(const [x,y] of bins.values())c.fillRect(x-step-expand,y-step-expand,2*(step+expand),2*(step+expand));
   }
@@ -82,11 +82,11 @@ function heat(c,rows,project) {
   }
   g.putImageData(paint,0,0);c.drawImage(grid,0,0,W,H);
 }
-function overlayNames(c,labels) {
+function overlayNames(c,labels,used=[]) {
   c.font='600 17px "Segoe UI","Microsoft YaHei",sans-serif';
   c.textAlign='center';c.textBaseline='middle';
-  const used=[];
-  for(const [text,x,y] of labels){
+  for(const [full,x,y] of labels){
+    const text=full.replace(/ \([a-zA-Z0-9_]+\)$/,'');
     const w=c.measureText(text).width+14;
     const cx=Math.min(W-w/2-12,Math.max(w/2+12,x)),cy=y-28;
     if(cy<50||cy>H-38||used.some(([a,b,s])=>Math.abs(cx-a)<(w+s)/2+6&&Math.abs(cy-b)<31))continue;
@@ -96,32 +96,71 @@ function overlayNames(c,labels) {
   }
 }
 
-export function radar(canvas,describe){
+// Keep names readable in a stack. Reserve all player dots before placing the first tag.
+function playerLabels(c,points,name){
+  const used=points.map(([x,y])=>[x,y,24]);
+  c.textAlign='center';c.textBaseline='middle';c.font='bold 17px "Segoe UI","Microsoft YaHei",sans-serif';
+  const chosen=[];
+  for(const [x,y,p] of points){
+    const label=name(p.player_id),color=sideColor(p.side);
+    const w=Math.min(c.measureText(label).width+12,156);
+    let best=Infinity,tx,ty;
+    for(const dy of [27,-27,0,56,-56,84,-84,112,-112,140,-140]){
+      for(const dx of [0,w/2+18,-w/2-18,w+32,-w-32]){
+        const a=Math.max(w/2+6,Math.min(W-w/2-6,x+dx)),b=Math.max(17,Math.min(H-17,y+dy));
+        const overlap=used.filter(([u,v,s])=>Math.abs(a-u)<(w+s)/2+4&&Math.abs(b-v)<25).length;
+        const cost=1000*overlap+Math.hypot(a-x,b-y);
+        if(cost<best){best=cost;tx=a;ty=b;}
+      }
+    }
+    used.push([tx,ty,w]);chosen.push({tx,ty,x,y,color,label,w});
+  }
+  for(const {x,y,tx,ty,color} of chosen)line(c,x,y,tx,ty,color+'ba',1.5);
+  for(const {tx,ty,x,y,color,label,w} of chosen){
+    circle(c,x,y,9,color,'#09141d');
+    c.fillStyle='#09141fee';c.beginPath();c.roundRect(tx-w/2,ty-11,w,22,4);c.fill();
+    c.fillStyle=color;c.fillText(label,tx,ty,w-10);
+  }
+  return used;
+}
+
+export function radar(canvas,describe,onBox){
   canvas.width=W;canvas.height=H;
   const c=canvas.getContext('2d');
-  let cache=null;
+  let cache=null,boxMode=false,outline=null;
   let zoom=1, panX=0,panY=0, data, drag, points=[],picked=null,project,inverse,frame=0;
   const coords=e=>{
     const rect=canvas.getBoundingClientRect();
     return [(e.clientX-rect.left)*W/rect.width,(e.clientY-rect.top)*H/rect.height];
   };
-  function draw(){
+  function draw(omitGame=false){
     if(!data)return;
     const {rows,context,layer,labels,background,fit}=data;
     const [cx,cy,base]=fit,scale=base*zoom;
     project=p=>[W/2+(p.x-cx)*scale+panX,H/2-(p.y-cy)*scale+panY];
     inverse=(x,y)=>[cx+(x-W/2-panX)/scale,cy-(y-H/2-panY)/scale];
-    if(cache&&cache.zoom===zoom&&cache.panX===panX&&cache.panY===panY){
+    if(!omitGame&&cache&&cache.zoom===zoom&&cache.panX===panX&&cache.panY===panY){
       c.drawImage(cache.image,0,0);
       renderPoints(rows,layer,cache.names,labels);
       return;
     }
     c.fillStyle='#0c141e';c.fillRect(0,0,W,H);
     const names=[];
-    footprint(c,context,project,scale,names);
-    if(background){
+    if(!background||omitGame)footprint(c,context,project,scale,names);
+    if(background&&!omitGame){
       const [x,y]=project(background),size=1024*background.scale*scale;
-      c.globalAlpha=.75;c.drawImage(background.image,x,y,size,size);c.globalAlpha=1;
+      c.save();
+      if(background.native)c.filter='brightness(1.28) saturate(0.72)';
+      c.globalAlpha=layer==='atlas'?1:.9;
+      c.drawImage(background.image,x,y,size,size);
+      c.restore();
+      for(const [site,u,v] of background.sites||[]){
+        const a=x+u*size,b=y+v*size;
+        circle(c,a,b,17,'#18222bd9','#ffd686');
+        c.fillStyle='#ffe19d';c.textAlign='center';c.textBaseline='middle';
+        c.font='bold 21px "Segoe UI"';c.fillText(site,a,b);
+      }
+      if(labels)footprint(null,context,project,scale,names);
     }
     const step=[10,20,50,100,200,500,1000,2000,5000,10000].find(k=>k*scale>=100)||20000;
     const [ox,oy]=project({x:0,y:0}),span=step*scale;
@@ -133,6 +172,7 @@ export function radar(canvas,describe){
     line(c,23,H-25,23+bar*scale,H-25,'#adbfce',2);
     for(const x of [23,23+bar*scale])line(c,x,H-32,x,H-20,'#adbfce');
     c.fillText(String(bar),24,H-46);
+    if(omitGame){renderPoints(rows,layer,names,labels);return;}
     const image=document.createElement('canvas');image.width=W;image.height=H;
     image.getContext('2d').drawImage(canvas,0,0);
     cache={image,names,zoom,panX,panY};
@@ -140,21 +180,13 @@ export function radar(canvas,describe){
   }
   function renderPoints(rows,layer,names,labels){
     points=[];
-    if(layer==='playback'&&labels)overlayNames(c,names);
     if(layer==='heat')heat(c,rows,project);
     const last=new Map();
     for(const p of rows){
       const [x,y]=project(p),col=sideColor(p.side);
       if(x>=0&&y>=0&&x<=W&&y<=H)points.push([x,y,p]);
       if(layer==='heat')continue;
-      if(layer==='playback'){
-        circle(c,x,y,10,col,'#07141f');
-        const label=data.name(p.player_id);
-        c.font='bold 17px "Segoe UI",sans-serif';c.textAlign='center';c.textBaseline='middle';
-        c.lineWidth=5;c.strokeStyle='#07141f';c.strokeText(label,x,y+22,150);
-        c.fillStyle=col;c.fillText(label,x,y+22,150);
-        continue;
-      }
+      if(layer==='playback')continue;
       if(layer==='routes'){
         const key=p.round+'|'+p.player_id;
         const prev=last.get(key);
@@ -174,33 +206,58 @@ export function radar(canvas,describe){
       circle(c,x,y,7.5,col,'#0b131c');
     }
     for(const {x,y,col} of last.values())circle(c,x,y,7,col,'#0a121a');
-    if(labels&&layer!=='playback')overlayNames(c,names);
+    const used=layer==='playback'?playerLabels(c,points,data.name):[];
+    if(labels)overlayNames(c,names,used);
     if(picked){
       for(const [x,y,row] of points)if(row===picked)circle(c,x,y,15,'#ffffff18','#fff');
     }
-    if(!rows.length){
+    const box=outline||data.box;
+    if(box){
+      const [a,b]=project({x:box[0],y:box[2]}),[u,v]=project({x:box[1],y:box[3]});
+      c.save();
+      c.fillStyle='#6af1c222';c.fillRect(a,b,u-a,v-b);
+      c.strokeStyle=mint;c.lineWidth=3;c.setLineDash([10,5]);c.strokeRect(a,b,u-a,v-b);c.restore();
+      for(const x of [a,u])for(const y of [b,v])circle(c,x,y,4,mint);
+    }
+    if(!rows.length&&layer!=='atlas'){
       c.fillStyle='#101a26eb';c.fillRect(0,H/2-36,W,72);
       c.fillStyle='#d1e1eb';c.textAlign='center';c.font='23px "Segoe UI","Microsoft YaHei"';
       c.fillText(data.empty,W/2,H/2);
     }
   }
-  function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);}
+  function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>draw());}
   function reset(){zoom=1;panX=panY=0;draw();}
   function magnify(factor,x=W/2,y=H/2){
     const z=Math.max(.65,Math.min(10,zoom*factor)),r=z/zoom;
     panX=(panX-x+W/2)*r+x-W/2;panY=(panY-y+H/2)*r+y-H/2;
     zoom=z;schedule();
   }
-  canvas.onwheel=e=>{e.preventDefault();magnify(e.deltaY>0?.83:1.2,...coords(e));};
+  canvas.onwheel=e=>{e.preventDefault();if(!drag)magnify(e.deltaY>0?.83:1.2,...coords(e));};
   canvas.onpointerdown=e=>{
-    if(!e.isPrimary||e.button!==0)return;
-    drag=[...coords(e),panX,panY];canvas.setPointerCapture(e.pointerId);
+    if(!data||!e.isPrimary||e.button!==0)return;
+    drag=[...coords(e),panX,panY,boxMode];canvas.setPointerCapture(e.pointerId);
   };
-  canvas.onlostpointercapture=()=>{drag=null;};
+  const selection=(x,y)=>{
+    const [a,b]=inverse(drag[0],drag[1]),[u,v]=inverse(Math.max(0,Math.min(W,x)),Math.max(0,Math.min(H,y)));
+    return [Math.min(a,u),Math.max(a,u),Math.min(b,v),Math.max(b,v)].map(v=>Math.max(-65536,Math.min(65536,Math.round(v))));
+  };
+  canvas.onpointerup=e=>{
+    if(!drag||!e.isPrimary)return;
+    if(drag[4]){
+      const [x,y]=coords(e),box=selection(x,y);
+      if(Math.abs(x-drag[0])>=5&&Math.abs(y-drag[1])>=5&&box[0]<box[1]&&box[2]<box[3])onBox(box);
+    }
+    drag=null;outline=null;schedule();
+  };
+  canvas.onlostpointercapture=()=>{drag=null;outline=null;schedule();};
   canvas.onpointermove=e=>{
     if(!data)return;
     const [x,y]=coords(e);
-    if(drag){panX=drag[2]+x-drag[0];panY=drag[3]+y-drag[1];schedule();return;}
+    if(drag){
+      if(drag[4])outline=selection(x,y);
+      else {panX=drag[2]+x-drag[0];panY=drag[3]+y-drag[1];}
+      schedule();return;
+    }
     let best=20**2,hit;
     for(const point of points){
       const distance=(point[0]-x)**2+(point[1]-y)**2;
@@ -210,13 +267,19 @@ export function radar(canvas,describe){
   };
   canvas.onpointerleave=()=>describe(picked);
   return {
+    selectBox(value){boxMode=value;canvas.style.cursor=value?'crosshair':'grab';},
+    copyTo(target,x,y){
+      if(data?.background?.native)draw(true);
+      target.drawImage(canvas,x,y);
+      if(data?.background?.native)draw();
+    },
     update(rows){if(data){picked=null;data.rows=rows;draw();}},
     set(next){
       cache=null;
       picked=null;
       if(!next){data=null;points=[];cancelAnimationFrame(frame);return;}
-      const fit=bounds(next.extent);
-      const resetView=data?.extent!==next.extent;
+      const fit=bounds(next.background?.extent||next.extent);
+      const resetView=data?.extent!==next.extent||data.background!==next.background;
       data={...next,fit};
       if(resetView)reset();else draw();
     },

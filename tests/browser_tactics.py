@@ -106,6 +106,7 @@ def exercise(page, url, folder):
         page.select_option("#map", "de_" + map_name)
         expect(page.locator("#tm-count")).to_contain_text("10668")
         expect(page.locator("#tm-title")).to_contain_text(map_name.capitalize())
+    page.click("#openEditor")
     page.click("#dataset-movement")
     expect(page.locator("tbody tr")).to_have_count(200)
     page.click("#dataset-rounds")

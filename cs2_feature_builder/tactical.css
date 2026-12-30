@@ -1,4 +1,15 @@
-#dataset-tactical{font-weight:700}
+#tactical.tm-atlas .tm-data{display:none}
+#tm-draw[aria-pressed=true]{color:var(--mint);background:#203b35}
+#tm-speed{font-size:13px;height:32px;padding:2px 6px}
+#tm-sourceHint{font-size:12px;line-height:1.65}
+#tm-how p{line-height:1.7}
+#tm-region{display:grid;gap:8px}
+#tm-region label{font-size:13px;color:var(--muted)}
+#tm-region button{font-size:13px;padding:7px 9px}
+#tm-coords{font-size:12px;color:var(--mint)}
+#tm-canvas{display:block}
+#tm-base,#tm-floor{max-width:100%}
+#tm-layers{gap:4px}
 #tm-timeline{padding:9px 14px;background:#111c27}
 #tm-clock{flex:1;accent-color:var(--mint);padding:0;height:25px;cursor:pointer}
 #tm-time{color:var(--mint);font:14px Consolas,monospace;min-width:74px}

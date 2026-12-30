@@ -8,6 +8,10 @@ CS2 Feature Builder’s own code uses the [MIT license](LICENSE). Dependencies r
 
 CS2 Feature Builder implements the editor, template interpreter, grouping of live rounds, caching, event associations, observation-time checks, and exports. No Valve map textures or match recordings are distributed.
 
+## Local CS2 maps
+
+The optional radar view reads overview metadata and images from the user's installed copy of Counter-Strike 2. These assets belong to Valve and their respective rights holders. They are displayed locally and omitted from the distribution, exported map images and reports. A custom image supplied by the user may be visible in an exported map image.
+
 ## Windows distribution
 
 | Component | License or notice |

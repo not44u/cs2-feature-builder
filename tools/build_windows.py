@@ -103,6 +103,8 @@ def package():
         *ROUND_FILES,
         "MAPS.md",
         "TACTICAL.md",
+        "media/regions.png",
+        "media/regions.zh-CN.png",
         "WORKSPACES.md",
         "media/workspaces.png",
         "media/workspaces.zh-CN.png",
