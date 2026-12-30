@@ -1,6 +1,8 @@
-# CS2 Feature Builder v1.2 · 使用指南 / Walkthrough
+# CS2 Feature Builder v1.3 · 使用指南 / Walkthrough
 
 [中文首页](README.zh-CN.md) · [English walkthrough](#try-it-in-english) · [Map presets / 地图模板](MAPS.md)
+
+首次打开时，可直接在[战术分析](WORKSPACES.md)选择问题。用[2D 地图](TACTICAL.md)查看位置和回放，或在「数据集构建」生成训练数据。下列练习从顶部「经典 Tag」进入。
 
 ## 谁在什么时候、什么位置第一次受伤
 
@@ -34,7 +36,7 @@
 1. 在解压目录中运行 `CS2-Feature-Builder.exe`，保持控制台打开。先用合成样例，点「导入」并选 [examples/coach.json](examples/coach.json)，然后点「运行预览」。也可以直接选 Inferno 和「教练」。导入文件会替换本图的「已载入」草稿。
 2. 点 `banana_fire_30s`。第 1 局从香蕉道出手 1 颗火，第 3 局只打了 14 秒，计数留空。改成 CT 或 T 可以单独统计。看出手人、时间、ID 和 XYZ 时切换到「道具投掷」。
 3. 点 `ct_banana_entry` 看首次进入。第 1 局 CT 在 7.5 秒首次进入。两位队员先后进入，前 30 秒合计停留 44.5 人秒。点 `ct_banana_person_s` 对照。
-4. 点 `ct_before_banana_hit` 看首个符合条件的伤害发生前两秒。第 1 局在第 8 秒触发，所以取第 6 秒的站位，结果为 0。把特征截止改成 7 再运行，这一列就进了「截止后」。
+4. 点 `ct_before_banana_hit` 看首个符合条件的伤害发生前两秒。第 1 局在第 8 秒触发，所以取第 6 秒的站位，结果为 0。把预测截止时间改成 7 再运行，这一列就进了「7 秒后才知道」。
 5. 用 `hit_to_kill_5s` 检查同一受害者后续是否被击杀，用 `first_death_support` 看首位阵亡者到最近存活队友的三维距离。距离无法判定视野或能否补枪。
 
 ![合成样例的区间、事件与区域字段](coach.zh-CN.png)
@@ -51,7 +53,7 @@
 
 地图、标签、武器、物品和回合号都可以直接展开完整候选列表。需要使用列表之外的值时选「其他」。列名支持自定义。秒数、表达式和坐标仍可手动填写。
 
-在地图下拉框选 Inferno，展开「新增字段指南」。每类都有独立的输入说明和示例按钮。依次添加三个示例，把特征截止改成 30 秒，再点「运行预览」。合成示例第 1 局的三列分别为 2、1、1。
+在地图下拉框选 Inferno，展开「新增字段指南」。每类都有独立的输入说明和示例按钮。依次添加三个示例，把预测截止时间改成 30 秒，再点「运行预览」。合成示例第 1 局的三列分别为 2、1、1。
 
 | 类型 | 要填写的内容 | 结果 |
 | --- | --- | --- |
@@ -65,11 +67,11 @@
 
 选择录像时自动读取本机文件头。[Inferno](examples/inferno.json) 预设香蕉道、中路、公寓、B 包点等字段。[Nuke](examples/nuke.json) 保留铁板、外场和装备差。未内置的地图默认用全图字段，混合地图使用 [通用模板](examples/general.json)。读不到文件头时沿用当前选择，正式解析仍会校验地图。每张地图和每个页面的草稿分开保留，刷新或退出前请保存或导出 JSON。
 
-把地图改为 `de_inferno`，展开「新增字段指南」并点「添加示例快照」。把「特征截止」调到 30 秒，运行预览后看最后一列 `t_mid_30s`。它统计第 30 秒还活着且位置标签为 `Middle` 的 T 方人数。[查看详细规则与示例](FIELDS.zh-CN.md)。
+把地图改为 `de_inferno`，展开「新增字段指南」并点「添加示例快照」。把「预测截止时间」调到 30 秒，运行预览后看最后一列 `t_mid_30s`。它统计第 30 秒还活着且位置标签为 `Middle` 的 T 方人数。[查看详细规则与示例](FIELDS.zh-CN.md)。
 
 ## 选人和时间
 
-按录像内的游戏昵称选择队员。以第 10 到 30 秒为例，起始填 10、截止填 30，点击「运行预览」。起止时刻都计入。留空一端即可只设下限或上限。快捷按钮可选 0–15、0–30、30–60 秒。点击「全部时段」恢复。
+按录像内的游戏昵称选择队员。以第 10 到 30 秒为例，起始填 10、截止填 30，点击「运行预览」。起止时刻都计入。留空一端即可只设下限或上限。快捷按钮可选 0–15、0–30、30–60 秒。点「整场比赛」清空时间和局号，或选「整小局」再指定局号。
 
 `player_name` 来自录像的选手名单。缺失时显示 `player_id`，这是单份录像内用于跨表关联的匿名编号。同名队员在下拉框中会附带编号。匿名导出请取消所有昵称列，勾选需要的 ID。旧模板保留原来的列，可手动勾选昵称。
 
@@ -91,7 +93,7 @@
 
 ## 先试这三个问题
 
-双击同目录下的 `CS2-Feature-Builder.exe`，保留控制台。浏览器打开本机页面后，先用内置的 6 个合成回合。要结束运行，在控制台按 Ctrl+C。以下练习可在 v1.2 免安装包中直接完成。
+双击同目录下的 `CS2-Feature-Builder.exe`，保留控制台。浏览器打开本机页面后，先用内置的 6 个合成回合。要结束运行，在控制台按 Ctrl+C。以下练习可在 v1.3 免安装包中直接完成。
 
 1. **开局 20 秒内谁先到铁板，待了多久？** 点「区域进出」，选 CT，位置标签选 `Ramp`，截止秒数填 20。点「运行预览」应得到 9 段停留。再选回合 1，能看到 Player 01 在 7.5 秒到达，Player 02 在 8 秒到达。也可导入 [visits.json](examples/visits.json) 后运行。若想只看某一层，在「逐回合特征」中复制快照字段，框选 XY 并设置 Z，切回「区域进出」选用这个框。
 2. **雷包什么时候换手？** 点「雷包事件」，回合填 1，运行预览。可以看见 Player 06 在 8 秒掉包，Player 07 在 9 秒捡包。切到「移动轨迹」选择 Player 07，查看相应时点的坐标和携包状态。
@@ -113,7 +115,7 @@
 
 ## Try it in English
 
-Open **First events**. Select Inferno and leave the defaults in place. In round 1 of the synthetic example, Player 05 loses 68 HP at Banana at 8 s. The attacker, Player 10, is at BombsiteB. Another player first loses HP at 10 s. Choose **Once per round** to keep only the 8 s event. **First HP lost to an enemy** excludes self, team and world damage. You can also select damage dealt, kills, deaths, throws, fire grenades, plants or defuses.
+Use [Tactical analysis and Dataset builder](WORKSPACES.md#english) for guided questions or training tables. Try the [2D map](TACTICAL.md#tactical-map) to replay a round or define a region. For the following exercises open **Classic Tag → First events**. Select Inferno and leave the defaults in place. In round 1 of the synthetic example, Player 05 loses 68 HP at Banana at 8 s. The attacker, Player 10, is at BombsiteB. Another player first loses HP at 10 s. Choose **Once per round** to keep only the 8 s event. **First HP lost to an enemy** excludes self, team and world damage. You can also select damage dealt, kills, deaths, throws, fire grenades, plants or defuses.
 
 ![Location and first damage taken](firsts.png)
 
@@ -121,7 +123,7 @@ The event is selected before filtering by time or player. Unobserved events have
 
 Select **Map → Inferno** and **Preset → Basic**. Click `banana_diff_20s` in the field list or results. The formula panel uses the selected filters to describe the difference in living CT and T player counts at Banana. The first round shows 2 − 0 = 2 players. A zero difference can also mean equal nonzero counts. See the [map index](MAPS.md) for all nine maps.
 
-Choose **Coach** or import [examples/coach.json](examples/coach.json) and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Later**. Round 3 ends at 14 s and its 30-second count is blank.
+Choose **Coach** or import [examples/coach.json](examples/coach.json) and click **Run preview**. The six rounds are fictional. Round 1 has one fire grenade thrown from Banana in the first 30 seconds. The first CT entry is at 7.5 s, with 44.5 player-seconds of occupancy by 30 s. The first enemy hit on a victim at Banana is at 8 s. The triggered count looks back to 6 s and is available at 8 s. Reduce the cutoff to 7 s to send that value to **Known after 7 s**. Round 3 ends at 14 s and its 30-second count is blank.
 
 ![Coach fields and availability](coach.png)
 
@@ -137,7 +139,7 @@ Select files to detect the map locally, or choose Inferno from **Map** to try th
 
 ![Field guide with coach examples](guide.png)
 
-1. **Player snapshot** · Open **How to add a field**, click **Add this snapshot**, set **Feature cutoff** to 30 seconds and run the preview. The new column counts living Ts at Middle after 30 seconds. A cutoff of 20 seconds sends the same value to **Later**.
+1. **Player snapshot** · Open **How to add a field**, click **Add this snapshot**, set **Prediction cutoff** to 30 seconds and run the preview. The new column counts living Ts at Middle after 30 seconds. A cutoff of 20 seconds sends the same value to **Known after 20 s**.
 2. **Formula / rule** · Click **Add this formula** or enter `ct_banana_20s >= 2 and t_banana_20s == 0` in Expression. It returns 1 when at least two CTs and no Ts are on Banana at 20 seconds. Use earlier columns only.
 3. **Opening trade** · Click **Add this trade** or enter 3 in the window field. A teammate of the first victim must kill the opener in the same round within 3 seconds. No opening kill leaves a blank.
 

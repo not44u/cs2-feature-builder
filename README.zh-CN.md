@@ -1,14 +1,14 @@
 # CS2 Feature Builder
 
-**v1.3 本地预览 5** · [读懂结果表](FIELDS.zh-CN.md#读懂结果表) · [在地图上选楼层和位置](TACTICAL.md#在地图上选楼层和位置) · [整小局与整场比赛](FIELDS.zh-CN.md#整小局与整场比赛) · [战术分析与数据集](WORKSPACES.md)。打开「经典 Tag → 逐回合特征」，点结果里的数字或横线看原因。点字段旁的「在地图上选点」即可选择楼层和位置。公开下载仍为 v1.2。
+**v1.3 新功能** · [读懂结果表](FIELDS.zh-CN.md#读懂结果表) · [在地图上选楼层和位置](TACTICAL.md#在地图上选楼层和位置) · [整小局与整场比赛](FIELDS.zh-CN.md#整小局与整场比赛) · [战术分析与数据集](WORKSPACES.md)
 
-[English](README.md) · [下载 v1.2 Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
+[English](README.md) · [下载 v1.3 Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.3/CS2-Feature-Builder-v1.3-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.3/SHA256SUMS.txt) · [版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.3)
 
 **CS2 Feature Builder 是一款免费的离线 CS2 录像分析工具。** 查每回合谁最先受伤、每颗火从哪里扔出，或统计开局 20 秒铁板有几名 CT 存活。无需编程，同一套规则可批量分析多份录像，导出 CSV、Excel 或 Parquet。界面支持简体中文和英文。
 
-![在 Inferno 合成样例中筛选冻结结束后 5–20 秒的投火记录，将 6 条结果导出到 Excel](media/inferno-fire.zh-CN.gif)
+![战术分析中一位合成队员的移动、道具投掷和雷包行动时间线](media/workspaces.zh-CN.png)
 
-**没有录像也能试。** 选 Inferno →「道具投掷」→「只看燃烧类」，起止秒数填 5 和 20，点「运行预览」。六个合成回合一共查到 6 次投火。其中第 3 局，Player 06 在第 7.1875 秒从 B 包点扔出燃烧瓶。[查看完整练习](#2-第-5-到-20-秒所有人都从哪里扔火)
+**没有录像也能试。** 在 Inferno 打开「战术分析 → 道具投掷」，保留默认的燃烧类和 5 到 20 秒，点「开始分析」。六个合成回合一共查到 6 次投火。其中第 3 局，Player 06 在第 7.1875 秒从 B 包点扔出燃烧瓶。[查看完整练习](#2-第-5-到-20-秒所有人都从哪里扔火)
 
 [跟着样例练习](PREVIEW.md) · [新增字段指南](FIELDS.zh-CN.md) · [九图模板索引](MAPS.md) · [命令行参考](README.en.md)
 
@@ -20,23 +20,30 @@
 
 1. 下载上方 **Windows x64 免安装包**，完整解压到可写目录。保留 `_internal`、`examples` 等子目录。无需安装 Python。GitHub 自动生成的 Source code 压缩包只含源码。
 2. 双击 `CS2-Feature-Builder.exe` 或 `Start.cmd`，保持控制台打开。程序会打开本机浏览器，默认地址为 `http://127.0.0.1:18913/`。端口被占用时会换端口，请以控制台显示的地址为准。点「中文」切换语言。
-3. **先不选录像**，用内置的 6 个合成回合试一下。在「逐回合特征」选择 Nuke → 基础。第 1 局第 20 秒有 2 名 CT 在铁板，1 名 CT 在外场。点 `setup` 看这局为何得到 1。
+3. **先不选录像**，用内置的 6 个合成回合试一下。在「经典 Tag → 逐回合特征」选择 Nuke → 基础。第 1 局第 20 秒有 2 名 CT 在铁板，1 名 CT 在外场。点 `setup` 看这局为何得到 1。
 4. 点「选择录像」，一次选择一份或多份已解压的 `.dem`。核对识别出的地图，选择页面和筛选条件，点「运行预览」。点选表格和格式后「导出当前表」。关闭工具前先保存规则，在控制台按 Ctrl+C 停止服务。
 
 <details>
 <summary>安装包未做数字签名，如何核对下载文件？</summary>
 
-在下载目录打开 PowerShell，运行以下命令。将整段哈希值与 [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) 比对，忽略大小写。若不一致，请停止运行并重新下载。
+在下载目录打开 PowerShell，运行以下命令。将整段哈希值与 [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.3/SHA256SUMS.txt) 比对，忽略大小写。若不一致，请停止运行并重新下载。
 
 ```powershell
-Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\CS2-Feature-Builder-v1.3-Windows-x64.zip -Algorithm SHA256
 ```
 
 </details>
 
 ## 先选你想看的数据
 
-只想查事件、位置或队员，直接点对应的明细页。需要每局一个数值，才在「逐回合特征」里新增字段。**字段是结果表的一列，位置标签是筛选这列数据的条件。**
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 复盘一名队员的转点、投掷和补枪 | [战术分析](WORKSPACES.md) → 选问题、局号和队员 |
+| 回放一局，分开看上下层站位 | [2D 地图](TACTICAL.md) → 选图层，在支持分层的地图选楼层 |
+| 生成带字段字典、时间说明和独立胜负标签的训练集 | [数据集构建](WORKSPACES.md#用同一问题导出训练样本) → 选表，设置预测截止时间 |
+| 自定义列名、筛选和公式 | 经典 Tag → 选下方对应的表 |
+
+在「经典 Tag」里，查事件、位置或队员可以直接点对应的明细页。需要每局一个数值，才在「逐回合特征」里新增字段。**字段是结果表的一列，位置标签是筛选这列数据的条件。**
 
 | 想查什么 | 点哪个页面 | 一行代表什么 |
 | --- | --- | --- |
@@ -55,6 +62,10 @@ Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
 
 ## 三个可以马上核对的复盘问题
 
+以下练习都在「经典 Tag」中操作。动图演示道具明细里的筛选和导出。
+
+![在 Inferno 合成样例中筛选冻结结束后 5–20 秒的投火记录，将 6 条结果导出到 Excel](media/inferno-fire.zh-CN.gif)
+
 以下练习都用 **Inferno 的合成样例**。先不选文件，将地图切到 Inferno。每个页面会保留自己的筛选条件。第 0 秒是冻结结束，起止秒数都计入。
 
 ### 1. 队员第一次受伤时在哪里
@@ -71,7 +82,7 @@ Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
 
 ### 2. 第 5 到 20 秒，所有人都从哪里扔火
 
-1. 点「道具投掷」→「只看燃烧类」。回合、队员、阵营、地点都保持不限。起始秒数填 `5`，截止秒数填 `20`。想看整场就点「整场比赛」（v1.2 为「全部时段」）。
+1. 点「道具投掷」→「只看燃烧类」。回合、队员、阵营、地点都保持不限。起始秒数填 `5`，截止秒数填 `20`。想看整场就点「整场比赛」。
 2. 在导出字段中勾选 `round`、`time_s`、`event_id`、`player_name`、`side`、`weapon`、`place`、`x/y/z`。再选 `effect_status` 和生效坐标，运行预览。
 3. 六局共 **6 次投火**。其中第 3 局 `G00012` 是 Player 06 在第 7.1875 秒从 B 包点投出的燃烧瓶。`unmatched` 表示没找到唯一的生效事件，仍然保留出手记录。
 
@@ -98,7 +109,7 @@ Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
 
 ## 新增字段，怎样把一个问题变成每局一列
 
-选「逐回合特征」→ Inferno → 基础。展开「新增字段指南」，可以点示例按钮，也可以按下表手动添加。每次先点「＋ 新增字段」，避免替换当前列。把「特征截止」改为 30 秒，添加后点「运行预览」。
+选「逐回合特征」→ Inferno → 基础。展开「新增字段指南」，可以点示例按钮，也可以按下表手动添加。每次先点「＋ 新增字段」，避免替换当前列。把「预测截止时间」改为 30 秒，添加后点「运行预览」。
 
 | 想解决的问题 | 选什么类型、怎么填 | 合成第 1 局 |
 | --- | --- | --- |
@@ -125,7 +136,7 @@ Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
 ### 让位置更精确
 
 - **看游戏区域**。选择「所属大区 → 外场」后，精确标签只列出 `Outside`、`Garage`、`Silo`。大区只帮助找标签。选车库只统计 `Garage`，想把三处合算可以分别建列再相加。选择「全部标签」可查看所有候选或输入自定义值。[查看外场下拉框](locations.zh-CN.png)
-- **看具体掩体或楼层**。预览 5 里先复制字段，点「在地图上选点」。例如在 Nuke 选「下层 · B → 放大查看 B」，单击或拖框，命名后点「使用这个位置 → 运行预览」。程序自动填入高度，按选区独立统计。原来的「细分点位」散点图仍可用。游戏标签可能滞后，树位、石板后、木板后没有内置边界，请用同版本真实地图核对。
+- **看具体掩体或楼层**。先复制字段，点「在地图上选点」。例如在 Nuke 选「下层 · B → 放大查看 B」，单击或拖框，命名后点「使用这个位置 → 运行预览」。程序自动填入高度，按选区独立统计。原来的「细分点位」散点图仍可用。游戏标签可能滞后，树位、石板后、木板后没有内置边界，请用同版本真实地图核对。
 - **换地图**。Nuke、Inferno、Mirage、Dust2、Ancient、Anubis、Train、Overpass、Vertigo 各有[基础和教练两套模板](MAPS.md)。基础版 8 列，默认截止 20 秒。教练版 10 列，默认截止 30 秒。九图均做过合成测试，其中 Vertigo 仍待真实录像验证。混合地图和其他地图可用[通用模板](examples/general.json)。
 
 ### 从一场交火倒推站位
@@ -180,7 +191,7 @@ python -m cs2_feature_builder features ./matches --template examples/general.jso
 .\CS2-Feature-Builder.exe features .\matches --template .\examples\coach-inferno.json --format parquet --out .\inferno
 ```
 
-命令行接受多个文件或目录，递归查找 `.dem`。逐回合模式默认用 Nuke 基础模板，输出下面四张表。明细模式输出一张同名表。更换模板请用新的输出目录，同名文件会被覆盖。有文件失败时退出码非零。更多用法见[命令行参考](README.en.md)。
+命令行接受多个文件或目录，递归查找 `.dem`。逐回合模式默认用 Nuke 基础模板，输出下面四张表。使用完整时段规则时还会生成 `summary`。如果模板只统计整场比赛，就只生成 `summary`。明细模式输出一张同名表。更换模板请用新的输出目录，同名文件会被覆盖。有文件失败时退出码非零。更多用法见[命令行参考](README.en.md)。
 
 ## 字段与时间口径
 
@@ -202,7 +213,7 @@ python -m cs2_feature_builder features ./matches --template examples/general.jso
 
 四张表用 `demo`（录像内容 SHA-256）、`map`、`round` 关联。训练时请排除标识列，按录像分组划分训练集与测试集。
 
-预览 5 的表名会随预测截止时间变化，导出的英文文件名和列名保持不变。只想复盘时，整小局和整场比赛的规则可以直接看「时段汇总」。[打开示例模板](examples/periods.json)。
+表名会随预测截止时间变化，导出的英文文件名和列名保持不变。只想复盘时，整小局和整场比赛的规则可以直接看「时段汇总」。[打开示例模板](examples/periods.json)。
 
 ![点第 3 局的横线，查看为何第 20 秒已经无法观察](media/timing.zh-CN.png)
 
@@ -233,7 +244,7 @@ python -m cs2_feature_builder features ./matches --template examples/general.jso
 
 **为什么是 0 条，或某个字段整列为空？**
 
-先看有没有成功解析的文件。明细页去掉队员、地点和回合筛选，点「整场比赛」（v1.2 为「全部时段」），再逐项加回。逐回合页点横线，或打开「何时知道 / 为何留空」。精确标签区分大小写，候选可能来自其他录像或热身。不要把空白统一填 0。
+先看有没有成功解析的文件。明细页去掉队员、地点和回合筛选，点「整场比赛」，再逐项加回。逐回合页点横线，或打开「何时知道 / 为何留空」。精确标签区分大小写，候选可能来自其他录像或热身。不要把空白统一填 0。
 
 **能否直接把复盘明细用于开局预测？**
 

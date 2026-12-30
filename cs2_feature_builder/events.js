@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 export const labels = {
   ...firstLabels,
   rounds:['Round features','逐回合特征'], grenades:['Grenades','道具投掷'], kills:['Kills','击杀'], damage:['Damage','伤害'],
-  previewVersion:['v1.3 preview 5','v1.3 本地预览 5'],
+  previewVersion:['v1.3','v1.3'],
   clearRange:['Clear seconds','清空秒数'],autoStart:['Round start','自动取开局'],autoEnd:['Round end','自动取结束'],
   emptyTimes:['Leave both seconds blank for the full selected round, or all rounds when none is selected.','起止秒数都留空时，按所选回合查整小局。回合选「不限」则查整场比赛。'],
   periodRoundNote:['Full round · change Round to choose another.','整小局 · 可在「回合」下拉框切换局号。'],

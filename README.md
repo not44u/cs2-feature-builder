@@ -1,14 +1,14 @@
 # CS2 Feature Builder
 
-**Local v1.3 preview 5** · [Reading the results](#rules-and-timing) · [Picking a floor and a spot](TACTICAL.md#tactical-map) · [Full round and full match](WORKSPACES.md#full-periods) · [Tactical analysis and Dataset builder](WORKSPACES.md#english). In **Classic Tag → Round features**, click a value or dash for an explanation. Use **Choose on map** to set a location without typing coordinates. The public download still contains v1.2.
+**What's new in v1.3** · [Reading the results](#rules-and-timing) · [Picking a floor and a spot](TACTICAL.md#tactical-map) · [Full round and full match](WORKSPACES.md#full-periods) · [Tactical analysis and Dataset builder](WORKSPACES.md#english).
 
-[简体中文说明](README.zh-CN.md) · [Download v1.2 for Windows x64](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [Release notes](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
+[简体中文说明](README.zh-CN.md) · [Download v1.3 for Windows x64](https://github.com/not44u/cs2-feature-builder/releases/download/v1.3/CS2-Feature-Builder-v1.3-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.3/SHA256SUMS.txt) · [Release notes](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.3)
 
 **CS2 Feature Builder is a free, offline CS2 demo analyzer for coaches, players and researchers.** Find the first player to lose HP, check where every Molotov came from or count living CTs on Ramp at 20 seconds. Run the same rules across multiple demos and export CSV, Excel or Parquet without writing code.
 
-![Inferno example showing how to filter fire grenades thrown 5–20 seconds after freeze end and export the six results to Excel](media/inferno-fire.gif)
+![Tactical analysis showing a synthetic player timeline, including movement, throws and bomb actions](media/workspaces.png)
 
-**Try it without a demo.** Select Inferno → Grenades → Fire only, set the range to 5–20 seconds and run the preview. The six synthetic rounds give you six throws. In round 3, Player 06 released a Molotov from BombsiteB at 7.1875 s. [See the full exercise](#where-did-everyone-throw-fire-grenades-between-5-and-20-seconds)
+**Try it without a demo.** Open **Tactical analysis → Grenades** on Inferno. Keep the default fire filter and 5–20 s range. Click **Run analysis**. The six synthetic rounds give you six throws. In round 3, Player 06 released a Molotov from BombsiteB at 7.1875 s. [See the full exercise](#where-did-everyone-throw-fire-grenades-between-5-and-20-seconds)
 
 [Practice walkthrough](PREVIEW.md#try-it-in-english) · [All map presets](MAPS.md) · [Command reference](README.en.md) · [Field definitions](#rules-and-timing)
 
@@ -20,23 +20,30 @@
 
 1. Download the **Windows x64 ZIP** above. Extract the entire folder, including `_internal` and `examples`. The portable build includes Python. GitHub's automatically generated source archives contain the source files only.
 2. Run `CS2-Feature-Builder.exe` or `Start.cmd`. Keep the console open. Your browser opens a local address, usually `http://127.0.0.1:18913/`. If the port is busy, use the address printed in the console. Select **EN** for English.
-3. Leave the file picker empty to use six synthetic rounds. Open **Round features → Nuke → Basic**. In round 1, two living CTs are on Ramp and one is Outside at 20 seconds. Click `setup` to see why the result is 1.
+3. Leave the file picker empty to use six synthetic rounds. Open **Classic Tag → Round features → Nuke → Basic**. In round 1, two living CTs are on Ramp and one is Outside at 20 seconds. Click `setup` to see why the result is 1.
 4. Click **Choose .dem files** for one or more uncompressed demos. Check the detected map, select a tab and set filters. Click **Run preview**, choose the table and format, then **Export table**. Save your rules before closing. Press Ctrl+C in the console to stop the local server.
 
 <details>
 <summary>Verify the unsigned Windows download</summary>
 
-In the download folder, run this in PowerShell. Compare the entire hash to [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt), ignoring letter case. If the values differ, download the file again before running it.
+In the download folder, run this in PowerShell. Compare the entire hash to [SHA256SUMS.txt](https://github.com/not44u/cs2-feature-builder/releases/download/v1.3/SHA256SUMS.txt), ignoring letter case. If the values differ, download the file again before running it.
 
 ```powershell
-Get-FileHash .\CS2-Feature-Builder-v1.2-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\CS2-Feature-Builder-v1.3-Windows-x64.zip -Algorithm SHA256
 ```
 
 </details>
 
 ## Choose a table by the question
 
-For a list of events, go straight to the relevant detail tab. Use **Round features** when you need one value per round. A field is an output column. A place label like `Banana` is one possible filter for that column.
+| What do you want to do? | Where to start |
+| --- | --- |
+| Review one player’s rotations, utility or trades | [Tactical analysis](WORKSPACES.md#english) → select a question, round and player |
+| Follow a round or compare positions across floors | [2D map](TACTICAL.md#tactical-map) → choose a layer, then a floor where supported |
+| Build a training set with timestamps, a field dictionary and separate labels | [Dataset builder](WORKSPACES.md#english) → choose tables and set a prediction cutoff |
+| Define custom columns, event filters and formulas | **Classic Tag** → select a table below |
+
+In **Classic Tag**, open a detail tab for a list of events. Use **Round features** when you need one value per round. A field is an output column. A place label like `Banana` is one possible filter for that column.
 
 | Question | Tab | What one row represents |
 | --- | --- | --- |
@@ -55,6 +62,10 @@ For a list of events, go straight to the relevant detail tab. Use **Round featur
 
 ## Three questions to try on Inferno
 
+Use **Classic Tag** for the following exercises. The walkthrough animation shows the detailed grenade filters.
+
+![Filter fire grenades thrown 5–20 seconds after freeze end and export the six results to Excel](media/inferno-fire.gif)
+
 Select **Inferno** without choosing a file. The examples below use fictional data. Each tab remembers its own filters. Time starts at freeze end. Both endpoints of a time range are included.
 
 ### Where did each player first lose HP?
@@ -71,7 +82,7 @@ Open **First events** and keep the default event and per-player scope. You get t
 
 ### Where did everyone throw fire grenades between 5 and 20 seconds?
 
-1. Open **Grenades → Fire only**. Leave round, player, side and location unrestricted. Enter `5` in **From (s)** and `20` in **To (s)**. Click **Full match** (**All times** in v1.2) to include the entire match.
+1. Open **Classic Tag → Grenades → Fire only**. Leave round, player, side and location unrestricted. Enter `5` in **From (s)** and `20` in **To (s)**. Click **Full match** to include the entire match.
 2. Keep `round`, `time_s`, `event_id`, `player_name`, `side`, `weapon`, `place` and `x/y/z`. Add `effect_status` and effect coordinates and run the preview.
 3. There are **six throws**. In round 3, event `G00012` is a Molotov thrown by Player 06 from BombsiteB at 7.1875 s. The status is `unmatched` because an effect could not be linked unambiguously. The release is still recorded.
 
@@ -97,7 +108,7 @@ Time filters apply to the first observation of a stay. Exit can be later than th
 
 ## Build a column for each round
 
-Choose **Round features → Inferno → Basic** and open **How to add a field**. Use the example buttons or follow the table manually. Start with **Add field** each time to keep your existing rules. Set **Feature cutoff** to 30 s and click **Run preview**.
+Choose **Round features → Inferno → Basic** and open **How to add a field**. Use the example buttons or follow the table manually. Start with **Add field** each time to keep your existing rules. Set **Prediction cutoff** to 30 s and click **Run preview**.
 
 | Question | Field and inputs | Practice round 1 |
 | --- | --- | --- |
@@ -124,7 +135,7 @@ Click a formula in the field list or click its column header to inspect the inpu
 ### Choose a location precisely
 
 - **Find a game label.** On Nuke, **Area → Outside** offers `Outside`, `Garage` and `Silo`. The group organizes the menu. Choosing Garage counts only `Garage`. To combine all three, create one column per label and sum them. Choose **All labels** for the full list or a custom value. [See the menu](locations.png)
-- **Separate floors or cover positions.** In preview 5, duplicate a field and use **Choose on map**. On Nuke, try **Lower · B → Zoom to B**, click or drag and choose **Use this area → Run preview**. The floor sets the height automatically. Save the template to reuse the area. **Define a spot** still works on the scatter plot. Box membership is independent of the game label. Check a real demo of the same map version. Practice coordinates are fictional and individual cover boundaries are not built in.
+- **Separate floors or cover positions.** Duplicate a field and use **Choose on map**. On Nuke, try **Lower · B → Zoom to B**, click or drag and choose **Use this area → Run preview**. The floor sets the height automatically. Save the template to reuse the area. **Define a spot** still works on the scatter plot. Box membership is independent of the game label. Check a real demo of the same map version. Practice coordinates are fictional and individual cover boundaries are not built in.
 - **Change maps.** Nuke, Inferno, Mirage, Dust2, Ancient, Anubis, Train, Overpass and Vertigo each have [Basic and Coach presets](MAPS.md). Basic has 8 fields with a 20 s cutoff. Coach has 10 with a 30 s cutoff. All nine have synthetic tests. Vertigo still needs a real-demo check. Use the [general template](examples/general.json) for other maps or mixed batches.
 
 ### Look back from an engagement
@@ -179,11 +190,11 @@ python -m cs2_feature_builder features ./matches --template examples/general.jso
 .\CS2-Feature-Builder.exe features .\matches --template .\examples\coach-inferno.json --format parquet --out .\inferno
 ```
 
-The CLI accepts multiple paths and searches folders recursively. Round mode defaults to Nuke Basic and writes the four tables below. Detail mode writes one table. Use separate output folders for separate runs because matching filenames are overwritten. Any failed input causes a nonzero exit code. See the [command reference](README.en.md).
+The CLI accepts multiple paths and searches folders recursively. Round mode defaults to Nuke Basic and writes the four tables below. Full-period rules also produce `summary`. A match-only template produces only `summary`. Detail mode writes one table. Use separate output folders for separate runs because matching filenames are overwritten. Any failed input causes a nonzero exit code. See the [command reference](README.en.md).
 
 ## Rules and timing
 
-Suppose you predict the winner 20 seconds after freeze end. In preview 5, **Known by 20 s** includes the Ramp count at that instant. **Known after 20 s** holds later results, such as the complete number of throws in a round that ends at 56 s. **When & why** records when each value became known or why it is missing. Click a value or dash in either results table to inspect it. Export keys stay the same. For full-period review use **Period totals** and the [six-round example](examples/periods.json).
+Suppose you predict the winner 20 seconds after freeze end. **Known by 20 s** includes the Ramp count at that instant. **Known after 20 s** holds later results, such as the complete number of throws in a round that ends at 56 s. **When & why** records when each value became known or why it is missing. Click a value or dash in either results table to inspect it. Export keys stay the same. For full-period review use **Period totals** and the [six-round example](examples/periods.json).
 
 ![Round 3 ends at 14 s, so the 20 s count is blank](media/timing.png)
 
@@ -234,7 +245,7 @@ The editor attempts to read map names from demo headers. Check the map and resel
 
 **Why are there zero rows or blank values?**
 
-Check that at least one demo succeeded. Clear the player, location and round filters and click **Full match** (**All times** in v1.2), then reapply filters individually. For round columns click a dash or check **When & why**. Labels are case-sensitive. Suggestions may come from warmup or another file. Keep missing observations separate from observed zeros.
+Check that at least one demo succeeded. Clear the player, location and round filters and click **Full match**, then reapply filters individually. For round columns click a dash or check **When & why**. Labels are case-sensitive. Suggestions may come from warmup or another file. Keep missing observations separate from observed zeros.
 
 **Can I use detail rows to predict an earlier outcome?**
 

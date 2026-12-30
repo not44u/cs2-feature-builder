@@ -17,13 +17,13 @@ Nuke、Train、Vertigo 优先读取本机 CS2 雷达分层，缺失时使用参�
 
 ## 切换经典 Tag 和 2D 地图
 
-v1.3 本地预览 5 保留了原有的单表、字段和公式编辑器。点顶部「经典 Tag」切回，点「战术分析」或「数据集构建」返回新版。选好的录像保留在同一浏览器页面，已提取的表可以复用。浏览器在同一地址记住最近选择的工作区。也可以在本机地址后加 `#classic`、`#review`、`#dataset` 或 `#tactical` 直接进入相应页面。刷新会清空浏览器选择的文件，请先保存模板。
+v1.3 保留了原有的单表、字段和公式编辑器。点顶部「经典 Tag」切回，点「战术分析」或「数据集构建」返回新版。选好的录像保留在同一浏览器页面，已提取的表可以复用。浏览器在同一地址记住最近选择的工作区。也可以在本机地址后加 `#classic`、`#review`、`#dataset` 或 `#tactical` 直接进入相应页面。刷新会清空浏览器选择的文件，请先保存模板。
 
 1. **浏览底图**。没有选择录像时点「2D 地图」，可查看本机安装的 CS2 雷达。滚轮缩放，拖动平移。「雷达底图」只展示地图。选择真实录像后可叠加热力、路线、道具、首次敌我伤害、首杀与补枪，或以 0.5 至 8 倍速回放。未选录像时切换到数据图层会显示合成样例，合成坐标与游戏地图分开显示。
 2. **从问题跳到地图**。例如在「战术分析 → 道具投掷」设置 5–20 秒、燃烧瓶和燃烧弹，点「开始分析 → 查看 2D 地图」。会带入可映射的时间、地点、阵营、回合、队员和道具条件。地图单次查看一份录像，未指定时显示第一份。赛果和复杂公式不会作为地图筛选条件。行动时间线打开单局回放，首杀补枪支持 5 秒窗口。
 3. **画一个数据区域**。地图上方选楼层，点「选点 / 框选」，单击选 192 × 192 的方框或拖出矩形。点位筛选作用于存活位置、出手者或攻击者。区域人数走势随框选范围变化。手工 Z 范围与所选楼层取交集，可以留空。框选时会清空原精确标签，之后可叠加标签筛选。
 4. **切换时段**。左侧选「整小局」和局号，或点「整场比赛」清除局号和时间范围。起止秒数都留空时查完整时段。逐秒回放一次只能看一局。
-5. **生成新字段**。在右侧「Tag 统计时段」选择「指定时刻」统计某一秒的存活人数，或选「整小局」「整场比赛」统计不同人数、累计人秒、返回次数等。在道具投掷图层，还可选「事件次数」统计从框内出手的指定道具。点「添加到经典 Tag」生成 `zone_1` 等字段。仅继承 XYZ、阵营和投掷统计的道具类型，左侧临时的单人、局号、标签和时间筛选不写入 Tag。在「时段汇总」里可以单独导出一局。下图是预览 3 的框选界面。
+5. **生成新字段**。在右侧「Tag 统计时段」选择「指定时刻」统计某一秒的存活人数，或选「整小局」「整场比赛」统计不同人数、累计人秒、返回次数等。在道具投掷图层，还可选「事件次数」统计从框内出手的指定道具。点「添加到经典 Tag」生成 `zone_1` 等字段。仅继承 XYZ、阵营和投掷统计的道具类型，左侧临时的单人、局号、标签和时间筛选不写入 Tag。在「时段汇总」里可以单独导出一局。
 
 ![合成示例上的选框和逐回合字段](media/regions.zh-CN.png)
 
@@ -31,7 +31,7 @@ v1.3 本地预览 5 保留了原有的单表、字段和公式编辑器。点顶
 
 ## 用六局样例复盘 Inferno
 
-公开版 v1.2 的安装包尚未包含战术地图。完整解压预览包，运行 `CS2-Feature-Builder.exe`，点「2D 地图」并选择 Inferno。也可以在本机控制台给出的地址后加 `#tactical`，直接打开 Inferno 合成示例。
+完整解压 Windows 免安装包，运行 `CS2-Feature-Builder.exe`，点「2D 地图」并选择 Inferno。也可以在本机控制台给出的地址后加 `#tactical`，直接打开 Inferno 合成示例。
 
 ![合成样例生成的整场分析报告](media/tactical-report.zh-CN.png)
 
@@ -46,7 +46,7 @@ v1.3 本地预览 5 保留了原有的单表、字段和公式编辑器。点顶
 ## 使用自己的录像
 
 - 选一份或多份已解压的 `.dem`。第一次打开战术地图会补读移动、投掷、受伤和击杀，可能需要较多时间和内存。已缓存部分按需复用。相同录像只计一次。批量时用「当前录像」切换，避免把不同地图或版本叠加。
-- 滚轮缩放、按住拖动平移、悬停查看秒数与 XYZ。左侧按回合、阵营、队员、精确标签、时间和 Z 高度筛选，起止值都包含。交火按攻击者筛选，道具按出手者筛选。Nuke 可手动限制 Z 分开楼层。已关联的另一端仍会显示。切换图层保留通用筛选，三个快捷示例会重设筛选。
+- 滚轮缩放、按住拖动平移、悬停查看秒数与 XYZ。左侧按回合、阵营、队员、精确标签、时间和 Z 高度筛选，起止值都包含。交火按攻击者筛选，道具按出手者筛选。Nuke 可在地图上方直接选择楼层。已关联的另一端仍会显示。切换图层保留通用筛选，三个快捷示例会重设筛选。
 - 热力反映当前视图中每 0.25 秒一次的存活位置采样密度，颜色按当前视图归一化。请勿直接跨图比较颜色。移动路线只连接同一回合、同一队员的连续采样。逐秒回放默认选一局，每次前进 0.25 秒，缺失时不插值。
 - 如果选择「轨迹范围」，底图来自所选高度范围内整份录像出现过的位置。未走到的路线可能为空，轮廓不是精确墙体。地点文字根据高频采样位置放置，游戏标签也可能滞后。可在「本地雷达底图」选择自己有权使用的正方形 PNG、JPEG 或 WebP，填写同版本地图 overview 的 `pos_x`、`pos_y` 和 `scale`。左上角世界坐标为 (pos_x, pos_y)，图宽为 1024 × scale 个世界单位，向右为 +X，向下为 −Y。图片最大 4096 × 4096、12 MiB，切换录像会清除底图。
 - 右侧曲线分别计算 CT 和 T 每秒观测到的平均存活人数。按回合、时间、地点、高度过滤。未结束且该阵营当秒有可用采样的回合进入该阵营分母，悬停看 n。无法确定标签或高度时相应分组留空。缺失采样可能低估人数。人数走势不能直接说明一方取得控制权。
@@ -55,7 +55,7 @@ v1.3 本地预览 5 保留了原有的单表、字段和公式编辑器。点顶
 
 ## Tactical map
 
-Local v1.3 preview 5 keeps the original workflows under **Classic Tag**. Switch between Tactical analysis, Dataset builder, 2D map and Classic Tag in the top bar. The current page keeps its file selection and field drafts. Save templates before refreshing.
+Version 1.3 keeps the original workflows under **Classic Tag**. Switch between Tactical analysis, Dataset builder, 2D map and Classic Tag in the top bar. The current page keeps its file selection and field drafts. Save templates before refreshing.
 
 **Pick a spot directly in Classic Tag.** Duplicate a field to keep the original. Click **Choose on map → Lower · B → Zoom to B** on Nuke. You can also zoom to an observed label on the current floor when samples exist. This centers the camera on a frequently visited part of the first successful demo. Click to select a square or drag a rectangle, enter an optional name, then **Use this area → Run preview**. Small, medium and large squares have sides of 96, 192 and 384 world units. Medium is the default. Press Escape to discard changes.
 
@@ -67,7 +67,7 @@ Choose **2D map** to browse radar images from your installed copy of CS2. Select
 
 In **2D map**, choose a floor above the map. Choose **Select area** and click for a 192 × 192 square or drag a rectangle. Optional height bounds further restrict the selection. The boundary belongs to the upper floor. Choose **Full round** and a round number or **Full match** in the left panel. Blank times use the whole selected period. Replay covers one round at a time.
 
-On the right, **Tag time range** supports a snapshot, a full round or a full match. Choose distinct players, player-seconds, returns or a first occurrence. The Grenades layer also offers **Event count** using the selected utility type and release position. **Add to Classic Tag** copies the box and side. Player, round, time and label display filters stay on the map. Select a specific round in Period totals to export just that round. The screenshot shows the previous preview.
+On the right, **Tag time range** supports a snapshot, a full round or a full match. Choose distinct players, player-seconds, returns or a first occurrence. The Grenades layer also offers **Event count** using the selected utility type and release position. **Add to Classic Tag** copies the box and side. Player, round, time and label display filters stay on the map. Select a specific round in Period totals to export just that round.
 
 ![Region selection on the synthetic backdrop](media/regions.png)
 
