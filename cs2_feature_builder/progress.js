@@ -115,12 +115,13 @@ export function progressPanel(t) {
 
 // XHR reports bytes sent to loopback, then delivers newline-delimited stage updates.
 // Never treat HTTP 200 or an early disconnect as a completed parse.
-export function extractFile(blob,fileSize,progress,t) {
+export function extractFile(blob,fileSize,progress,t,tactical=false) {
   return new Promise((resolve,reject)=>{
     const request=new XMLHttpRequest();
     request.open('POST','/extract');
     request.setRequestHeader('Content-Type','application/octet-stream');
     request.setRequestHeader('Accept','application/x-ndjson');
+    if(tactical)request.setRequestHeader('X-CS2-View','map');
     const failed=()=>reject(new Error(t('lostStream')));
     const overhead=blob.size-fileSize;
     let offset=0, final;
@@ -147,7 +148,7 @@ export function extractFile(blob,fileSize,progress,t) {
         consume();
         if(offset!==request.responseText.length || !final?.result)return failed();
         if(final.status!==200) return reject(new Error(final.result.error||t('bad')));
-        if(!final.result.id || !final.result.tables)return failed();
+        if(!final.result.id || !(tactical?final.result.tactical:final.result.tables))return failed();
         resolve(final.result);
       } catch {failed();}
     };

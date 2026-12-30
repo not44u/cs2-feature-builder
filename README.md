@@ -1,5 +1,7 @@
 # CS2 Feature Builder
 
+**Local v1.3 preview** · [Tactical map exercises and sample match report](TACTICAL.md#tactical-map). The public v1.2 download below predates this view.
+
 [简体中文说明](README.zh-CN.md) · [Download v1.2 for Windows x64](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [Release notes](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 
 **CS2 Feature Builder is a free, offline CS2 demo analyzer for coaches, players and researchers.** Find the first player to lose HP, check where every Molotov came from or count living CTs on Ramp at 20 seconds. Run the same rules across multiple demos and export CSV, Excel or Parquet without writing code.

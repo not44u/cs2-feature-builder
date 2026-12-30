@@ -4,6 +4,7 @@ import {formulaLabels,formulaPanel,describeField,formulaMeaning,formulaTitle} fr
 import {coachLabels,coachKinds,coachEditor,coachGuide,exampleField,review} from './coach.js';
 import {initialLanguage, preferenceKey} from './strings.js';
 import {choiceMenu, other} from './choices.js';
+import {mapView, mapWords} from './tactical.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 import {eventLabel} from './firsts.js';
 
@@ -12,6 +13,7 @@ import {roundLabels, mapNames, loadPlaces, canonicalMap, mapTitle, placeLabels, 
 
 const $ = id => document.getElementById(id);
 const words = {
+  ...mapWords,
   ...labels, ...progressLabels, ...roundLabels, ...coachLabels, ...formulaLabels, ...locationLabels, ...nameLabels,
   customValue:['Other…','其他…'], chooseOne:['Choose…','请选择…'],
   exactValue:['Enter the exact item or weapon name (1–64 characters).','请输入完整的物品或武器名称，限 1–64 个字符。'],
@@ -63,6 +65,8 @@ const tables = ['features','later','timing','outcomes'];
 const names = ['X min','X max','Y min','Y max','Z min','Z max'];
 const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
+let mapping = false;
+const tactics = mapView(t,download);
 let catalog = {}, suggestions = {}, presets, coaches, reserved;
 let preferred='basic';
 const importedActive=new Set();
@@ -209,20 +213,26 @@ function list() {
 }
 function render() {
   const dataset=template.dataset;
-  $('datasets').replaceChildren(...['rounds','firsts',...Object.keys(catalog).filter(k=>k!=='firsts')].map(key=>{
+  const active=mapping?'tactical':dataset||'rounds';
+  $('datasets').replaceChildren(...['rounds','tactical','firsts',...Object.keys(catalog).filter(k=>k!=='firsts')].map(key=>{
     const b=node('button',t(key)); b.id='dataset-'+key;
-    b.setAttribute('aria-pressed',key===(dataset || 'rounds'));
+    b.setAttribute('aria-pressed',key===active);
     b.onclick=async()=>{
-      if(running || key===(dataset || 'rounds')) return;
+      if(running || key===active) return;
       if(key==='firsts')discardUnusedField();
-      activate(draftFor(template.map,key));
+      if(key==='tactical')openMap(template.map);
+      else activate(draftFor(template.map,key));
       await run();
     };
     return b;
   }));
   $('roundEditor').hidden=Boolean(dataset);
   $('fieldGuide').hidden=Boolean(dataset);
-  $('eventEditor').hidden=!dataset;
+  $('eventEditor').hidden=!dataset||mapping;
+  $('tactical').hidden=!mapping;
+  document.querySelector('.result').hidden=mapping;
+  $('saved').parentElement.hidden=mapping;
+  $('run').parentElement.hidden=mapping;
   $('cutoff').parentElement.hidden=Boolean(dataset);
   document.querySelector('h1').textContent=t(dataset==='firsts'?'firstTitle':dataset?'eventTime':'builder');
   document.querySelector('.hero .muted').textContent=t(dataset==='firsts'?'firstIntro':dataset?'eventIntro':'intro');
@@ -236,6 +246,11 @@ function render() {
   if(drafts.has(template.map+'|rounds:imported'))modes.push('imported');
   $('presetLabel').hidden=Boolean(dataset)||modes.length<2;
   opts('preset',modes,modeFor(template.map));
+  if(mapping){
+    document.querySelector('h1').textContent=t('tactical');
+    document.querySelector('.hero .muted').textContent=t('mapHint');
+    return;
+  }
   if(dataset) {
     const boxes=(drafts.get(draftKey(template.map,'rounds'))?.fields || []).filter(validBox);
     return eventsEditor(template,catalog[dataset],lang,t,dirty,suggestions,boxes,showFirst);
@@ -589,6 +604,10 @@ canvas.onlostpointercapture = e => {
 canvas.onpointerleave = () => $('cursor').textContent = '';
 
 function preview() {
+  if(mapping){
+    tactics.show(results,files,known,running);
+    return;
+  }
   const dataset=template?.dataset;
   review(template && !dataset ? field() : null,results[0],t);
   formulaPanel(template && !dataset?template:null,index,results[0],t);
@@ -669,7 +688,9 @@ function preview() {
   $('preview').append(grid);
 }
 async function post(url, payload, binary=false) {
-  const response = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+  const headers={'Content-Type':'application/json'};
+  if(mapping && url==='/preview')headers['X-CS2-View']='map';
+  const response = await fetch(url,{method:'POST',headers,
     body:JSON.stringify(payload)});
   if(!response.ok) {
     const err = new Error((await response.json()).error || t('bad'));
@@ -685,7 +706,7 @@ async function read(file) {
   const data = new TextEncoder().encode(JSON.stringify(template));
   const size = new DataView(new ArrayBuffer(4));
   size.setUint32(0,data.byteLength);
-  const result = await extractFile(new Blob([size,data,file]),file.size,progress,t);
+  const result = await extractFile(new Blob([size,data,file]),file.size,progress,t,mapping);
   known.set(file,result.id);
   return result;
 }
@@ -705,7 +726,7 @@ async function run() {
   const pending = files.length ? files : [null];
   const issues = [];
   let succeeded=0;
-  progress.start(files,template.dataset || "rounds");
+  progress.start(files,mapping?'tactical':template.dataset || "rounds");
   try {
     await post('/validate',{template});
     for(const [i,file] of pending.entries()) {
@@ -720,6 +741,7 @@ async function run() {
       if(revision !== version) { results = []; return; }
     }
     $('errors').textContent = issues.join('\n');
+    if(mapping)return;
     if(template.dataset) {
       suggestions=Object.fromEntries(Object.keys(results[0]?.options || {}).map(k=>[
         k,[...new Set(results.flatMap(r=>r.options[k]))].sort()
@@ -736,7 +758,7 @@ async function run() {
   finally {
     lock(false);
     preview();
-    const rows=results.reduce((n,r)=>n+(template.dataset?r.count:r.tables.features.length),0);
+    const rows=results.reduce((n,r)=>n+(mapping?r.tactical.positions.length:template.dataset?r.count:r.tables.features.length),0);
     progress.finish(succeeded,issues,rows);
   }
 }
@@ -777,11 +799,16 @@ async function useTemplate(doc) {
   if(!doc.dataset)importedActive.add(doc.map);
   activate(structuredClone(doc));
 }
-function activate(doc) {
+function openMap(map){
+  activate({...structuredClone(catalog.movement.template),map},true);
+}
+function activate(doc,isMap=false) {
+  if(mapping)tactics.clear();
+  mapping=isMap;
   focus=null;
   if(template?.map!==doc.map) {dots={};items=[];demoTags.clear();}
   template=doc; index=0; table=doc.dataset || 'features'; suggestions={};
-  drafts.set(draftKey(doc.map,doc.dataset),doc);
+  if(!mapping)drafts.set(draftKey(doc.map,doc.dataset),doc);
   dirty(); render();
 }
 function changeMap() {
@@ -798,6 +825,7 @@ function changeMap() {
     return error(new Error(t('invalidMap')));
   }
   if(map===template.map) return;
+  if(mapping){openMap(map);run();return;}
   activate(draftFor(map,template.dataset,template));
   if(!files.length) run();
 }
@@ -840,12 +868,15 @@ $('files').onchange = async e => {
     });
     const customAll=template.map==='*' && !template.dataset &&
       JSON.stringify(template)!==JSON.stringify(presets['*']);
-    if(map && map!==template.map && !customAll) activate(draftFor(map,template.dataset,template));
+    if(map && map!==template.map && !customAll) {
+      if(mapping)openMap(map);
+      else activate(draftFor(map,template.dataset,template));
+    }
   } finally { lock(false); }
   await run();
 };
 async function example() {
-  if(template && !confirm(t('reset'))) return;
+  if(template && !confirm(t(mapping?'mapResetFile':'reset'))) return;
   files=[]; dots={}; items=[];demoTags.clear();
   if(!presets) {
     lock(true);
@@ -856,7 +887,8 @@ async function example() {
       loadPlaces(places);
     } finally { lock(false); }
   }
-  const map=template?.map || 'de_nuke';
+  const map=template?.map || (location.hash==='#tactical'?'de_inferno':'de_nuke');
+  if(mapping||(!template&&location.hash==='#tactical')){openMap(map);await run();return;}
   importedActive.delete(map);
   drafts.delete(draftKey(map,'rounds'));
   activate(draftFor(map,'rounds'));

@@ -1,5 +1,7 @@
 # CS2 Feature Builder
 
+**v1.3 本地预览** · [战术地图练习与整场报告样例](TACTICAL.md)。下方公开下载的 v1.2 还没有战术地图。
+
 [English](README.md) · [下载 v1.2 Windows x64 免安装包](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [版本说明](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 
 **CS2 Feature Builder 是一款免费的离线 CS2 录像分析工具。** 查每回合谁最先受伤、每颗火从哪里扔出，或统计开局 20 秒铁板有几名 CT 存活。无需编程，同一套规则可批量分析多份录像，导出 CSV、Excel 或 Parquet。界面支持简体中文和英文。

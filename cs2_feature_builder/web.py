@@ -8,7 +8,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import coach, events, firsts, tracking
+from . import coach, events, firsts, tactics, tracking
 from .exports import FORMATS, encode, results, sample, tables, validate
 from .features import EXAMPLE, example_template, positions
 from .frames import NeedsDemo, parser_for, source
@@ -83,6 +83,10 @@ class Request(BaseHTTPRequestHandler):
             "/builder": ("builder.html", "text/html"),
             "/builder.css": ("builder.css", "text/css"),
             "/builder.js": ("builder.js", "text/javascript"),
+            "/tactical.js": ("tactical.js", "text/javascript"),
+            "/radar.js": ("radar.js", "text/javascript"),
+            "/report.js": ("report.js", "text/javascript"),
+            "/tactical.css": ("tactical.css", "text/css"),
             "/events.js": ("events.js", "text/javascript"),
             "/firsts.js": ("firsts.js", "text/javascript"),
             "/progress.js": ("progress.js", "text/javascript"),
@@ -111,6 +115,8 @@ class Request(BaseHTTPRequestHandler):
         check(0 < length <= 131072 and length + 4 < size, "Invalid template / 模板无效")
         doc = json.loads(self.rfile.read(length))
         validate(doc)
+        if self.tactical:
+            tactics.validate(doc)
         remaining = size - 4 - length
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "input.dem"
@@ -135,6 +141,7 @@ class Request(BaseHTTPRequestHandler):
                 progress=self.progress,
                 rosters=self.rosters,
                 index_places=True,
+                tactical=self.tactical,
             )
 
     @property
@@ -142,11 +149,20 @@ class Request(BaseHTTPRequestHandler):
         return self.server.__dict__.setdefault("rosters", {})
 
     def cached(self, doc, key, index_places=False):
+        if self.tactical:
+            tactics.validate(doc)
+            if key == "sample":
+                return tactics.example(doc["map"]), {"ticks": 0, "fresh": False}
+            return source(doc, digest=key, rosters=self.rosters, tactical=True)
         if key == "sample":
             return sample(doc), {"ticks": 0, "deaths": False}
         return source(doc, digest=key, rosters=self.rosters, index_places=index_places)
 
     def do_POST(self):
+        self.tactical = (
+            self.path in ("/preview", "/extract")
+            and self.headers.get("X-CS2-View") == "map"
+        )
         if self.path not in (
             "/preview",
             "/download",
@@ -214,6 +230,8 @@ class Request(BaseHTTPRequestHandler):
                     )
                 data, stats = self.cached(doc, payload["id"], index_places=True)
             self.progress("building")
+            if self.tactical:
+                return self.send_body(200, tactics.project(data, stats))
             output = results(doc, data)
             if "dataset" in doc:
                 kind = doc["dataset"]

@@ -274,6 +274,7 @@ def source(
     progress=silent,
     rosters=None,
     index_places=False,
+    tactical=False,
 ):
     if path is not None:
         path = Path(path)
@@ -304,11 +305,15 @@ def source(
         from .events import NAME_FIELDS, extract, read_roster
 
         kind = doc.get("dataset")
-        requests = (
-            [firsts.source_request(doc)]
-            if kind
-            else [{"dataset": source} for source in coach.dependencies(doc)]
-        )
+        if tactical:
+            from .tactics import SOURCES
+
+            check(kind == "movement", "Invalid map request / 地图参数无效")
+            requests = [{"dataset": name} for name in SOURCES]
+        elif kind:
+            requests = [firsts.source_request(doc)]
+        else:
+            requests = [{"dataset": source} for source in coach.dependencies(doc)]
         changed = False
         for request in requests:
             source_kind = request["dataset"]
@@ -324,7 +329,9 @@ def source(
             if fresh:
                 if path is None:
                     raise NeedsDemo(NEED_SOURCE)
-                progress("extracting" if kind else "coach_" + source_kind)
+                progress(
+                    "extracting" if kind and not tactical else "coach_" + source_kind
+                )
                 parser = parser or factory(path)
                 tables[key] = (
                     tracking.extract(parser, data, request, progress=progress)
