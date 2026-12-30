@@ -7,10 +7,16 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/builder.css">
   <link rel="stylesheet" href="/tactical.css">
+  <link rel="stylesheet" href="/studio.css">
 </head>
 <body>
 <header><div class="wrap row">
   <div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 13V3h10m6 0h10v10M3 19v10h10m6 0h10V19M9 16h14m-7-7v14"/></svg>CS2 Feature Builder <small data-t="previewVersion"></small></div>
+  <nav id="modes" class="row">
+    <button id="openReview" data-t="workspaceReview"></button>
+    <button id="openData" data-t="workspaceData"></button>
+    <button id="openEditor" data-t="workspaceEditor"></button>
+  </nav>
   <div class="segment push"><button id="en">EN</button><button id="zh">中文</button></div>
 </div></header>
 <main class="wrap">
@@ -47,6 +53,7 @@
     <progress id="parseProgress" aria-labelledby="parseTitle parseStage" max="6" value="0"></progress>
     <div class="row progressLine"><span id="parseStage" role="status"></span><span id="parseDetails" class="push muted"></span></div>
   </section>
+  <section id="studio" hidden></section>
   <div id="eventEditor" hidden></div>
   <details id="fieldGuide">
     <summary><strong data-t="guide"></strong><span class="muted" data-t="scope"></span></summary>
@@ -172,6 +179,7 @@
     <button class="primary push" id="run" data-t="run"></button>
   </div>
   <div id="errors" role="alert"></div>
+  <section id="studioOutput" hidden></section>
   <section id="tactical" hidden></section>
   <section class="panel result">
     <div class="row heading">

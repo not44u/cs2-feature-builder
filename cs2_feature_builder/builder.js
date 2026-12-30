@@ -7,12 +7,14 @@ import {choiceMenu, other} from './choices.js';
 import {mapView, mapWords} from './tactical.js';
 import {eventsEditor, labels, nameOf, updateSuggestions} from './events.js';
 import {eventLabel} from './firsts.js';
+import {createStudio} from './studio.js';
 
 import {progressLabels, progressPanel, extractFile} from './progress.js';
 import {roundLabels, mapNames, loadPlaces, canonicalMap, mapTitle, placeLabels, placeName, detectMap, explain, trySnapshot, tryFormula, tryTrade, openingGear} from './rounds.js';
 
 const $ = id => document.getElementById(id);
 const words = {
+  workspaceReview:['Tactical analysis','战术分析'], workspaceData:['Dataset builder','数据集构建'], workspaceEditor:['Advanced editor','高级编辑器'],
   ...mapWords,
   ...labels, ...progressLabels, ...roundLabels, ...coachLabels, ...formulaLabels, ...locationLabels, ...nameLabels,
   customValue:['Other…','其他…'], chooseOne:['Choose…','请选择…'],
@@ -29,6 +31,7 @@ const words = {
   snapshot:['Player snapshot','选手快照'], formula:['Formula / rule','公式 / 条件组合'], trade:['Opening trade','首杀后补枪'],
   at:['After freeze (s)','冻结结束后 (秒)'], side:['Side','阵营'], life:['Life','状态'], agg:['Aggregate','聚合'],
   alive:['Alive','存活'], dead:['Dead','阵亡'], any:['Any','不限'], count:['Count','人数'], sum:['Sum','合计'],
+  median:['Median','中位数'], std:['Population standard deviation','总体标准差'],
   min:['Minimum','最小值'], max:['Maximum','最大值'], mean:['Mean','平均值'], area:['Region','区域'],
   tag:['Game label','游戏区域标签'], box:['XYZ box','三维坐标框'], place:['Exact place label','精确标签'], metric:['Measure','数值字段'],
   current_equip_value:['Equipment value','装备价值'], health:['Health','生命值'], armor_value:['Armor','护甲值'], balance:['Cash','现金'],
@@ -67,6 +70,11 @@ const defaults = [-1000,1000,-1000,1000,-1000,1000];
 let template, index = 0, files = [], results = [], table = 'features';
 let mapping = false;
 const tactics = mapView(t,download);
+let workspace=location.hash==='#tactical'||location.pathname==='/builder'?'':location.hash==='#dataset'?'dataset':'review';
+const studio=createStudio({t,download,post,dirty,run,changeWorkspace,error,lock,
+  getPreset:(map)=>structuredClone(draftFor(map,'rounds')),
+  getCoach:map=>coaches[map]&&structuredClone(coaches[map]),
+  editDoc:async doc=>{await useTemplate(doc);if(!doc.workspace)await changeWorkspace('');}});
 let catalog = {}, suggestions = {}, presets, coaches, reserved;
 let preferred='basic';
 const importedActive=new Set();
@@ -213,8 +221,26 @@ function list() {
 }
 function render() {
   const dataset=template.dataset;
+  for(const [id,key] of [['openReview','review'],['openData','dataset'],['openEditor','']]){
+    $(id).setAttribute('aria-pressed',workspace===key);
+    $(id).onclick=()=>changeWorkspace(key);
+  }
+  $('studio').hidden=$('studioOutput').hidden=!workspace;
+  $('datasets').hidden=Boolean(workspace);
+  $('run').parentElement.hidden=mapping||Boolean(workspace);
+  const title=mapTitle(template.map,t);
+  $('example').textContent=title+' '+t('sample');
+  $('source').textContent = !files.length ? t('synthetic')+' · '+title : files.length === 1 ? files[0].name : files.length+' '+t('files');
+  $('source').title = files.map(x=>x.name).join('\n');
+  mapOptions();
+  if(workspace){
+    for(const id of ['roundEditor','fieldGuide','eventEditor','tactical','presetLabel'])$(id).hidden=true;
+    document.querySelector('.result').hidden=$('saved').parentElement.hidden=$('cutoff').parentElement.hidden=true;
+    studio.render(workspace,template.map);
+    return;
+  }
   const active=mapping?'tactical':dataset||'rounds';
-  $('datasets').replaceChildren(...['rounds','tactical','firsts',...Object.keys(catalog).filter(k=>k!=='firsts')].map(key=>{
+  $('datasets').replaceChildren(...['rounds',...(location.hash==='#tactical'?['tactical']:[]),'firsts',...Object.keys(catalog).filter(k=>k!=='firsts')].map(key=>{
     const b=node('button',t(key)); b.id='dataset-'+key;
     b.setAttribute('aria-pressed',key===active);
     b.onclick=async()=>{
@@ -236,11 +262,6 @@ function render() {
   $('cutoff').parentElement.hidden=Boolean(dataset);
   document.querySelector('h1').textContent=t(dataset==='firsts'?'firstTitle':dataset?'eventTime':'builder');
   document.querySelector('.hero .muted').textContent=t(dataset==='firsts'?'firstIntro':dataset?'eventIntro':'intro');
-  const title=mapTitle(template.map,t);
-  $('example').textContent=title+' '+t('sample');
-  $('source').textContent = !files.length ? t('synthetic')+' · '+title : files.length === 1 ? files[0].name : files.length+' '+t('files');
-  $('source').title = files.map(x=>x.name).join('\n');
-  mapOptions();
   const modes=['basic'];
   if(Object.hasOwn(coaches,template.map))modes.push('coach');
   if(drafts.has(template.map+'|rounds:imported'))modes.push('imported');
@@ -354,7 +375,7 @@ function editor() {
     $('at').value = f.at;
     opts('side',['any','CT','T'],f.side);
     opts('life',['alive','dead','any'],f.life);
-    opts('agg',['count','sum','mean','min','max'],f.agg);
+    opts('agg',['count','sum','mean','median','std','min','max'],f.agg);
     opts('metric',['current_equip_value','health','armor_value','balance','X','Y','Z'],f.metric);
     $('metricLabel').hidden = $('agg').value === 'count';
     const region = f.box ? 'box' : 'place' in f ? 'tag' : 'all';
@@ -604,6 +625,7 @@ canvas.onlostpointercapture = e => {
 canvas.onpointerleave = () => $('cursor').textContent = '';
 
 function preview() {
+  if(workspace){studio.output(results,running,files);return;}
   if(mapping){
     tactics.show(results,files,known,running);
     return;
@@ -698,7 +720,7 @@ async function post(url, payload, binary=false) {
   }
   return binary ? response.blob() : response.json();
 }
-async function read(file) {
+async function read(file,template) {
   if(!file || known.has(file)) {
     try { return await post('/preview',{template,id:file?known.get(file):'sample'}); }
     catch(e) { if(!file || e.status !== 409) throw e; }
@@ -714,7 +736,16 @@ function error(e) { $('errors').textContent = e.message || t('bad'); }
 function lock(busy) {
   running=busy;
   $('run').disabled=busy;
-  for(const id of ['datasets','sourceControls','eventEditor','roundEditor','fileControls','fieldGuide']) $(id).inert=busy;
+  for(const id of ['modes','studio','studioOutput','datasets','sourceControls','eventEditor','roundEditor','fileControls','fieldGuide']) $(id).inert=busy;
+}
+async function changeWorkspace(key) {
+  if(running||!template)return;
+  if(workspace===key&&!mapping)return;
+  if(!workspace&&key==='dataset'&&!template.dataset)studio.useFields(template);
+  workspace=key;
+  if(mapping)activate(draftFor(template.map,'rounds'));
+  else {dirty();render();}
+  await run();
 }
 async function run() {
   if(running) return;
@@ -726,22 +757,23 @@ async function run() {
   const pending = files.length ? files : [null];
   const issues = [];
   let succeeded=0;
-  progress.start(files,mapping?'tactical':template.dataset || "rounds");
+  progress.start(files,workspace|| (mapping?'tactical':template.dataset || "rounds"));
   try {
-    await post('/validate',{template});
+    const query=workspace?studio.query():template;
+    await post('/validate',{template:query});
     for(const [i,file] of pending.entries()) {
       progress.next(i);
       busyIndex=i+1;
       $('status').textContent = t('busy')+' '+busyIndex+' / '+pending.length;
       try {
-        const output = await read(file);
+        const output = await read(file,query);
         succeeded++;
         if(!results.some(x=>x.id===output.id)) results.push(output);
       } catch(e) { issues.push((file?file.name+' · ':'')+e.message); }
       if(revision !== version) { results = []; return; }
     }
     $('errors').textContent = issues.join('\n');
-    if(mapping)return;
+    if(mapping||workspace)return;
     if(template.dataset) {
       suggestions=Object.fromEntries(Object.keys(results[0]?.options || {}).map(k=>[
         k,[...new Set(results.flatMap(r=>r.options[k]))].sort()
@@ -758,7 +790,7 @@ async function run() {
   finally {
     lock(false);
     preview();
-    const rows=results.reduce((n,r)=>n+(mapping?r.tactical.positions.length:template.dataset?r.count:r.tables.features.length),0);
+    const rows=results.reduce((n,r)=>n+(workspace?Object.values(r.counts).reduce((a,b)=>a+b,0):mapping?r.tactical.positions.length:template.dataset?r.count:r.tables.features.length),0);
     progress.finish(succeeded,issues,rows);
   }
 }
@@ -796,6 +828,14 @@ $('save').onclick = async () => {
 };
 async function useTemplate(doc) {
   await post('/validate',{template:doc});
+  if(doc.workspace) {
+    if(doc.workspace!=='dataset')throw new Error(t('bad'));
+    studio.importData(doc);
+    workspace='dataset';
+    activate(draftFor(doc.map,'rounds'));
+    await run();
+    return;
+  }
   if(!doc.dataset)importedActive.add(doc.map);
   activate(structuredClone(doc));
 }
@@ -827,7 +867,7 @@ function changeMap() {
   if(map===template.map) return;
   if(mapping){openMap(map);run();return;}
   activate(draftFor(map,template.dataset,template));
-  if(!files.length) run();
+  if(!files.length||workspace) run();
 }
 $('map').onchange=changeMap;
 $('preset').onchange=async()=>{
@@ -860,13 +900,14 @@ $('files').onchange = async e => {
   const selected = [...e.target.files].filter(f=>/\.dem$/i.test(f.name));
   e.target.value='';
   if(!selected.length) return error(new Error(t('missing')));
+  studio.resetView();
   files=selected; focus=null; dots={}; items=[]; demoTags.clear(); suggestions={}; dirty(); render();
   lock(true);
   try {
     const map=await detectMap(files,(i,n)=>{
       $('status').textContent=t('detecting')+' '+i+' / '+n;
     });
-    const customAll=template.map==='*' && !template.dataset &&
+    const customAll=!workspace && template.map==='*' && !template.dataset &&
       JSON.stringify(template)!==JSON.stringify(presets['*']);
     if(map && map!==template.map && !customAll) {
       if(mapping)openMap(map);
@@ -878,6 +919,7 @@ $('files').onchange = async e => {
 async function example() {
   if(template && !confirm(t(mapping?'mapResetFile':'reset'))) return;
   files=[]; dots={}; items=[];demoTags.clear();
+  studio.resetView();
   if(!presets) {
     lock(true);
     try {
@@ -887,7 +929,8 @@ async function example() {
       loadPlaces(places);
     } finally { lock(false); }
   }
-  const map=template?.map || (location.hash==='#tactical'?'de_inferno':'de_nuke');
+  const map=template?.map || (workspace||location.hash==='#tactical'?'de_inferno':'de_nuke');
+  if(workspace) {activate(draftFor(map,'rounds'));await run();return;}
   if(mapping||(!template&&location.hash==='#tactical')){openMap(map);await run();return;}
   importedActive.delete(map);
   drafts.delete(draftKey(map,'rounds'));

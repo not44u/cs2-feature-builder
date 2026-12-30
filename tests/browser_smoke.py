@@ -842,7 +842,7 @@ if __name__ == "__main__":
             )
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/")
+            page.goto(f"http://127.0.0.1:{server.server_port}/builder")
             with tempfile.TemporaryDirectory() as tmp:
                 exercise(page, Path(tmp))
                 event_checks(page, Path(tmp))

@@ -8,12 +8,25 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import coach, events, firsts, tactics, tracking
-from .exports import FORMATS, encode, results, sample, tables, validate
+from . import coach, events, firsts, package, study, tactics, tracking
+from .exports import (
+    FORMATS,
+    encode,
+    results,
+    sample,
+    tables,
+)
+from .exports import validate as validate_template
 from .features import EXAMPLE, example_template, positions
 from .frames import NeedsDemo, parser_for, source
 from .maps import BASIC, COACH, PLACES
 from .recipe import RESERVED, check
+
+
+def validate(doc):
+    if isinstance(doc, dict) and "workspace" in doc:
+        return study.validate(doc)
+    return validate_template(doc)
 
 
 class Request(BaseHTTPRequestHandler):
@@ -83,6 +96,8 @@ class Request(BaseHTTPRequestHandler):
             "/builder": ("builder.html", "text/html"),
             "/builder.css": ("builder.css", "text/css"),
             "/builder.js": ("builder.js", "text/javascript"),
+            "/studio.js": ("studio.js", "text/javascript"),
+            "/studio.css": ("studio.css", "text/css"),
             "/tactical.js": ("tactical.js", "text/javascript"),
             "/radar.js": ("radar.js", "text/javascript"),
             "/report.js": ("report.js", "text/javascript"),
@@ -135,6 +150,10 @@ class Request(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.close_connection = True
                 self.streaming = True
+            if "workspace" in doc:
+                return doc, study.load(
+                    doc, path=path, progress=self.progress, rosters=self.rosters
+                )
             return doc, source(
                 doc,
                 path,
@@ -149,6 +168,8 @@ class Request(BaseHTTPRequestHandler):
         return self.server.__dict__.setdefault("rosters", {})
 
     def cached(self, doc, key, index_places=False):
+        if "workspace" in doc and not self.tactical:
+            return study.load(doc, key=key, rosters=self.rosters)
         if self.tactical:
             tactics.validate(doc)
             if key == "sample":
@@ -169,6 +190,7 @@ class Request(BaseHTTPRequestHandler):
             "/validate",
             "/extract",
             "/demo-map",
+            "/package",
         ):
             return self.send_body(404, {})
         host = self.headers.get("Host")
@@ -209,7 +231,16 @@ class Request(BaseHTTPRequestHandler):
                 validate(doc)
                 if self.path == "/validate":
                     return self.send_body(200, {})
+                if self.path == "/package":
+                    return self.send_body(
+                        200,
+                        package.archive(doc, payload["ids"], payload["format"]),
+                        "application/zip",
+                    )
                 if self.path == "/download":
+                    check(
+                        "workspace" not in doc, "Use dataset export / 请使用数据集导出"
+                    )
                     table, fmt, ids = (
                         payload["table"],
                         payload["format"],
@@ -230,6 +261,8 @@ class Request(BaseHTTPRequestHandler):
                     )
                 data, stats = self.cached(doc, payload["id"], index_places=True)
             self.progress("building")
+            if "workspace" in doc:
+                return self.send_body(200, study.preview(doc, data, stats))
             if self.tactical:
                 return self.send_body(200, tactics.project(data, stats))
             output = results(doc, data)

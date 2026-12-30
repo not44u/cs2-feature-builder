@@ -1,6 +1,6 @@
 # CS2 Feature Builder
 
-**Local v1.3 preview** · [Tactical map exercises and sample match report](TACTICAL.md#tactical-map). The public v1.2 download below predates this view.
+**Local v1.3 preview 2** · [Tactical analysis and Dataset builder](WORKSPACES.md#english). The app opens in Tactical analysis. Choose Advanced editor for the v1.2 workflows below. The public download still contains v1.2.
 
 [简体中文说明](README.zh-CN.md) · [Download v1.2 for Windows x64](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/CS2-Feature-Builder-v1.2-Windows-x64.zip) · [SHA-256](https://github.com/not44u/cs2-feature-builder/releases/download/v1.2/SHA256SUMS.txt) · [Release notes](https://github.com/not44u/cs2-feature-builder/releases/tag/v1.2)
 

@@ -31,7 +31,7 @@ def exercise(page, server):
         }
 
     with patch.object(web, "source", simulated):
-        page.goto(f"http://127.0.0.1:{server.server_port}/")
+        page.goto(f"http://127.0.0.1:{server.server_port}/builder")
         page.wait_for_selector("tbody tr")
         page.click("#zh")
         bar = page.locator("#parseProgress")

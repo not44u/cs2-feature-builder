@@ -275,6 +275,8 @@ def source(
     rosters=None,
     index_places=False,
     tactical=False,
+    extra_sources=(),
+    display_names=False,
 ):
     if path is not None:
         path = Path(path)
@@ -313,7 +315,10 @@ def source(
         elif kind:
             requests = [firsts.source_request(doc)]
         else:
-            requests = [{"dataset": source} for source in coach.dependencies(doc)]
+            requests = [
+                {"dataset": source}
+                for source in sorted(set(coach.dependencies(doc)) | set(extra_sources))
+            ]
         changed = False
         for request in requests:
             source_kind = request["dataset"]
@@ -375,13 +380,20 @@ def source(
                     data["place_names"] = demo_places(parser)
             changed |= bool(parser or ticks or deaths)
             stats = {"ticks": len(ticks), "deaths": deaths}
+            if display_names:
+                names = rosters.get(digest) if rosters is not None else None
+                if names is None:
+                    if path is None:
+                        raise NeedsDemo(NEED_SOURCE)
+                    progress("roster")
+                    names = read_roster(parser or factory(path), digest)
         if changed:
             progress("verify")
             check(sha256(path) == digest, "Demo changed / 文件在解析期间已更改")
             progress("saving")
             save(file, data)
         # Nicknames only live in the current server process and selected exports.
-        if kind and names is not None:
+        if (kind or display_names) and names is not None:
             if rosters is not None:
                 rosters[digest] = names
             data["roster"] = names

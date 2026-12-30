@@ -51,7 +51,7 @@ def results(doc, data):
     return compute(doc, data)
 
 
-def encode(rows, fmt, columns=None):
+def encode(rows, fmt, columns=None, *, column_types=None):
     check(
         (rows or columns) and fmt in FORMATS,
         "Empty table or invalid format / 空表或格式无效",
@@ -61,7 +61,11 @@ def encode(rows, fmt, columns=None):
         buf = io.StringIO(newline="")
         writer = csv.DictWriter(buf, fieldnames=headers)
         writer.writeheader()
-        name_columns = events.NAME_FIELDS.keys() & set(headers)
+        name_columns = (
+            {k for k, t in column_types.items() if t == "text"}
+            if column_types
+            else events.NAME_FIELDS.keys() & set(headers)
+        )
         for row in rows:
             safe = row.copy() if name_columns else row
             for key in name_columns:
@@ -87,7 +91,8 @@ def encode(rows, fmt, columns=None):
         }
         if columns:
             mapping = {"text": pa.string(), "int": pa.int64(), "bool": pa.bool_()}
-            types = {k: mapping[v] for k, v in events.TYPES.items()}
+            mapping["float"] = pa.float64()
+            types = {k: mapping[v] for k, v in (column_types or events.TYPES).items()}
         schema = pa.schema([(key, types.get(key, pa.float64())) for key in headers])
         pq.write_table(pa.Table.from_pylist(rows, schema=schema), output)
     else:

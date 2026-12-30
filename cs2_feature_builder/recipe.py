@@ -146,7 +146,7 @@ def validate_snapshot(f):
             "Use a place OR an ordered XYZ box / 请选择标签或有效的三维框",
         )
     check(
-        f.get("agg", "count") in ("count", "sum", "mean", "min", "max")
+        f.get("agg", "count") in ("count", "sum", "mean", "min", "max", "median", "std")
         and f.get("metric", "current_equip_value") in METRICS,
         "Invalid metric / 聚合无效",
     )

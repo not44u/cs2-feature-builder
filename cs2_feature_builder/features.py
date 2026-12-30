@@ -1,5 +1,7 @@
 """Per-round features and observation times. The winner is never a formula input."""
 
+from statistics import median, pstdev
+
 from . import coach, events, tracking
 from .frames import RATE, needed, target
 from .maps import EXAMPLES, example_template, sample_place
@@ -199,7 +201,14 @@ def snapshot(data, r, f):
         return None, None, "unknown"
     if not values and agg != "sum":
         return None, tick, "empty"
-    fn = {"sum": sum, "mean": lambda xs: sum(xs) / len(xs), "min": min, "max": max}[agg]
+    fn = {
+        "sum": sum,
+        "mean": lambda xs: sum(xs) / len(xs),
+        "min": min,
+        "max": max,
+        "median": median,
+        "std": pstdev,
+    }[agg]
     return fn(values), tick, "ok"
 
 
